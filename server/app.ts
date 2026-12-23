@@ -4,6 +4,7 @@ import { cors } from 'hono/cors';
 import { seriesList } from '../src/series/profiles';
 import { getProfile } from './bundle';
 import { config } from './config';
+import { imsaRoutes } from './routes/imsa';
 import { raceRoutes } from './routes/race';
 import { weekendRoutes } from './routes/weekend';
 import { liveStatus } from './sources/nascarLive';
@@ -21,6 +22,7 @@ api.get('/series/:id', (c) => {
   return profile ? c.json(profile) : c.json({ error: 'unknown series' }, 404);
 });
 
+imsaRoutes(api); // before the NASCAR routes: it claims every /series/weathertech/* path
 raceRoutes(api);
 weekendRoutes(api);
 

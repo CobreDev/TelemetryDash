@@ -65,7 +65,31 @@ export const craftsman: SeriesProfile = {
   },
 };
 
-export const profiles = { cup, oreilly, craftsman } satisfies Record<string, SeriesProfile>;
+export const weathertech: SeriesProfile = {
+  id: 'weathertech',
+  body: 'imsa',
+  displayName: 'WeatherTech',
+  status: 'launch',
+  accent: { light: '#A8172B', dark: '#FF7887' },
+  brand: {
+    stripes: ['#D2232A', '#FFFFFF', '#171719'],
+    dashboard: { barBg: '#171719', barFg: '#FFFFFF', barMuted: '#D1CED0', highlight: '#FF7887' },
+  },
+  competitorUnit: 'car',
+  classes: [
+    { id: 'GTP', name: 'GTP', color: '#BF2736' },
+    { id: 'LMP2', name: 'LMP2', color: '#2861AD' },
+    { id: 'GTDPRO', name: 'GTD PRO', color: '#AD4D1B' },
+    { id: 'GTD', name: 'GTD', color: '#23854B' },
+  ],
+  markers: [],
+  stopTypes: ['driver-change'],
+  segmentName: null,
+  fuelUnit: 'L',
+  enabledTemplates: [],
+};
+
+export const profiles = { cup, oreilly, craftsman, weathertech } satisfies Record<string, SeriesProfile>;
 export const seriesList: SeriesProfile[] = Object.values(profiles);
 
 export function isTemplateEnabled(profile: SeriesProfile, template: TemplateId) {

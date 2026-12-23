@@ -1,0 +1,953 @@
+{
+  "id": "daytona-2026",
+  "name": "2026 Rolex 24 at Daytona",
+  "venue": "Daytona International Speedway",
+  "dates": "January 22–25, 2026",
+  "sessions": [
+    {
+      "id": "practice-1",
+      "name": "Practice 1",
+      "startsAt": "2026-01-22T10:05:00-05:00"
+    },
+    {
+      "id": "qualifying",
+      "name": "Qualifying",
+      "startsAt": "2026-01-22T14:10:00-05:00"
+    },
+    {
+      "id": "practice-2",
+      "name": "Practice 2",
+      "startsAt": "2026-01-22T18:15:00-05:00"
+    },
+    {
+      "id": "practice-3",
+      "name": "Practice 3",
+      "startsAt": "2026-01-23T11:05:00-05:00"
+    },
+    {
+      "id": "race",
+      "name": "Rolex 24 race",
+      "startsAt": "2026-01-24T13:40:00-05:00"
+    }
+  ],
+  "snapshots": [
+    {
+      "id": "race-final",
+      "label": "Official race results",
+      "sessionId": "race"
+    },
+    {
+      "id": "race-hour-1",
+      "label": "Hour 1 · unofficial",
+      "sessionId": "race"
+    },
+    {
+      "id": "race-hour-2",
+      "label": "Hour 2 · unofficial",
+      "sessionId": "race"
+    },
+    {
+      "id": "race-hour-3",
+      "label": "Hour 3 · unofficial",
+      "sessionId": "race"
+    },
+    {
+      "id": "race-hour-4",
+      "label": "Hour 4 · unofficial",
+      "sessionId": "race"
+    },
+    {
+      "id": "race-hour-5",
+      "label": "Hour 5 · unofficial",
+      "sessionId": "race"
+    },
+    {
+      "id": "race-hour-6",
+      "label": "Hour 6 · unofficial",
+      "sessionId": "race"
+    },
+    {
+      "id": "race-hour-7",
+      "label": "Hour 7 · unofficial",
+      "sessionId": "race"
+    },
+    {
+      "id": "race-hour-8",
+      "label": "Hour 8 · unofficial",
+      "sessionId": "race"
+    },
+    {
+      "id": "race-hour-9",
+      "label": "Hour 9 · unofficial",
+      "sessionId": "race"
+    },
+    {
+      "id": "race-hour-10",
+      "label": "Hour 10 · unofficial",
+      "sessionId": "race"
+    },
+    {
+      "id": "race-hour-11",
+      "label": "Hour 11 · unofficial",
+      "sessionId": "race"
+    },
+    {
+      "id": "race-hour-12",
+      "label": "Hour 12 · unofficial",
+      "sessionId": "race"
+    },
+    {
+      "id": "race-hour-13",
+      "label": "Hour 13 · unofficial",
+      "sessionId": "race"
+    },
+    {
+      "id": "race-hour-14",
+      "label": "Hour 14 · unofficial",
+      "sessionId": "race"
+    },
+    {
+      "id": "race-hour-15",
+      "label": "Hour 15 · unofficial",
+      "sessionId": "race"
+    },
+    {
+      "id": "race-hour-16",
+      "label": "Hour 16 · unofficial",
+      "sessionId": "race"
+    },
+    {
+      "id": "race-hour-17",
+      "label": "Hour 17 · unofficial",
+      "sessionId": "race"
+    },
+    {
+      "id": "race-hour-18",
+      "label": "Hour 18 · unofficial",
+      "sessionId": "race"
+    },
+    {
+      "id": "race-hour-19",
+      "label": "Hour 19 · unofficial",
+      "sessionId": "race"
+    },
+    {
+      "id": "race-hour-20",
+      "label": "Hour 20 · unofficial",
+      "sessionId": "race"
+    },
+    {
+      "id": "race-hour-21",
+      "label": "Hour 21 · unofficial",
+      "sessionId": "race"
+    },
+    {
+      "id": "race-hour-22",
+      "label": "Hour 22 · unofficial",
+      "sessionId": "race"
+    },
+    {
+      "id": "race-hour-23",
+      "label": "Hour 23 · unofficial",
+      "sessionId": "race"
+    },
+    {
+      "id": "practice-1",
+      "label": "Practice 1 results",
+      "sessionId": "practice-1"
+    },
+    {
+      "id": "qualifying",
+      "label": "Qualifying results",
+      "sessionId": "qualifying"
+    },
+    {
+      "id": "practice-2",
+      "label": "Practice 2 results",
+      "sessionId": "practice-2"
+    },
+    {
+      "id": "practice-3",
+      "label": "Practice 3 results",
+      "sessionId": "practice-3"
+    }
+  ],
+  "entries": [
+    {
+      "number": "7",
+      "classId": "GTP",
+      "team": "Porsche Penske Motorsport",
+      "vehicle": "Porsche 963",
+      "drivers": [
+        "Felipe Nasr",
+        "Julien Andlauer",
+        "Laurin Heinrich"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "31",
+      "classId": "GTP",
+      "team": "Cadillac Whelen",
+      "vehicle": "Cadillac V-Series.R",
+      "drivers": [
+        "Jack Aitken",
+        "Earl Bamber",
+        "Frederik Vesti",
+        "Connor Zilisch"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "24",
+      "classId": "GTP",
+      "team": "BMW M Team WRT",
+      "vehicle": "BMW M Hybrid V8",
+      "drivers": [
+        "Sheldon van der Linde",
+        "Dries Vanthoor",
+        "Robin Frijns",
+        "Rene Rast"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "6",
+      "classId": "GTP",
+      "team": "Porsche Penske Motorsport",
+      "vehicle": "Porsche 963",
+      "drivers": [
+        "Laurens Vanthoor",
+        "Kevin Estre",
+        "Matt Campbell"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "93",
+      "classId": "GTP",
+      "team": "Acura Meyer Shank Racing w/Curb Agajanian",
+      "vehicle": "Acura ARX-06",
+      "drivers": [
+        "Renger van der Zande",
+        "Nick Yelloly",
+        "Alex Palou",
+        "Kaku Ohta"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "40",
+      "classId": "GTP",
+      "team": "Cadillac Wayne Taylor Racing",
+      "vehicle": "Cadillac V-Series.R",
+      "drivers": [
+        "Jordan Taylor",
+        "Louis Deletraz",
+        "Colton Herta"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "85",
+      "classId": "GTP",
+      "team": "JDC-Miller MotorSports",
+      "vehicle": "Porsche 963",
+      "drivers": [
+        "Tijmen van der Helm",
+        "Nico Pino",
+        "Kaylen Frederick"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "25",
+      "classId": "GTP",
+      "team": "BMW M Team WRT",
+      "vehicle": "BMW M Hybrid V8",
+      "drivers": [
+        "Raffaele Marciello",
+        "Philipp Eng",
+        "Marco Wittmann",
+        "Kevin Magnussen"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "60",
+      "classId": "GTP",
+      "team": "Acura Meyer Shank Racing w/Curb Agajanian",
+      "vehicle": "Acura ARX-06",
+      "drivers": [
+        "Tom Blomqvist",
+        "Colin Braun",
+        "Scott Dixon",
+        "AJ Allmendinger"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "04",
+      "classId": "LMP2",
+      "team": "Crowdstrike Racing by APR",
+      "vehicle": "ORECA LMP2 07",
+      "drivers": [
+        "George Kurtz",
+        "Alex Quinn",
+        "Toby Sowery",
+        "Malthe Jakobsen"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "43",
+      "classId": "LMP2",
+      "team": "Inter Europol Competition",
+      "vehicle": "ORECA LMP2 07",
+      "drivers": [
+        "Tom Dillmann",
+        "Bijoy Garg",
+        "Antonio Felix da Costa",
+        "Jeremy Clarke"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "343",
+      "classId": "LMP2",
+      "team": "Inter Europol Competition",
+      "vehicle": "ORECA LMP2 07",
+      "drivers": [
+        "Jakub Smiechowski",
+        "George Kolovos",
+        "Nolan Siegel",
+        "Nick Cassidy"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "22",
+      "classId": "LMP2",
+      "team": "United Autosports USA",
+      "vehicle": "ORECA LMP2 07",
+      "drivers": [
+        "Daniel Goldburg",
+        "Paul Di Resta",
+        "Rasmus Lindh",
+        "Grégoire Saucy"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "99",
+      "classId": "LMP2",
+      "team": "AO Racing",
+      "vehicle": "ORECA LMP2 07",
+      "drivers": [
+        "PJ Hyett",
+        "Dane Cameron",
+        "Jonny Edgar",
+        "Christian Rasmussen"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "52",
+      "classId": "LMP2",
+      "team": "Bryan Herta Autosport with PR1/Mathiasen",
+      "vehicle": "ORECA LMP2 07",
+      "drivers": [
+        "Misha Goikhberg",
+        "Ben Keating",
+        "Parker Thompson",
+        "Harry Tincknell"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "37",
+      "classId": "LMP2",
+      "team": "Intersport Racing",
+      "vehicle": "ORECA LMP2 07",
+      "drivers": [
+        "Jon Field",
+        "Oliver Jarvis",
+        "Seth Lucas",
+        "Job Van Uitert"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "8",
+      "classId": "LMP2",
+      "team": "Tower Motorsports",
+      "vehicle": "ORECA LMP2 07",
+      "drivers": [
+        "John Farano",
+        "Sebastien Bourdais",
+        "Sebastian Alvarez",
+        "Kyffin Simpson"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "18",
+      "classId": "LMP2",
+      "team": "Era Motorsport",
+      "vehicle": "ORECA LMP2 07",
+      "drivers": [
+        "Naveen Rao",
+        "Ferdinand Habsburg",
+        "Jacob Abel",
+        "Logan Sargeant"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "1",
+      "classId": "GTDPRO",
+      "team": "Paul Miller Racing",
+      "vehicle": "BMW M4 GT3 EVO",
+      "drivers": [
+        "Neil Verhagen",
+        "Connor De Phillippi",
+        "Max Hesse",
+        "Dan Harper"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "75",
+      "classId": "GTDPRO",
+      "team": "75 Express",
+      "vehicle": "Mercedes-AMG GT3",
+      "drivers": [
+        "Kenny Habul",
+        "Maro Engel",
+        "Will Power",
+        "Chaz Mostert"
+      ],
+      "guidePage": 2
+    },
+    {
+      "number": "48",
+      "classId": "GTDPRO",
+      "team": "WINWARD RACING",
+      "vehicle": "Mercedes-AMG GT3",
+      "drivers": [
+        "Scott Noble",
+        "Jason Hart",
+        "Maxime Martin",
+        "Luca Stolz"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "4",
+      "classId": "GTDPRO",
+      "team": "Corvette Racing by Pratt Miller Motorsports",
+      "vehicle": "Chevrolet Corvette Z06 GT3.R",
+      "drivers": [
+        "Tommy Milner",
+        "Nicky Catsburg",
+        "Nico Varrone"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "911",
+      "classId": "GTDPRO",
+      "team": "Manthey",
+      "vehicle": "Porsche 911 GT3 R (992)",
+      "drivers": [
+        "Ayhancan Guven",
+        "Thomas Preining",
+        "Klaus Bachler",
+        "Ricardo Feller"
+      ],
+      "guidePage": 2
+    },
+    {
+      "number": "9",
+      "classId": "GTDPRO",
+      "team": "Pfaff Motorsports",
+      "vehicle": "Lamborghini Huracan GT3 EVO2",
+      "drivers": [
+        "Andrea Caldarelli",
+        "Sandy Mitchell",
+        "Mirko Bortolotti",
+        "James Hinchcliffe"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "65",
+      "classId": "GTDPRO",
+      "team": "Ford Racing",
+      "vehicle": "Ford Mustang GT3",
+      "drivers": [
+        "Christopher Mies",
+        "Frederic Vervisch",
+        "Sebastian Priaulx"
+      ],
+      "guidePage": 2
+    },
+    {
+      "number": "033",
+      "classId": "GTDPRO",
+      "team": "Triarsi Competizione",
+      "vehicle": "Ferrari 296 GT3 EVO",
+      "drivers": [
+        "James Calado",
+        "Riccardo Agostini",
+        "Miguel Molina",
+        "Alessio Rovera"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "57",
+      "classId": "GTD",
+      "team": "WINWARD RACING",
+      "vehicle": "Mercedes-AMG GT3",
+      "drivers": [
+        "Russell Ward",
+        "Philip Ellis",
+        "Indy Dontje",
+        "Lucas Auer"
+      ],
+      "guidePage": 2
+    },
+    {
+      "number": "44",
+      "classId": "GTD",
+      "team": "Magnus Racing",
+      "vehicle": "Aston Martin Vantage GT3 Evo",
+      "drivers": [
+        "John Potter",
+        "Spencer Pumpelly",
+        "Nicki Thiim",
+        "Madison Snow"
+      ],
+      "guidePage": 2
+    },
+    {
+      "number": "27",
+      "classId": "GTD",
+      "team": "Heart of Racing Team",
+      "vehicle": "Aston Martin Vantage GT3 Evo",
+      "drivers": [
+        "Tom Gamble",
+        "Dudu Barrichello",
+        "Zacharie Robichon",
+        "Mattia Drudi"
+      ],
+      "guidePage": 2
+    },
+    {
+      "number": "13",
+      "classId": "GTD",
+      "team": "13 Autosport",
+      "vehicle": "Chevrolet Corvette Z06 GT3.R",
+      "drivers": [
+        "Orey Fidani",
+        "Matthew Bell",
+        "Lars Kern",
+        "Ben Green"
+      ],
+      "guidePage": 2
+    },
+    {
+      "number": "23",
+      "classId": "GTP",
+      "team": "ASTON MARTIN THOR Team",
+      "vehicle": "Aston Martin Valkyrie",
+      "drivers": [
+        "Ross Gunn",
+        "Roman De Angelis",
+        "Alex Riberas",
+        "Marco Sorensen"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "21",
+      "classId": "GTD",
+      "team": "Af Corse Usa",
+      "vehicle": "Ferrari 296 GT3 EVO",
+      "drivers": [
+        "Simon Mann",
+        "Lilou Wadoux Ducellier",
+        "Antonio Fuoco",
+        "Tommaso Mosca"
+      ],
+      "guidePage": 2
+    },
+    {
+      "number": "80",
+      "classId": "GTD",
+      "team": "Lone Star Racing",
+      "vehicle": "Mercedes-AMG GT3",
+      "drivers": [
+        "Scott Andrews",
+        "Lin Hodenius",
+        "James Roe",
+        "Ralf Aron"
+      ],
+      "guidePage": 2
+    },
+    {
+      "number": "77",
+      "classId": "GTDPRO",
+      "team": "AO Racing",
+      "vehicle": "Porsche 911 GT3 R (992)",
+      "drivers": [
+        "Nick Tandy",
+        "Harry King",
+        "Alessio Picariello"
+      ],
+      "guidePage": 2
+    },
+    {
+      "number": "023",
+      "classId": "GTD",
+      "team": "Triarsi Competizione",
+      "vehicle": "Ferrari 296 GT3 EVO",
+      "drivers": [
+        "Onofrio Triarsi",
+        "Kenton Koch",
+        "Robert Megennis",
+        "Yifei Ye"
+      ],
+      "guidePage": 2
+    },
+    {
+      "number": "45",
+      "classId": "GTD",
+      "team": "Wayne Taylor Racing",
+      "vehicle": "Lamborghini Huracan GT3 EVO2",
+      "drivers": [
+        "Danny Formal",
+        "Trent Hindman",
+        "Graham Doyle",
+        "Marcus Ericsson"
+      ],
+      "guidePage": 2
+    },
+    {
+      "number": "12",
+      "classId": "GTD",
+      "team": "Vasser Sullivan Racing",
+      "vehicle": "Lexus RC F GT3",
+      "drivers": [
+        "Aaron Telitz",
+        "Benjamin Pedersen",
+        "Frankie Montecalvo",
+        "Esteban Masson"
+      ],
+      "guidePage": 2
+    },
+    {
+      "number": "96",
+      "classId": "GTD",
+      "team": "Turner Motorsport",
+      "vehicle": "BMW M4 GT3 EVO",
+      "drivers": [
+        "Patrick Gallagher",
+        "Robby Foley",
+        "Jens Klingmann",
+        "Francis Selldorff"
+      ],
+      "guidePage": 2
+    },
+    {
+      "number": "19",
+      "classId": "GTD",
+      "team": "van der Steur Racing",
+      "vehicle": "Aston Martin Vantage GT3 Evo",
+      "drivers": [
+        "Valentin Hasse Clot",
+        "Rory van der Steur",
+        "Sébastien Baud",
+        "Carl Bennett"
+      ],
+      "guidePage": 2
+    },
+    {
+      "number": "912",
+      "classId": "GTD",
+      "team": "Manthey 1St Phorm",
+      "vehicle": "Porsche 911 GT3 R (992)",
+      "drivers": [
+        "Ryan Hardwick",
+        "Riccardo Pera",
+        "Richard Lietz",
+        "Morris Schuring"
+      ],
+      "guidePage": 2
+    },
+    {
+      "number": "70",
+      "classId": "GTD",
+      "team": "Inception Racing",
+      "vehicle": "Ferrari 296 GT3 EVO",
+      "drivers": [
+        "Brendan Iribe",
+        "Frederik Schandorff",
+        "Ollie Millroy",
+        "David Fumanelli"
+      ],
+      "guidePage": 2
+    },
+    {
+      "number": "34",
+      "classId": "GTD",
+      "team": "Conquest Racing",
+      "vehicle": "Ferrari 296 GT3 EVO",
+      "drivers": [
+        "Manny Franco",
+        "Albert Costa",
+        "Lorenzo Patrese",
+        "Thierry Vermeulen"
+      ],
+      "guidePage": 2
+    },
+    {
+      "number": "14",
+      "classId": "GTDPRO",
+      "team": "Vasser Sullivan Racing",
+      "vehicle": "Lexus RC F GT3",
+      "drivers": [
+        "Jack Hawksworth",
+        "Ben Barnicoat",
+        "Kyle Kirkwood"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "69",
+      "classId": "GTDPRO",
+      "team": "GetSpeed",
+      "vehicle": "Mercedes-AMG GT3",
+      "drivers": [
+        "Anthony Bartone",
+        "Maximilian Goetz",
+        "Jules Gounon",
+        "Fabian Schiller"
+      ],
+      "guidePage": 2
+    },
+    {
+      "number": "2",
+      "classId": "LMP2",
+      "team": "United Autosports USA",
+      "vehicle": "ORECA LMP2 07",
+      "drivers": [
+        "Phil Fayer",
+        "Ben Hanley",
+        "Hunter McElrea",
+        "Mikkel Jensen"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "123",
+      "classId": "GTD",
+      "team": "Muehlner Motorsports America, LLC",
+      "vehicle": "Porsche 911 GT3 R (992)",
+      "drivers": [
+        "Dave Musial",
+        "Dave Musial Jr.",
+        "Peter Ludwig",
+        "Ryan Yardley"
+      ],
+      "guidePage": 2
+    },
+    {
+      "number": "81",
+      "classId": "GTD",
+      "team": "DragonSpeed",
+      "vehicle": "Chevrolet Corvette Z06 GT3.R",
+      "drivers": [
+        "Henrik Hedman",
+        "Giacomo Altoè",
+        "Casper Stevenson",
+        "Matteo Cairoli"
+      ],
+      "guidePage": 2
+    },
+    {
+      "number": "59",
+      "classId": "GTDPRO",
+      "team": "RLL Team McLaren",
+      "vehicle": "McLaren 720S GT3 EVO",
+      "drivers": [
+        "Max Esterson",
+        "Nikita Johnson",
+        "Juri Vips",
+        "Dean MacDonald"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "3",
+      "classId": "GTDPRO",
+      "team": "Corvette Racing by Pratt Miller Motorsports",
+      "vehicle": "Chevrolet Corvette Z06 GT3.R",
+      "drivers": [
+        "Antonio Garcia",
+        "Alexander Sims",
+        "Marvin Kirchhöfer"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "10",
+      "classId": "GTP",
+      "team": "Cadillac Wayne Taylor Racing",
+      "vehicle": "Cadillac V-Series.R",
+      "drivers": [
+        "Ricky Taylor",
+        "Filipe Albuquerque",
+        "Will Stevens"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "73",
+      "classId": "LMP2",
+      "team": "Pratt Miller Motorsports",
+      "vehicle": "ORECA LMP2 07",
+      "drivers": [
+        "Pietro Fittipaldi",
+        "Manuel Espirito Santo",
+        "Chris Cumming",
+        "Enzo Fittipaldi"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "11",
+      "classId": "LMP2",
+      "team": "TDS Racing",
+      "vehicle": "ORECA LMP2 07",
+      "drivers": [
+        "Tobi Lutke",
+        "Mathias Beche",
+        "David Heinemeier Hansson",
+        "Charles Milesi"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "64",
+      "classId": "GTDPRO",
+      "team": "Ford Racing",
+      "vehicle": "Ford Mustang GT3",
+      "drivers": [
+        "Ben Barker",
+        "Dennis Olsen",
+        "Mike Rockenfeller"
+      ],
+      "guidePage": 2
+    },
+    {
+      "number": "36",
+      "classId": "GTD",
+      "team": "DXDT Racing",
+      "vehicle": "Chevrolet Corvette Z06 GT3.R",
+      "drivers": [
+        "Mason Filippi",
+        "Charlie Eastwood",
+        "Scott McLaughlin",
+        "Salih Yoluc"
+      ],
+      "guidePage": 2
+    },
+    {
+      "number": "66",
+      "classId": "GTD",
+      "team": "Gradient Racing",
+      "vehicle": "Ford Mustang GT3",
+      "drivers": [
+        "Jake Walker",
+        "Till Bechtolsheimer",
+        "Corey Lewis",
+        "Joey Hand"
+      ],
+      "guidePage": 2
+    },
+    {
+      "number": "16",
+      "classId": "GTD",
+      "team": "Myers Riley Motorsports",
+      "vehicle": "Ford Mustang GT3",
+      "drivers": [
+        "Sheena Monk",
+        "Felipe Fraga",
+        "Jenson Altzman",
+        "Romain Grosjean"
+      ],
+      "guidePage": 2
+    },
+    {
+      "number": "83",
+      "classId": "LMP2",
+      "team": "Af Corse Usa",
+      "vehicle": "ORECA LMP2 07",
+      "drivers": [
+        "Francois Perrodo",
+        "Matthieu Vaxiviere",
+        "Nicklas Nielsen",
+        "Dylan Murry"
+      ],
+      "guidePage": 1
+    },
+    {
+      "number": "120",
+      "classId": "GTD",
+      "team": "Wright Motorsports",
+      "vehicle": "Porsche 911 GT3 R (992)",
+      "drivers": [
+        "Adam Adelson",
+        "Elliott Skeer",
+        "Tom Sargent",
+        "Callum Ilott"
+      ],
+      "guidePage": 2
+    },
+    {
+      "number": "62",
+      "classId": "GTDPRO",
+      "team": "Risi Competizione",
+      "vehicle": "Ferrari 296 GT3 EVO",
+      "drivers": [
+        "Daniel Serra",
+        "Davide Rigon",
+        "Alessandro Pier Guidi"
+      ],
+      "guidePage": 2
+    },
+    {
+      "number": "28",
+      "classId": "GTD",
+      "team": "Rs1",
+      "vehicle": "Porsche 911 GT3 R (992)",
+      "drivers": [
+        "Eric Zitza",
+        "Jan Heylen",
+        "Dillon Machavern",
+        "Sven Müller"
+      ],
+      "guidePage": 2
+    }
+  ],
+  "guideUrl": "https://assets.contentstack.io/v3/assets/bltac7b2f43e637aecc/blte1aa8e18ae703de4/6a56619e1abad581827dc646/SG_26_DIS_ONLINE_V1.pdf",
+  "imsaTimingUrl": "https://scoring.imsa.com/",
+  "alKamelTimingUrl": "https://livetiming.alkamelsystems.com/IMSA",
+  "radio": {
+    "url": "https://imsaradio.com/",
+    "frequency": "107.9 FM",
+    "streamUrl": "https://direct-radioshow.sharp-stream.com/radioshow2.mp3"
+  }
+}

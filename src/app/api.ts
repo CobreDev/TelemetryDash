@@ -5,6 +5,7 @@ import type { ResultsView, ScheduleView } from '../cards/weekend.model';
 import type { QualifyingView } from '../cards/qualifying.model';
 import type { RaceControlView } from '../cards/raceControl.model';
 import type { PenaltiesView } from '../cards/penalties.model';
+import type { ImsaCarReport, ImsaSnapshot, ImsaWeekend } from '../data/imsa/types';
 import type { ChaseSeasonView } from '../cards/chaseSeason.model';
 import type { FuelView, LapsView, PitRoadView, StrategyView, TopSpeedView } from '../cards/tabs.model';
 import type { SeriesProfile } from '../series/types';
@@ -69,6 +70,9 @@ const seriesGet =
     get<T>(`/series/${seriesId}${path}`);
 
 export const api = {
+  imsaWeekend: () => get<ImsaWeekend>('/series/weathertech/weekend'),
+  imsaSnapshot: (id: string) => get<ImsaSnapshot>(`/series/weathertech/timing/${encodeURIComponent(id)}`),
+  imsaCarReport: (number: string) => get<ImsaCarReport>(`/series/weathertech/race-report/${encodeURIComponent(number)}`),
   series: () => get<SeriesProfile[]>('/series'),
   live: () => get<{ live: LiveStatus | null; now: number }>('/live'),
   upcoming: (seriesId: string) => get<UpcomingRace>(`/series/${seriesId}/upcoming`),

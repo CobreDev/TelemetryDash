@@ -17,9 +17,9 @@ vi.mock('./sources/nascarReplay', () => ({
 vi.mock('./sources/nascarLive', () => ({ liveBundle: async () => null, liveStatus: () => null, raceFinishedLive: () => undefined }));
 
 describe('api v1', () => {
-  it('lists the three NASCAR series', async () => {
+  it('lists the three NASCAR series and WeatherTech', async () => {
     const res = await app.request('/api/v1/series');
-    expect((await res.json()).map((s: { id: string }) => s.id)).toEqual(['cup', 'oreilly', 'craftsman']);
+    expect((await res.json()).map((s: { id: string }) => s.id)).toEqual(['cup', 'oreilly', 'craftsman', 'weathertech']);
   });
 
   it('says when nothing is live, with the next race', async () => {

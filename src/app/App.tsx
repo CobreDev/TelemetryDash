@@ -6,6 +6,7 @@ import { api } from './api';
 import { ChaseTab } from './ChaseTab';
 import { CompareTab } from './CompareTab';
 import { FuelTab } from './FuelTab';
+import { ImsaDashboard } from './ImsaDashboard';
 import { DataError } from './NoLive';
 import { OverviewTab } from './OverviewTab';
 import { PaceView } from './PaceView';
@@ -18,7 +19,8 @@ import { LiveContext, useSeriesApi } from './useApi';
 import { useLiveStatus, type LiveState } from './useLiveStatus';
 import { useTheme } from './useTheme';
 
-const KEYS = { series: 'td.series', tab: 'td.tab' };
+const KEYS = { body: 'td.body', series: 'td.series', tab: 'td.tab' };
+const nascarSeries = seriesList.filter((series) => series.body === 'nascar');
 /** Longest the first paint waits for the server's choice of series. */
 const HOME_WAIT_MS = 1_000;
 
@@ -35,10 +37,35 @@ type TabId = (typeof TABS)[number]['id'];
 
 /** Owns what's live and shares it with every view. */
 export function App() {
+  const [body, setBody] = useState<BodyId>(() => load(KEYS.body) === 'imsa' ? 'imsa' : 'nascar');
+  const chooseBody = (next: BodyId) => {
+    store(KEYS.body, next);
+    setBody(next);
+  };
+
+  return body === 'imsa'
+    ? <ImsaDashboard bodySwitch={<BodySwitch body={body} onChange={chooseBody} />} />
+    : <NascarApp bodySwitch={<BodySwitch body={body} onChange={chooseBody} />} />;
+}
+
+function BodySwitch({ body, onChange }: { body: BodyId; onChange: (body: BodyId) => void }) {
+  return (
+    <label className="body-switch">
+      <span className="visually-hidden">Sanctioning body</span>
+      <select value={body} onChange={(event) => onChange(event.target.value as BodyId)}>
+        {BODIES.map((choice) => (
+          <option key={choice.id} value={choice.id} disabled={!choice.available}>{choice.name}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function NascarApp({ bodySwitch }: { bodySwitch: React.ReactNode }) {
   const status = useLiveStatus();
   return (
     <LiveContext.Provider value={{ liveSeriesId: status.live?.active ? status.live.seriesId : null, liveDataAt: status.live?.dataAt }}>
-      <Dashboard status={status} />
+      <Dashboard status={status} bodySwitch={bodySwitch} />
     </LiveContext.Provider>
   );
 }
@@ -48,15 +75,19 @@ export function App() {
  * race's; else Cup), once. The page waits for it (up to HOME_WAIT_MS) rather than drawing one
  * series and jumping to another.
  */
+// Outlives the NASCAR view, which unmounts while IMSA is shown.
+let homeChosen = false;
+
 function useHomeSeries(setSeriesId: (id: string) => void) {
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(homeChosen);
   useEffect(() => {
     if (ready) return;
     let done = false;
     const finish = (id?: string) => {
       if (done) return;
       done = true;
-      if (id && seriesList.some((s) => s.id === id)) setSeriesId(id);
+      homeChosen = true;
+      if (id && nascarSeries.some((s) => s.id === id)) setSeriesId(id);
       setReady(true);
     };
     api.home().then((r) => finish(r.seriesId), () => finish());
@@ -67,10 +98,9 @@ function useHomeSeries(setSeriesId: (id: string) => void) {
   return ready;
 }
 
-function Dashboard({ status }: { status: LiveState }) {
+function Dashboard({ status, bodySwitch }: { status: LiveState; bodySwitch: React.ReactNode }) {
   const [seriesId, setSeriesId] = useState(load(KEYS.series) ?? 'cup');
   const [tab, setTab] = useState<TabId>(() => TABS.find((t) => t.id === load(KEYS.tab))?.id ?? 'overview');
-  const [body, setBody] = useState<BodyId>('nascar');
   const homeReady = useHomeSeries(setSeriesId);
   useEffect(() => store(KEYS.series, seriesId), [seriesId]);
   const chooseTab = (t: TabId) => {
@@ -81,7 +111,7 @@ function Dashboard({ status }: { status: LiveState }) {
   const { data: card, error: cardError } = useSeriesApi(api.paceRankings, seriesId);
 
   // Profiles ship in the bundle, so the bar has its series colors on the first paint.
-  const profile = seriesList.find((s) => s.id === seriesId);
+  const profile = nascarSeries.find((s) => s.id === seriesId);
   const mode = useTheme();
   const theme = themeVars(mode, profile?.accent[mode] ?? neutrals[mode]['text-muted']);
   const brand = profile?.brand.dashboard;
@@ -93,26 +123,13 @@ function Dashboard({ status }: { status: LiveState }) {
       <header className="topbar" style={barColors}>
         <div className="topbar-row">
           <nav className="series-switch" aria-label="Series">
-            {seriesList
-              .filter((s) => s.body === body)
-              .map((s) => (
+            {nascarSeries.map((s) => (
                 <button key={s.id} className={s.id === seriesId ? 'active' : undefined} onClick={() => setSeriesId(s.id)}>
                   {s.displayName}
                 </button>
               ))}
           </nav>
-          <div className="topbar-right">
-            <label className="body-switch">
-              <span className="visually-hidden">Sanctioning body</span>
-              <select value={body} onChange={(e) => setBody(e.target.value as BodyId)}>
-                {BODIES.map((b) => (
-                  <option key={b.id} value={b.id} disabled={!b.available}>
-                    {b.available ? b.name : `${b.name} (coming soon)`}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
+          <div className="topbar-right">{bodySwitch}</div>
         </div>
         <RaceHeader seriesId={seriesId} card={card} cardError={cardError} live={status.live} stale={status.stale} />
         <nav className="tabs" aria-label="Views">
