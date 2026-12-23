@@ -7,6 +7,7 @@ import weekend from '../data/imsa/daytona-weekend.json';
 import { alkamel, withAlKamel } from '../sources/alkamel';
 import { guideCar, guidePdf, listGuides } from '../sources/guides';
 import { imsaLive } from '../sources/imsaLive';
+import { recordedRaces } from '../sources/imsaRecordings';
 
 // Maps, so an id like "constructor" is a miss rather than something inherited from Object.
 const snapshots = new Map<string, ImsaSnapshot>(Object.entries(timing));
@@ -16,6 +17,13 @@ export function imsaRoutes(api: Hono) {
   api.get('/series/weathertech/live', (c) => {
     const live = imsaLive.current();
     return c.json({ live: live && { ...live, cars: withAlKamel(live.cars, alkamel.cars(live.cars)) }, now: Date.now() });
+  });
+  api.get('/series/weathertech/recordings', async (c) =>
+    c.json((await recordedRaces()).map(({ id, name, updatedAt }) => ({ id, name, updatedAt }))),
+  );
+  api.get('/series/weathertech/recordings/:id', async (c) => {
+    const race = (await recordedRaces()).find(({ id }) => id === c.req.param('id'));
+    return race ? c.json(race.board) : c.json({ error: 'unknown recording' }, 404);
   });
   api.get('/series/weathertech/guides', async (c) => c.json(await listGuides()));
   api.get('/series/weathertech/guides/:id/guide.pdf', async (c) => {

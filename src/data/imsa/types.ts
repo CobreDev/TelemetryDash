@@ -76,6 +76,12 @@ export interface ImsaLive {
   cars: ImsaLiveCar[];
 }
 
+export interface ImsaRecordedRace {
+  id: string;
+  name: string;
+  updatedAt: number;
+}
+
 export interface ImsaGuide {
   /** `<track>-<year>`, e.g. "daytona-2026". */
   id: string;
@@ -83,4 +89,7 @@ export interface ImsaGuide {
   /** Car numbers that have a picture. */
   cars: string[];
   pdf: boolean;
+  eventId?: string;
+  entries?: ImsaEntry[];
+  sourceUrl?: string;
 }

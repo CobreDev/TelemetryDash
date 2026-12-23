@@ -1,10 +1,9 @@
 // The live IMSA leaderboard, with starred cars pinned to the top.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { liveState, type LiveState } from '../data/imsa/live';
-import type { ImsaGuide, ImsaLive, ImsaLiveCar } from '../data/imsa/types';
+import type { ImsaLive, ImsaLiveCar } from '../data/imsa/types';
 import { weathertech } from '../series/profiles';
 import { api } from './api';
-import { CarPicture, guidePdfUrl } from './ImsaGuides';
 import { load, store } from './storage';
 
 const REFRESH = 5_000;
@@ -15,6 +14,7 @@ export const liveLabel: Record<LiveState, string> = { live: 'Live', stale: 'Out 
 /** Polls the server, keeping the last table (and ageing it) when a request fails. */
 export function useImsaLive() {
   const [last, setLast] = useState<{ data: ImsaLive | null; serverNow: number; receivedAt: number }>();
+  const [failed, setFailed] = useState(false);
   const [now, setNow] = useState(Date.now);
 
   useEffect(() => {
@@ -22,8 +22,12 @@ export function useImsaLive() {
     const refresh = () => {
       setNow(Date.now());
       api.imsaLive().then(
-        (res) => { if (active) setLast({ data: res.live, serverNow: res.now, receivedAt: Date.now() }); },
-        () => {},
+        (res) => {
+          if (!active) return;
+          setFailed(false);
+          setLast({ data: res.live, serverNow: res.now, receivedAt: Date.now() });
+        },
+        () => { if (active) setFailed(true); },
       );
     };
     refresh();
@@ -34,7 +38,7 @@ export function useImsaLive() {
   const data = last?.data ?? null;
   // Age by the server's clock plus time since we heard from it, so a wrong device clock doesn't matter.
   const age = last && data ? last.serverNow - data.updatedAt + Math.max(0, now - last.receivedAt) : 0;
-  return { loaded: !!last, data, age, state: liveState(data?.flag ?? null, age) };
+  return { loaded: !!last, failed, data, now, age, state: liveState(data?.flag ?? null, age) };
 }
 
 function loadFavorites(): string[] {
@@ -46,21 +50,40 @@ function loadFavorites(): string[] {
   }
 }
 
-const classNameOf = (id: string) => weathertech.classes.find((c) => c.id === id)?.name ?? id;
-const sectorText = (sectors: string[] | undefined) => sectors?.map((time, i) => `S${i + 1} ${time}`).join(' · ');
+export const classNameOf = (id: string) => weathertech.classes.find((c) => c.id === id)?.name ?? id;
+export const sectorText = (sectors: string[] | undefined) => sectors?.map((time, i) => `S${i + 1} ${time}`).join(' · ');
 
-const ago = (ms: number) => (ms < 90_000 ? `${Math.max(0, Math.round(ms / 1000))} s ago` : `${Math.round(ms / 60_000)} min ago`);
+export function CarNumber({ number, classId }: { number: string; classId?: string }) {
+  const raceClass = weathertech.classes.find((item) => item.id === classId);
+  return <span className="imsa-number" style={raceClass && { backgroundColor: raceClass.color }}>#{number}</span>;
+}
 
-export function ImsaLiveBoard({ live, classFilter, guide }: {
-  live: ReturnType<typeof useImsaLive>; classFilter: string; guide: ImsaGuide | undefined;
+export function ClassFilters({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return <div className="imsa-class-filters" role="group" aria-label="Car class">
+    <button type="button" aria-pressed={!value} onClick={() => onChange('')}>All</button>
+    {weathertech.classes.map(({ id, name, color }) => (
+      <button type="button" key={id} aria-pressed={value === id} onClick={() => onChange(id)}>
+        <span style={{ backgroundColor: color }} aria-hidden="true" />{name}
+      </button>
+    ))}
+  </div>;
+}
+
+export function ImsaTimingStatus({ data, age, state }: Pick<ReturnType<typeof useImsaLive>, 'age' | 'state'> & { data: ImsaLive }) {
+  const updated = age < 90_000 ? `${Math.max(0, Math.round(age / 1000))}s ago` : `${Math.round(age / 60_000)}m ago`;
+  return <div className={`imsa-status ${state}`}>
+    <strong role="status" className="imsa-live-chip">{liveLabel[state]}</strong>
+    {data.flag && <span className="imsa-flag" data-flag={data.flag.toLowerCase()}>{data.flag}</span>}
+    {data.remaining && state !== 'finished' && <span className="imsa-remaining"><b>{data.remaining}</b> left</span>}
+    {data.elapsed && <span className="secondary imsa-elapsed">{data.elapsed} elapsed</span>}
+    <span className="secondary imsa-updated">Updated {updated}</span>
+  </div>;
+}
+
+export function ImsaLiveBoard({ data, classFilter, onOpen, recorded = false }: {
+  data: ImsaLive; classFilter: string; onOpen: (number: string) => void; recorded?: boolean;
 }) {
   const [favorites, setFavorites] = useState(loadFavorites);
-  const [open, setOpen] = useState<string>();
-  const { data, loaded, age, state } = live;
-  if (!data) {
-    return <p role="status">{loaded ? 'No session on track. Live timing appears here when one starts.' : 'Checking for live timing…'}</p>;
-  }
-
   function toggle(number: string) {
     const next = favorites.includes(number) ? favorites.filter((n) => n !== number) : [...favorites, number];
     store(FAVORITES, JSON.stringify(next));
@@ -68,89 +91,61 @@ export function ImsaLiveBoard({ live, classFilter, guide }: {
   }
 
   const cars = data.cars.filter((car) => !classFilter || car.classId === classFilter);
-  const pinned = cars.filter((car) => favorites.includes(car.number));
-  const rows = [...pinned, ...cars.filter((car) => !favorites.includes(car.number))];
+  const pinned = recorded ? [] : cars.filter((car) => favorites.includes(car.number));
+  const others = cars.filter((car) => !pinned.includes(car));
   const showSectors = data.cars.some((car) => car.sectors);
-  // Looked up on every refresh, so an open car keeps updating.
-  const openCar = data.cars.find((car) => car.number === open);
+  if (!cars.length) return <p role="status">No cars in this class.</p>;
 
-  return (
-    <>
-      <p className={`imsa-status${state === 'stale' ? ' stale' : ''}`} role="status">
-        {state === 'stale' && <span>Out of date: IMSA has stopped updating.</span>}
-        {data.flag && <span>Flag: <strong>{data.flag}</strong></span>}
-        {data.remaining && state !== 'finished' && <span>Remaining: {data.remaining}</span>}
-        {data.elapsed && <span>Elapsed: {data.elapsed}</span>}
-        <span className="secondary">Updated {ago(age)}</span>
-      </p>
-      {rows.length ? <div className="imsa-scroll" tabIndex={0} role="region" aria-label="Live timing">
-        <table className="imsa-timing">
-          <thead><tr>
-            <th scope="col"><span className="visually-hidden">Favorite</span></th>
-            <th scope="col">Class pos.</th><th scope="col">Car</th><th scope="col">Class gap</th><th scope="col">Interval</th>
-            <th scope="col">Last lap</th>{showSectors && <th scope="col">Sectors</th>}<th scope="col">Best lap</th><th scope="col">Laps</th><th scope="col">Pit stops</th><th scope="col">Overall</th>
-          </tr></thead>
-          <tbody>{rows.map((car, index) => (
-            <Row key={car.number} car={car} starred={index < pinned.length} last={index === pinned.length - 1}
-              showSectors={showSectors} onToggle={toggle} onOpen={setOpen} />
-          ))}</tbody>
-        </table>
-      </div> : <p>No cars in this class.</p>}
-      <p className="secondary imsa-attribution">Unofficial: read from IMSA’s live timing page{showSectors && ' and Al Kamel’s'}.</p>
-      {openCar && <LiveCar key={openCar.number} car={openCar} guide={guide} onClose={() => setOpen(undefined)} />}
-    </>
-  );
+  const renderRow = (car: ImsaLiveCar, starred: boolean) =>
+    <Row key={car.number} car={car} starred={starred} showSectors={showSectors}
+      onToggle={recorded ? undefined : toggle} onOpen={onOpen} />;
+
+  return <div className="imsa-scroll" tabIndex={0} role="region" aria-label={recorded ? 'Recorded timing' : 'Live timing'}>
+    <table className="imsa-timing imsa-live-table">
+      <thead><tr>
+        {!recorded && <th scope="col" className="imsa-col-favorite"><span className="visually-hidden">Favorite</span></th>}
+        <th scope="col" className="imsa-col-pos"><span className="imsa-wide">Class</span> pos.</th><th scope="col">Car</th><th scope="col" className="imsa-col-value"><span className="imsa-wide">Class </span>Gap</th>
+        <th scope="col" className="imsa-wide">Interval</th><th scope="col" className="imsa-col-value">Last lap</th>
+        {showSectors && <th scope="col" className="imsa-wide">Sectors</th>}
+        <th scope="col" className="imsa-wide">Best lap</th><th scope="col" className="imsa-wide">Laps</th>
+        <th scope="col" className="imsa-wide">Pit stops</th><th scope="col" className="imsa-wide">Overall</th>
+      </tr></thead>
+      {!!pinned.length && <tbody className="imsa-pinned">
+        <tr><th scope="rowgroup" colSpan={showSectors ? 11 : 10}>Favorites</th></tr>
+        {pinned.map((car) => renderRow(car, true))}
+      </tbody>}
+      {!!others.length && <tbody>{others.map((car) => renderRow(car, false))}</tbody>}
+    </table>
+  </div>;
 }
 
-function Row({ car, starred, last, showSectors, onToggle, onOpen }: {
-  car: ImsaLiveCar; starred: boolean; last: boolean; showSectors: boolean;
-  onToggle: (number: string) => void; onOpen: (number: string) => void;
+function Row({ car, starred, showSectors, onToggle, onOpen }: {
+  car: ImsaLiveCar; starred: boolean; showSectors: boolean;
+  onToggle?: (number: string) => void; onOpen: (number: string) => void;
 }) {
-  return (
-    <tr className={starred ? `pinned${last ? ' pinned-last' : ''}` : undefined}>
-      <td>
-        <button type="button" className="imsa-star" aria-pressed={starred} aria-label={`Favorite car ${car.number}`} onClick={() => onToggle(car.number)}>
-          {starred ? '★' : '☆'}
-        </button>
-      </td>
-      <td>{car.classPosition ?? '—'}</td>
-      <th scope="row">
-        <button type="button" className="imsa-entry-button imsa-car" onClick={() => onOpen(car.number)}>
-          <span className="imsa-number">#{car.number}</span>
-          <span><strong>{car.driver ?? '—'}</strong><br /><span className="secondary">{[classNameOf(car.classId), car.team ?? car.vehicle].filter(Boolean).join(' · ')}{car.inPit && <strong> · In pit</strong>}</span></span>
-        </button>
-      </th>
-      <td>{car.classGap ?? '—'}</td>
-      <td>{car.interval ?? '—'}</td>
-      <td>{car.lastLap ?? '—'}</td>
-      {showSectors && <td>{sectorText(car.sectors) ?? '—'}</td>}
-      <td>{car.bestLap ?? '—'}</td>
-      <td>{car.laps}</td>
-      <td>{car.pitStops ?? '—'}</td>
-      <td>{car.position ?? '—'}</td>
-    </tr>
-  );
-}
-
-function LiveCar({ car, guide, onClose }: { car: ImsaLiveCar; guide: ImsaGuide | undefined; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
-  return (
-    <dialog className="imsa-car-dialog" ref={dialog} onClose={onClose} aria-labelledby="imsa-live-car">
-      <div className="imsa-car-heading">
-        <div>
-          <p className="secondary">{[classNameOf(car.classId), car.vehicle].filter(Boolean).join(' · ')}</p>
-          <h2 id="imsa-live-car">#{car.number} {car.team}</h2>
-        </div>
-        <form method="dialog"><button type="submit">Close</button></form>
-      </div>
-      <CarPicture guide={guide} number={car.number} caption />
-      <p>Driving: <strong>{car.driver ?? '—'}</strong>{car.inPit && ' · In pit'}</p>
-      <p>Class position {car.classPosition ?? '—'} · Gap {car.classGap ?? '—'} · Last lap {car.lastLap ?? '—'}</p>
-      {car.sectors && <p>Last lap sectors · {sectorText(car.sectors)}</p>}
-      {guide?.pdf && <p><a href={guidePdfUrl(guide)} target="_blank" rel="noreferrer">Open the {guide.label} guide</a></p>}
-    </dialog>
-  );
+  return <tr>
+    {onToggle && <td className="imsa-favorite-cell">
+      <button type="button" className="imsa-star" aria-pressed={starred} aria-label={`Favorite car ${car.number}`} onClick={() => onToggle(car.number)}>
+        {starred ? '★' : '☆'}
+      </button>
+    </td>}
+    <td>{car.classPosition ?? '—'}</td>
+    <th scope="row">
+      <button type="button" className="imsa-entry-button imsa-car" onClick={() => onOpen(car.number)}>
+        <CarNumber number={car.number} classId={car.classId} />
+        <span className="imsa-car-identity">
+          <strong>{car.driver ?? car.team ?? car.vehicle ?? `Car ${car.number}`}</strong>
+          <small className="secondary">{classNameOf(car.classId)}{(car.team ?? car.vehicle) && ` · ${car.team ?? car.vehicle}`}{car.inPit && ' · In pit'}</small>
+        </span>
+      </button>
+    </th>
+    <td>{car.classGap ?? '—'}</td>
+    <td className="imsa-wide">{car.interval ?? '—'}</td>
+    <td>{car.lastLap ?? '—'}</td>
+    {showSectors && <td className="imsa-wide">{sectorText(car.sectors) ?? '—'}</td>}
+    <td className="imsa-wide">{car.bestLap ?? '—'}</td>
+    <td className="imsa-wide">{car.laps}</td>
+    <td className="imsa-wide">{car.pitStops ?? '—'}</td>
+    <td className="imsa-wide">{car.position ?? '—'}</td>
+  </tr>;
 }

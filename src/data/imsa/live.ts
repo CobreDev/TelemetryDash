@@ -7,6 +7,8 @@ export interface FeedCar {
   PIC?: number; PS?: number; P?: number; D?: string; DIC?: string; GIC?: string;
 }
 export interface FeedResults { R?: number; S?: string; E?: string; B?: FeedCar[] }
+export const isWeatherTechSession = (name: string) => /weathertech/i.test(name);
+
 export interface FeedSession { R?: number; F?: string; TT?: string; TR?: string }
 
 /** Updates older than this mark the table out of date. */

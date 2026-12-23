@@ -3,7 +3,7 @@
 import { appendFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { ACTIVE_FOR, GONE_AFTER, toLive, type FeedResults, type FeedSession } from '../../src/data/imsa/live';
+import { ACTIVE_FOR, GONE_AFTER, isWeatherTechSession, toLive, type FeedResults, type FeedSession } from '../../src/data/imsa/live';
 import type { ImsaLive } from '../../src/data/imsa/types';
 import { config } from '../config';
 import { alkamel } from './alkamel';
@@ -70,7 +70,7 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
         // The feed also carries the support series that share the weekend. Keep polling
         // quickly through them so the switch back is caught.
         const series = board.data.S ?? '';
-        if (!/weathertech/i.test(series)) {
+        if (!isWeatherTechSession(series)) {
           if (series !== skipped) console.log(`IMSA live timing: ignoring "${series}"`);
           skipped = series;
           return now() - board.modified < ACTIVE_FOR ? ACTIVE_POLL : IDLE_POLL;

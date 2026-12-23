@@ -1,74 +1,282 @@
-.imsa-race-meta { padding: 12px 0 6px; }
-.imsa-race-meta h1 { margin: 0; font-size: clamp(22px, 4vw, 34px); }
-.imsa-race-meta p { margin: 2px 0 0; }
-
-.imsa-main { max-width: 1280px; margin-inline: auto; }
-.imsa-main a { color: var(--accent); text-underline-offset: 3px; }
-.imsa-resources, .imsa-links, .imsa-radio, .imsa-filters, .imsa-view-switch {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px;
+.imsa-dash {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
 }
-.imsa-resources { justify-content: space-between; padding: 14px 0; border-bottom: 1px solid var(--border); }
-.imsa-radio audio { width: min(280px, 100%); height: 35px; }
-.imsa-view-switch { margin-top: 16px; }
-.imsa-view-switch button, .imsa-car-dialog button, .imsa-filters select, .imsa-filters input {
-  padding: 7px 10px; border: 1px solid var(--border); border-radius: 5px;
-  background: var(--surface-1); color: var(--text-primary); font: inherit;
+
+.imsa-header { padding: 0 20px; }
+.imsa-header-inner, .imsa-radio-inner, .imsa-main { width: min(100%, 1260px); margin-inline: auto; }
+.imsa-header .topbar-row { min-height: 60px; }
+.imsa-brand {
+  color: var(--bar-fg);
+  font-family: Saira, var(--font-sans);
+  font-size: clamp(18px, 4vw, 25px);
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.imsa-brand span { margin-right: 4px; color: var(--bar-highlight); }
+.imsa-view-switch { display: flex; gap: 22px; }
+.imsa-view-switch button {
+  padding: 9px 2px 11px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--bar-muted);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 650;
+}
+.imsa-view-switch button[aria-current] { color: var(--bar-fg); border-bottom-color: var(--bar-highlight); }
+.imsa-stripes > span { height: 2px; }
+.imsa-stripes > span:first-child { height: 3px; }
+.imsa-main { flex: 1; min-width: 0; padding: 0 20px 30px; box-sizing: border-box; }
+.imsa-main a { color: var(--accent); text-underline-offset: 3px; }
+
+.imsa-event-header { padding: clamp(16px, 3vw, 29px) 0 14px; }
+.imsa-event-header h1, .imsa-car-heading h1 {
+  margin: 0;
+  font-family: "Barlow Condensed", var(--font-sans);
+  font-size: clamp(31px, 4vw, 49px);
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.imsa-event-header p, .imsa-car-heading p { margin: 4px 0 0; }
+.imsa-event-header .imsa-kicker {
+  margin: 0 0 6px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+.imsa-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 8px 0 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-1);
+}
+.imsa-empty p { margin: 0; }
+
+.imsa-links, .imsa-filters, .imsa-class-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.imsa-filters { margin: 1px 0 12px; }
+.imsa-filters label { display: grid; gap: 4px; min-width: 0; font-size: 13px; }
+.imsa-filters select, .imsa-filters input, .imsa-main button:not(.imsa-entry-button, .imsa-star) {
+  min-height: 36px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-1);
+  color: var(--text-primary);
+  font: inherit;
 }
 .imsa-main button { cursor: pointer; }
-.imsa-view-switch button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 700; }
-.imsa-filters { margin: 16px 0; }
-.imsa-filters label { display: grid; gap: 3px; min-width: 0; }
-.imsa-filters select, .imsa-filters input { max-width: 100%; }
+.imsa-dash :is(button, a, summary, input, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.imsa-header :is(button, a):focus-visible, .imsa-radio :is(button, a):focus-visible { outline-color: var(--bar-highlight); }
+.imsa-filters select, .imsa-filters input { width: min(100%, 285px); max-width: 100%; }
+.imsa-class-filters { gap: 5px; margin: 0 0 12px; }
+.imsa-class-filters button { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; }
+.imsa-class-filters button span { width: 7px; height: 7px; border-radius: 50%; }
+.imsa-main .imsa-class-filters button {
+  min-height: 38px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.imsa-main .imsa-class-filters button[aria-pressed="true"] {
+  color: var(--bg);
+  background: var(--text-primary);
+  border-color: var(--text-primary);
+}
 
-.imsa-scroll { overflow-x: auto; }
-.imsa-timing { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
-.imsa-timing caption { text-align: left; font-weight: 700; padding-bottom: 5px; }
-.imsa-timing th, .imsa-timing td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.imsa-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 12px;
+  padding: 8px 0;
+  margin-bottom: 12px;
+  border-block: 1px solid var(--border);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.imsa-live-chip, .imsa-flag { border-radius: 999px; padding: 3px 9px; font-weight: 750; }
+.imsa-live-chip { background: var(--surface-2); }
+.imsa-status.live .imsa-live-chip { background: #a5172b; color: white; }
+.imsa-status.stale .imsa-live-chip { background: #f0bc48; color: #1c1300; }
+.imsa-flag[data-flag*="green"] { background: #196939; color: white; }
+.imsa-flag[data-flag*="yellow"] { background: #f0bc48; color: #1c1300; }
+.imsa-flag[data-flag*="red"] { background: #a5172b; color: white; }
+.imsa-flag[data-flag*="check"] { background: var(--text-primary); color: var(--bg); }
+.imsa-remaining { margin-left: auto; }
+.imsa-remaining b { font-size: 15px; }
+
+.imsa-scroll { max-width: 100%; overflow-x: auto; }
+.imsa-timing { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.imsa-timing caption { padding-bottom: 6px; text-align: left; font-weight: 700; }
+.imsa-timing th, .imsa-timing td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--border); }
+.imsa-timing thead th { color: var(--text-secondary); font-size: 12px; white-space: nowrap; }
 .imsa-timing td { white-space: nowrap; }
 .imsa-timing td small { display: block; }
-.imsa-entry-button, .imsa-entries button {
-  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+.imsa-live-table .imsa-favorite-cell { width: 40px; padding: 0; }
+.imsa-entry-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
 }
-.imsa-entry-button { padding: 0; background: transparent; border: 0; }
-.imsa-entry-button:hover strong, .imsa-entries button:hover strong { text-decoration: underline; }
-.imsa-number { font-weight: 750; min-width: 4ch; font-variant-numeric: tabular-nums; }
-.imsa-status { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 10px; }
-.imsa-status.stale { padding: 8px 10px; border: 2px solid var(--accent); border-radius: 5px; font-weight: 700; }
-.imsa-timing .imsa-star { padding: 4px 8px; background: transparent; border: 0; font-size: 20px; color: var(--text-primary); }
-.imsa-timing tr.pinned { background: var(--surface-1); }
-.imsa-timing tr.pinned-last > * { border-bottom: 3px solid var(--accent); }
-.imsa-car { display: flex; align-items: center; gap: 8px; }
-.imsa-picture { display: block; width: 100%; max-width: 720px; height: auto; border-radius: 4px; }
-.imsa-figure { margin: 10px 0; }
-.imsa-entries button { flex-wrap: wrap; }
-.imsa-attribution { padding-top: 12px; font-size: 13px; }
+.imsa-entry-button:hover strong, .imsa-entries button:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.imsa-car-identity { display: block; min-width: 0; }
+.imsa-car-identity strong, .imsa-car-identity small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imsa-number {
+  flex: none;
+  min-width: 34px;
+  box-sizing: border-box;
+  padding: 4px 5px;
+  border-radius: 5px;
+  background: #49494c;
+  color: white;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -.03em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.imsa-star { width: 38px; min-height: 42px; padding: 0; border: 0; background: transparent; color: var(--text-primary); font-size: 22px; }
+.imsa-star[aria-pressed="true"] { color: var(--accent); }
+.imsa-pinned { background: var(--surface-1); }
+.imsa-pinned [scope="rowgroup"] { color: var(--accent); font-size: 12px; font-weight: 750; }
+.imsa-attribution { padding-top: 10px; margin-bottom: 10px; font-size: 13px; }
 
+.imsa-car-sources { margin: 0 0 10px; font-size: 13px; }
 .imsa-entries {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
-  list-style: none; gap: 8px; padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  list-style: none;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
 }
-.imsa-entries button {
-  min-height: 64px; height: 100%; border: 1px solid var(--border); border-radius: 5px;
-  padding: 10px; background: var(--surface-1);
+.imsa-main .imsa-entries button { display: block; width: 100%; height: 100%; padding: 8px; text-align: left; }
+.imsa-car-card-label { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
+.imsa-car-card-label small, .imsa-past-row small, .imsa-schedule summary small { display: block; font-size: 13px; }
+.imsa-picture { display: block; width: 100%; max-width: 720px; height: auto; border-radius: 6px; }
+.imsa-figure { margin: 14px 0; }
+.imsa-figure figcaption { font-size: 12px; margin-top: 5px; }
+.imsa-back { margin-top: 14px; scroll-margin-block-start: 12px; }
+.imsa-car-detail { max-width: 760px; }
+.imsa-car-heading { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
+.imsa-car-heading h1 { font-size: clamp(24px, 4vw, 36px); }
+.imsa-car-heading .imsa-number { font-size: 24px; padding: 7px 8px; }
+.imsa-car-detail h2, .imsa-schedule h2 { margin: 0; font-size: 18px; }
+.imsa-car-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 8px 0;
+  border-block: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
 }
-.imsa-car-dialog {
-  width: min(720px, calc(100% - 24px)); max-height: calc(100% - 24px);
-  border: 1px solid var(--border); border-radius: 8px; padding: 18px;
-  background: var(--bg); color: var(--text-primary);
-}
-.imsa-car-dialog::backdrop { background: rgb(0 0 0 / 65%); }
-.imsa-car-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.imsa-car-heading h2, .imsa-car-heading p { margin: 0; }
-.imsa-car-dialog details { margin-top: 15px; }
-.imsa-car-dialog summary { cursor: pointer; }
+.imsa-car-stats dt { font-size: 12px; color: var(--text-secondary); }
+.imsa-car-stats dd { margin: 2px 0 0; font-weight: 700; }
+.imsa-driver-list, .imsa-sessions { list-style: none; margin: 5px 0 12px; padding: 0; }
+.imsa-driver-list li { border-bottom: 1px solid var(--border); padding: 6px 0; }
 .imsa-guide { display: block; width: 100%; height: 55vh; border: 1px solid var(--border); margin-top: 10px; }
+.imsa-report-details { margin-top: 12px; }
 .imsa-report { margin-block: 12px; }
 .imsa-report th, .imsa-report td { padding: 4px; }
 
-@media (max-width: 600px) {
-  .imsa-main { padding-inline: 12px; }
-  .imsa-timing th, .imsa-timing td { padding-inline: 5px; }
-  .imsa-entry-button { min-width: 145px; }
-  .imsa-car { flex-direction: column; align-items: flex-start; gap: 0; min-width: 150px; }
-  .imsa-car .secondary { font-size: 13px; }
+.imsa-schedule { max-width: 760px; margin-bottom: 20px; }
+.imsa-schedule h2 { padding: 7px 0 4px; border-bottom: 1px solid var(--border); }
+.imsa-schedule details, .imsa-past-row { border-bottom: 1px solid var(--border); }
+.imsa-schedule summary, .imsa-past-row {
+  display: flex;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 8px 0;
+  min-height: 54px;
+  box-sizing: border-box;
+}
+.imsa-schedule summary { cursor: pointer; list-style: none; }
+.imsa-schedule summary::-webkit-details-marker { display: none; }
+.imsa-schedule summary::after { content: '+'; margin-left: auto; color: var(--accent); font-size: 20px; }
+.imsa-schedule [open] summary::after { content: '−'; }
+.imsa-event-date { flex: 0 0 96px; font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.imsa-event-details { padding: 2px 0 10px 108px; font-size: 14px; }
+.imsa-event-details p { margin: 0 0 8px; }
+.imsa-sessions li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.imsa-past-row { flex-wrap: wrap; justify-content: space-between; }
+
+.imsa-radio {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  padding: 7px 20px calc(7px + env(safe-area-inset-bottom, 0px));
+  background: var(--bar-bg);
+  border-top: 1px solid #48484a;
+  color: var(--bar-fg);
+}
+.imsa-radio-inner { display: flex; gap: 10px; min-height: 44px; align-items: center; }
+.imsa-radio a { color: var(--bar-fg); text-decoration: none; font-weight: 650; }
+.imsa-radio a:hover { text-decoration: underline; }
+.imsa-radio-inner > a { margin-left: auto; color: var(--bar-muted); font-size: 13px; }
+.imsa-radio-meta small { display: block; color: var(--bar-muted); font-size: 12px; }
+.imsa-play {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bar-fg);
+  color: var(--bar-bg);
+  cursor: pointer;
+  font-size: 16px;
+}
+.imsa-play:disabled { opacity: .6; }
+
+@media (max-width: 780px) {
+  .imsa-live-table .imsa-wide { display: none; }
+  .imsa-live-table { table-layout: fixed; }
+  .imsa-live-table th, .imsa-live-table td { padding-inline: 4px; }
+  .imsa-live-table td { font-size: 12px; }
+  .imsa-live-table .imsa-col-favorite { width: 34px; }
+  .imsa-live-table thead .imsa-col-pos { width: 27px; }
+  .imsa-live-table .imsa-col-value { width: 61px; }
+  .imsa-live-table .imsa-car { min-height: 40px; }
+  .imsa-live-table .imsa-star { width: 32px; }
+  .imsa-car-identity strong { font-size: 13px; }
+  .imsa-car-identity small { font-size: 11px; }
+}
+@media (max-width: 480px) {
+  .imsa-header, .imsa-main, .imsa-radio { padding-inline: 12px; }
+  .imsa-header .topbar-row { min-height: 52px; }
+  .imsa-event-details { padding-left: 0; }
+  .imsa-event-date { flex-basis: 74px; }
+  .imsa-filters label { flex: 1 1 135px; }
+  .imsa-filters input, .imsa-filters select { width: 100%; }
+  .imsa-status .imsa-elapsed { display: none; }
+  .imsa-status .imsa-updated { flex-basis: 100%; font-size: 12px; }
+  .imsa-live-table .imsa-col-value { width: 52px; }
+  .imsa-live-table .imsa-number { min-width: 31px; padding-inline: 3px; font-size: 12px; }
 }

@@ -3,25 +3,37 @@
 // scripts/cut-spotter-guide.swift makes these folders.
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { ImsaGuide } from '../../src/data/imsa/types';
+import type { ImsaEntry, ImsaGuide } from '../../src/data/imsa/types';
 import { config } from '../config';
 
 const GUIDE_ID = /^[a-z0-9-]+$/;
 const CAR = /^[0-9]{1,4}$/;
 const root = () => join(config.dataDir, 'imsa', 'guides');
+function isEntry(entry: unknown): entry is ImsaEntry {
+  if (!entry || typeof entry !== 'object') return false;
+  const { number, classId, team, vehicle, drivers } = entry as Partial<ImsaEntry>;
+  return typeof number === 'string' && CAR.test(number)
+    && typeof classId === 'string' && typeof team === 'string' && typeof vehicle === 'string'
+    && Array.isArray(drivers) && drivers.every((driver) => typeof driver === 'string');
+}
+
 const exists = (path: string) => stat(path).then(() => true, () => false);
 
 export async function listGuides(): Promise<ImsaGuide[]> {
   const ids = (await readdir(root()).catch(() => [])).filter((id) => GUIDE_ID.test(id)).sort();
   return Promise.all(ids.map(async (id) => {
     const dir = join(root(), id);
-    const meta = await readFile(join(dir, 'guide.json'), 'utf8').then((s) => JSON.parse(s) as { label?: unknown }).catch(() => ({ label: undefined }));
+    const meta: { label?: unknown; eventId?: unknown; entries?: unknown; sourceUrl?: unknown } = await readFile(join(dir, 'guide.json'), 'utf8')
+      .then((s) => JSON.parse(s) ?? {}).catch(() => ({}));
     const files = await readdir(join(dir, 'cars')).catch(() => []);
     return {
       id,
       label: typeof meta.label === 'string' ? meta.label : id,
       cars: files.filter((f) => f.endsWith('.jpg')).map((f) => f.slice(0, -4)).filter((n) => CAR.test(n)),
       pdf: await exists(join(dir, 'guide.pdf')),
+      eventId: typeof meta.eventId === 'string' && GUIDE_ID.test(meta.eventId) ? meta.eventId : undefined,
+      entries: Array.isArray(meta.entries) ? meta.entries.filter(isEntry) : undefined,
+      sourceUrl: typeof meta.sourceUrl === 'string' && /^https:\/\//.test(meta.sourceUrl) ? meta.sourceUrl : undefined,
     };
   }));
 }
