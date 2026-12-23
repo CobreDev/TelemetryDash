@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TelemetryDash for iPhone</title>
+<style>
+  * { box-sizing: border-box; }
+  html,body { margin: 0; }
+  body { color: var(--foreground, #17191a); font-family: var(--font-sans, system-ui, sans-serif); }
+  button,input,select { font: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible { outline: 2px solid #0983f5; outline-offset: 3px; }
+  [hidden] { display: none !important; }
+  .demo { display: grid; grid-template-columns: minmax(172px, 1fr) minmax(0, 390px); gap: 24px; align-items: start; margin: 0 auto; max-width: 670px; }
+  .notes { padding-block: 28px; }
+  .notes h1 { margin: 0; font-size: 1.6rem; font-weight: 730; letter-spacing: -.045em; line-height: 1.12; }
+  .notes p { margin: 9px 0 18px; font-size: .87rem; line-height: 1.5; color: var(--muted-foreground, #62666c); }
+  .scenarios { display: grid; gap: 5px; }
+  .scenarios button, .tester { min-height: 43px; padding: 8px 12px; border: 1px solid var(--border, #d4d7dc); border-radius: 9px; color: inherit; background: var(--card, #fff); text-align: left; font-size: .84rem; }
+  .scenarios button { display: flex; align-items: center; justify-content: space-between; column-gap: 6px; }
+  .scenarios button::after { content: "›"; font-size: 1.15rem; }
+  .scenarios button[aria-pressed="true"] { border-color: var(--foreground, #17191a); font-weight: 700; }
+  .tester { display: flex; gap: 10px; align-items: center; margin-top: 8px; }
+  .tester input { accent-color: #bd1720; }
+
+  .phone {
+    --bg: #090b0e; --ink: #fbfcfd; --quiet: #b3b8c0; --line: #30353d;
+    --panel: #15191e; --raised: #20252c; --link: #ff858a; --mint: #70e0a7;
+    --red: #e51e25; --live-bg: #17382b; --warning: #ffd38a; --warning-bg: #392915;
+    display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    color: var(--ink); background: var(--bg); height: 781px; min-width: 0; overflow: hidden;
+    border: 1px solid var(--line); border-radius: 28px; box-shadow: 0 10px 30px #0002;
+    font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; font-size: .84rem;
+  }
+  .phone[data-theme="day"] {
+    --bg: #f4f4f4; --ink: #050708; --quiet: #505761; --line: #d1d4d9;
+    --panel: #fff; --raised: #e8eaee; --link: #ad1720; --mint: #146947;
+    --live-bg: #d8efe3; --warning: #794515; --warning-bg: #ffebce;
+  }
+  .phone[data-text="large"] { font-size: 1rem; }
+  .phone[data-text="large"] .screen { overflow-wrap: anywhere; }
+  .phone button { color: inherit; }
+  .safe-top { display: flex; align-items: center; justify-content: space-between; padding: 10px 22px 3px; font-size: .76rem; font-weight: 700; }
+  .status-icons { display: flex; align-items: center; gap: 6px; }
+  .battery { width: 20px; height: 10px; border: 1px solid currentColor; border-radius: 3px; padding: 1px; }
+  .battery::before { content: ""; display: block; width: 85%; height: 100%; border-radius: 1px; background: currentColor; }
+  .toolbar { display: flex; justify-content: space-between; align-items: center; min-height: 50px; padding: 0 15px; border-bottom: 1px solid var(--line); gap: 10px; }
+  .brand { display: flex; gap: 8px; align-items: center; font-size: .93em; font-weight: 750; letter-spacing: .02em; }
+  .wordmark { border-left: 4px solid var(--red); padding-left: 6px; font-weight: 850; font-style: italic; }
+  .icon-button { display: grid; place-items: center; border: 0; min-width: 44px; min-height: 44px; background: transparent; border-radius: 11px; }
+  .icon-button:hover { background: var(--raised); }
+  svg.icon { width: 21px; height: 21px; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+  .screen { overflow: auto; scrollbar-width: thin; padding: 14px 15px 12px; }
+  .screen h2 { margin: 0; font-size: 1.75em; line-height: 1.1; letter-spacing: -.035em; }
+  .screen h3 { margin: 0; font-size: 1.07em; letter-spacing: -.016em; }
+  .small { font-size: .82em; line-height: 1.32; }
+  .quiet { color: var(--quiet); }
+  .mono { font-variant-numeric: tabular-nums; }
+  .screen p { margin: 4px 0 0; }
+  .event-header { border-radius: 15px; padding: 13px 13px 11px; background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--red); }
+  .event-header .eyebrow { display: block; margin-bottom: 6px; color: var(--quiet); font-size: .78em; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+  .session-status { display: flex; gap: 7px; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-top: 13px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .flag, .tag { display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px; font-weight: 700; border-radius: 6px; white-space: nowrap; font-size: .81em; }
+  .flag { background: var(--live-bg); color: var(--mint); }
+  .flag::before { content: ""; width: 6px; height: 6px; background: currentColor; border-radius: 50%; }
+  .flag.stale, .tag.tba { background: var(--warning-bg); color: var(--warning); }
+  .session-status strong { font-size: 1.24em; letter-spacing: -.02em; }
+  .bar { height: 3px; border-radius: 2px; margin: 9px 0 5px; background: var(--raised); }
+  .bar span { display: block; height: 100%; width: 60%; background: var(--mint); border-radius: inherit; }
+  .class-filter { display: flex; align-items: stretch; gap: 5px; overflow-x: auto; padding: 7px 1px 4px; scrollbar-width: thin; }
+  .class-filter button { white-space: nowrap; border-radius: 30px; min-height: 44px; padding: 3px 9px; border: 1px solid var(--line); background: var(--panel); font-size: .81em; font-weight: 670; }
+  .class-filter button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+  .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 4px; background: var(--class); vertical-align: 1px; }
+  [data-class="GTP"] { --class: #bd2a38; --plate-text: white; }
+  [data-class="LMP2"] { --class: #2c63b1; --plate-text: white; }
+  [data-class="GTDPRO"] { --class: #a64d1f; --plate-text: white; }
+  [data-class="GTD"] { --class: #74cd96; --plate-text: #092717; }
+  .plate { display: grid; place-items: center; min-width: 37px; justify-self: start; padding: 3px 5px; color: var(--plate-text, white); background: var(--class, #505761); border-radius: 5px; letter-spacing: -.035em; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .row-section { margin-top: 8px; }
+  .standings-head { margin-bottom: 1px; color: var(--quiet); font-size: .76em; letter-spacing: .06em; text-transform: uppercase; }
+  .standings-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px; min-height: 49px; border-bottom: 1px solid var(--line); align-items: center; }
+  .standing { display: grid; grid-template-columns: 18px 37px minmax(0, 1fr) max-content; align-items: center; gap: 6px; background: none; border: 0; min-height: 48px; text-align: left; padding: 5px 1px; }
+  .standing:hover,.car-row:hover { background: var(--panel); }
+  .standing .team { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .standing .cell-num { text-align: right; }
+  .pin { color: var(--warning) !important; font-size: 1.45em; line-height: 1; }
+  .tabbar { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); background: var(--panel); padding: 4px 13px 13px; position: relative; }
+  .tabbar::after { content: ""; width: 96px; height: 3px; background: var(--quiet); opacity: .7; position: absolute; bottom: 4px; border-radius: 4px; justify-self: center; }
+  .tabbar button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 49px; background: transparent; border: 0; border-radius: 14px; color: var(--quiet); font-size: .82em; }
+  .tabbar button[aria-current="page"] { color: var(--link); font-weight: 760; background: var(--raised); }
+  .radio { display: flex; gap: 8px; align-items: center; background: var(--bg); box-shadow: 0 -1px var(--line); padding: 5px 15px; min-height: 56px; }
+  .radio-label { margin-right: auto; }
+  .radio-label strong,.radio-label small { display: block; }
+  .radio .audio-icon { color: var(--link); }
+  .radio .icon-button { background: var(--raised); }
+  .radio .icon-button:disabled { opacity: .55; cursor: default; }
+  .search { display: block; background: var(--panel); border-radius: 10px; color: var(--ink); margin-top: 12px; padding: 10px 12px; width: 100%; min-height: 44px; border: 1px solid var(--line); }
+  .car-row { display: grid; grid-template-columns: 60px minmax(0, 1fr) 14px; gap: 9px; align-items: center; min-height: 55px; padding: 5px 0; background: transparent; border: 0; border-bottom: 1px solid var(--line); width: 100%; text-align: left; }
+  .car-row img { display: block; width: 100%; }
+  .car-row b { display: block; }
+  .car-row .plate { align-self: center; justify-self: center; }
+  .back { background: transparent; border: 0; color: var(--link) !important; min-height: 44px; padding: 0 5px 0 0; }
+  .car-title { display: grid; grid-template-columns: auto minmax(0, 1fr) 44px; align-items: center; gap: 8px; }
+  .car-title .plate { font-size: 1.23em; min-width: 42px; }
+  .car-title h2 { font-size: 1.41em; }
+  figure { margin: 13px 0 9px; }
+  figure img { display: block; width: 100%; height: auto; }
+  .livery-wrap { padding: 8px; border: 1px solid var(--line); background: var(--panel); border-radius: 11px; }
+  figure figcaption { margin-top: 5px; }
+  .stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); margin: 6px 0 11px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .stats div { padding: 6px 8px; }
+  .stats div + div { border-left: 1px solid var(--line); }
+  .stats dd { margin: 2px 0 0; font-weight: 700; }
+  .driver { display: flex; gap: 6px; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding: 8px 0; }
+  .driver:last-of-type { margin-bottom: 9px; }
+  .guide-button { color: var(--link) !important; background: transparent; border: 0; min-height: 44px; padding: 4px 0; text-align: left; }
+  .event-select { width: 100%; min-height: 43px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); padding: 4px 9px; border-radius: 9px; margin: 10px 0; }
+  .weekend { margin-top: 2px; }
+  .weekend .offline { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin: 10px 0; }
+  .offline-head { display: flex; justify-content: space-between; align-items: center; gap: 5px; }
+  .offline-head .tag { background: var(--live-bg); color: var(--mint); }
+  .files { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; row-gap: 4px; margin: 8px 0; }
+  .download { background: #b81821; color: white !important; border: 0; font-weight: 700; padding: 4px 10px; border-radius: 8px; min-height: 44px; width: 100%; }
+  .download[aria-disabled="true"] { background: var(--raised); color: var(--quiet) !important; cursor: default; }
+  .schedule-day { display: grid; grid-template-columns: 6em minmax(0, 1fr); gap: 6px; border-bottom: 1px solid var(--line); padding: 7px 0; align-items: baseline; }
+  .schedule-day span:first-child { font-weight: 700; }
+  .schedule-day small { display: block; }
+  .note-line { display: block; margin-top: 8px; }
+  .settings-row { display: grid; gap: 5px; margin-top: 14px; }
+  .settings-row input { width: 100%; padding: 8px; color: var(--ink); background: var(--panel); min-height: 44px; border: 1px solid var(--line); border-radius: 8px; }
+  @media(max-width: 620px) {
+    .demo { grid-template-columns: minmax(0,1fr); max-width: 390px; gap: 10px; }
+    .phone { grid-row: 1; height: 758px; }
+    .notes { padding: 6px 4px 4px; }
+    .notes h1 { font-size: 1.22rem; }
+    .notes p { margin: 4px 0 8px; }
+    .scenarios { grid-template-columns: 1fr 1fr; }
+    .tester-box { display: flex; gap: 8px; flex-wrap: wrap; }
+  }
+  @media(prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<div class="demo">
+  <aside class="notes" aria-label="Prototype controls">
+    <h1>TelemetryDash<br>for iPhone</h1>
+    <p>Interactive mockup. The spotter guide is from the 2026 Rolex 24. Timing, downloads, and radio playback are simulated.</p>
+    <div class="scenarios" aria-label="Jump to a screen">
+      <button data-scenario="timing" aria-pressed="true">Race timing</button>
+      <button data-scenario="detail" aria-pressed="false">Car livery</button>
+      <button data-scenario="schedule" aria-pressed="false">Save a weekend</button>
+      <button data-scenario="sebring" aria-pressed="false">Weekend without a guide</button>
+    </div>
+    <div class="tester-box">
+      <label class="tester"><input id="connection" type="checkbox" checked> Connection on</label>
+      <label class="tester"><input id="daylight" type="checkbox"> Daylight colors</label>
+      <label class="tester"><input id="large" type="checkbox"> Larger text</label>
+    </div>
+  </aside>
+  <article class="phone" aria-label="TelemetryDash iPhone prototype">
+    <div class="safe-top" aria-hidden="true"><span>9:41</span><span class="status-icons">▴▴▴ <span class="battery"></span></span></div>
+    <header class="toolbar">
+      <div class="brand"><span class="wordmark">IMSA</span> WEATHERTECH</div>
+      <button class="icon-button" data-action="settings" aria-label="Server settings"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h7m4 0h5M4 12h3m4 0h9M4 17h11m4 0h1"/><circle cx="13" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg></button>
+    </header>
+    <main class="screen" id="screen" aria-label="App screen"></main>
+    <div class="radio" aria-label="IMSA Radio">
+      <svg class="icon audio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h3l2-5 3 10 3-13 3 8h4"/></svg>
+      <span class="radio-label"><strong>IMSA Radio</strong><small id="radio-status" class="quiet" role="status">107.9 FM at Daytona</small></span>
+      <button class="icon-button" id="radio-play" data-action="radio" aria-label="Play IMSA Radio">▶</button>
+    </div>
+    <nav class="tabbar" aria-label="App tabs">
+      <button data-tab="timing" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="7"/><path d="M12 14l3-3M10 3h4m-2 0v4m5 1 2-2"/></svg>Timing</button>
+      <button data-tab="cars"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17v2m14-2v2M3 16v-4l2-1 2-5h10l2 5 2 1v4zM5 11h14m-13 3h2m8 0h2"/></svg>Cars</button>
+      <button data-tab="schedule"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4m8-4v4M4 10h16m-11 4h1m4 0h1m-6 3h1"/></svg>Schedule</button>
+    </nav>
+  </article>
+</div>
+<template id="livery-31"><img src="../../data/imsa/guides/daytona-2026/cars/31.jpg" alt="Car 31 livery from the 2026 Rolex 24 guide"></template>
+<template id="livery-7"><img src="../../data/imsa/guides/daytona-2026/cars/7.jpg" alt="Car 7 livery from the 2026 Rolex 24 guide"></template>
+<template id="livery-24"><img src="../../data/imsa/guides/daytona-2026/cars/24.jpg" alt="Car 24 livery from the 2026 Rolex 24 guide"></template>
+<template id="livery-04"><img src="../../data/imsa/guides/daytona-2026/cars/04.jpg" alt="Car 04 livery from the 2026 Rolex 24 guide"></template>
+<template id="livery-77"><img src="../../data/imsa/guides/daytona-2026/cars/77.jpg" alt="Car 77 livery from the 2026 Rolex 24 guide"></template>
+<script>
+  const classes = { GTP: 'GTP', LMP2: 'LMP2', GTDPRO: 'GTD PRO', GTD: 'GTD' };
+  // Team, driver, and artwork come from the local archive. Standings simulate an active race.
+  const cars = [
+    { n:'31', c:'GTP', p:1, team:'Cadillac Whelen', model:'Cadillac V-Series.R', drivers:['Jack Aitken','Earl Bamber','Frederik Vesti','Connor Zilisch'], last:'1:36.019', gap:'Leader', picture:true },
+    { n:'7', c:'GTP', p:2, team:'Porsche Penske Motorsport', model:'Porsche 963', drivers:['Felipe Nasr','Julien Andlauer','Laurin Heinrich'], last:'1:35.932', gap:'+1.569', picture:true },
+    { n:'24', c:'GTP', p:3, team:'BMW M Team WRT', model:'BMW M Hybrid V8', drivers:['Sheldon van der Linde','Dries Vanthoor','Robin Frijns','Rene Rast'], last:'1:36.281', gap:'+4.386', picture:true },
+    { n:'04', c:'LMP2', p:1, team:'Crowdstrike Racing by APR', model:'ORECA LMP2 07', drivers:['George Kurtz','Colin Braun','Toby Sowery','Malthe Jakobsen'], last:'1:39.602', gap:'Leader', picture:true },
+    { n:'77', c:'GTDPRO', p:1, team:'AO Racing', model:'Porsche 911 GT3 R (992)', drivers:['Nick Tandy','Harry King','Alessio Picariello'], last:'1:46.849', gap:'Leader', picture:true },
+    { n:'57', c:'GTD', p:1, team:'Winward Racing', model:'Mercedes-AMG GT3', drivers:['Russell Ward','Philip Ellis','Indy Dontje','Lucas Auer'], last:'1:47.135', gap:'Leader', picture:false }
+  ];
+  const phone = document.querySelector('.phone');
+  const content = document.querySelector('#screen');
+  const state = { tab:'timing', detail:null, settings:false, group:'', search:'', pins:new Set(['7']), event:'daytona', saved:new Set(), saving:false, online:true, playing:false, notice:'', scenario:'timing' };
+  const tag = (car) => '<span class="plate" data-class="' + car.c + '">#' + car.n + '</span>';
+  const pin = (car) => '<button class="icon-button pin" data-pin="' + car.n + '" aria-label="Favorite car ' + car.n + '" aria-pressed="' + state.pins.has(car.n) + '">' + (state.pins.has(car.n) ? '★' : '☆') + '</button>';
+  const photo = (car) => document.querySelector('#livery-' + car.n).innerHTML;
+  const byCar = (number) => cars.find((car) => car.n === number);
+  const allChips = () => '<div class="class-filter" role="group" aria-label="Filter by class">' + Object.entries({'':'All',...classes}).map(([id,name]) => '<button data-class-filter="' + id + '" aria-pressed="' + (state.group === id) + '">' + (id ? '<span class="dot" data-class="' + id + '"></span>' : '') + name + '</button>').join('') + '</div>';
+  function standing(car) {
+    return '<div class="standings-row"><button class="standing" data-car="' + car.n + '" aria-label="Car ' + car.n + ', ' + car.team + ', ' + classes[car.c] + ', position ' + car.p + ', ' + car.gap + '"><span class="mono quiet">' + car.p + '</span>' + tag(car) + '<span><b class="team">' + car.drivers[0] + '</b><small class="quiet team">' + classes[car.c] + ' · ' + car.team + '</small></span><span class="cell-num mono"><b>' + car.gap + '</b><br><small class="quiet">' + car.last + '</small></span></button>' + pin(car) + '</div>';
+  }
+  function timing() {
+    const shown = cars.filter((car) => !state.group || car.c === state.group);
+    const faves = shown.filter((car) => state.pins.has(car.n));
+    const rest = shown.filter((car) => !state.pins.has(car.n));
+    const status = state.online ? '<span class="flag">Green</span><span class="mono"><strong>09:42:16</strong> left</span>' : '<span class="flag stale">Offline</span><span class="small">Last standings at 4:20 PM</span>';
+    return '<section class="event-header"><span class="eyebrow">Daytona · Race</span><h2>Rolex 24 at Daytona</h2><div class="session-status">' + status + '</div><div class="bar" aria-hidden="true"><span></span></div><small class="quiet">' + (state.online ? 'Class gap · Last lap · Updated 5s ago' : 'Saved view of the last timing update') + '</small></section>' +
+      allChips() + (faves.length ? '<section class="row-section"><h3 class="standings-head">Pinned cars</h3>' + faves.map(standing).join('') + '</section>' : '') +
+      '<section class="row-section"><h3 class="standings-head">' + (state.group ? classes[state.group] : 'Standings') + '</h3>' + rest.map(standing).join('') + '</section>';
+  }
+  function carList() {
+    if (state.event === 'sebring') return '<h2>Cars</h2><p class="quiet">Mobil 1 Twelve Hours of Sebring</p><p class="note-line">The entry list and guide haven’t been published yet.</p><button class="guide-button" data-action="daytona">Browse Daytona 2026 cars →</button>';
+    if (!state.online && !state.saved.has('daytona')) return '<h2>Cars</h2><p class="quiet">2026 Rolex 24 at Daytona</p><p class="note-line">No saved entry list. Reconnect and save the weekend to look up cars offline.</p><button class="guide-button" data-tab="schedule">Open Schedule →</button>';
+    return '<h2>Cars</h2><p class="quiet">2026 Rolex 24 at Daytona</p><input type="search" class="search" id="car-search" aria-label="Find a car" placeholder="Car number, team, or driver"><div id="search-results"></div>';
+  }
+  function carResults() {
+    const results = document.querySelector('#search-results');
+    if (!results) return;
+    const query = state.search.trim().toLowerCase();
+    const matches = cars.filter((car) => query.startsWith('#') ? car.n === query.substring(1) :
+      [car.n, car.team, car.model, ...car.drivers].some((item) => item.toLowerCase().includes(query)));
+    results.innerHTML = matches.length ? matches.map((car) => '<button class="car-row" data-car="' + car.n + '">' + (car.picture ? photo(car) : tag(car)) + '<span><b>#' + car.n + ' · ' + car.team + '</b><small class="quiet">' + classes[car.c] + ' · ' + car.model + '</small></span><span aria-hidden="true">›</span></button>').join('') : '<p role="status">No cars match your search.</p>';
+  }
+  function carDetail(car) {
+    const guideAvailable = state.online || state.saved.has('daytona');
+    return '<button class="back" data-action="back">‹ ' + (state.tab === 'timing' ? 'Timing' : 'Cars') + '</button>' +
+      '<header class="car-title">' + tag(car) + '<div><h2>' + car.team + '</h2><p class="quiet">' + classes[car.c] + ' · ' + car.model + '</p></div>' + pin(car) + '</header>' +
+      (car.picture && guideAvailable ? '<figure><div class="livery-wrap">' + photo(car) + '</div><figcaption class="quiet small">2026 Rolex 24 spotter guide</figcaption></figure>' : '<p class="quiet note-line">' + (guideAvailable ? 'Livery image unavailable for this car.' : 'Livery wasn’t saved for offline use.') + '</p>') +
+      '<dl class="stats mono"><div><dt class="quiet small">Class pos.</dt><dd>P' + car.p + '</dd></div><div><dt class="quiet small">Class gap</dt><dd>' + car.gap + '</dd></div><div><dt class="quiet small">Last lap</dt><dd>' + car.last + '</dd></div></dl>' +
+      '<h3>Drivers</h3>' + car.drivers.map((name,i) => '<div class="driver"><span>' + name + '</span>' + (i === 0 ? '<small class="quiet">In car</small>' : '') + '</div>').join('') +
+      (guideAvailable ? '<button class="guide-button" data-action="guide">Open spotter guide PDF ↗</button><small class="quiet" role="status">' + state.notice + '</small>' : '');
+  }
+  function schedule() {
+    const sebring = state.event === 'sebring';
+    const saved = state.saved.has(state.event);
+    const locked = saved || state.saving || !state.online;
+    const fileStatus = saved ? '✓ ' : '';
+    return '<h2>Schedule</h2><select class="event-select" id="weekend" aria-label="Select a weekend"><option value="daytona"' + (!sebring ? ' selected' : '') + '>2026 Rolex 24 at Daytona</option><option value="sebring"' + (sebring ? ' selected' : '') + '>2027 Twelve Hours of Sebring</option></select>' +
+      '<div class="weekend"><section class="event-header"><span class="eyebrow">' + (sebring ? 'Sebring International Raceway' : 'Daytona International Speedway') + '</span><h2>' + (sebring ? '12 Hours of Sebring' : 'Rolex 24') + '</h2><p class="quiet">' + (sebring ? 'Mar 17–20, 2027 · Track local time' : 'Jan 22–25, 2026 · Eastern time') + '</p></section>' +
+      '<section class="offline"><div class="offline-head"><h3>Offline access</h3>' + (saved ? '<span class="tag">✓ Saved on iPhone</span>' : '') + '</div><p class="quiet small">' +
+      (saved ? 'Available without a connection.' : sebring ? 'Only the published schedule is available to save.' : 'Keep the guide and entry list on your phone.') + '</p>' +
+      '<div class="files small"><span>' + fileStatus + 'Schedule</span><span>' + (sebring ? 'Entry list pending' : fileStatus + 'Entry list') + '</span><span>' + (sebring ? 'Guide pending' : fileStatus + 'Guide PDF') + '</span><span>' + (sebring ? 'Liveries pending' : fileStatus + 'Car pictures') + '</span></div>' +
+      '<button data-action="save" class="download" aria-disabled="' + locked + '">' + (saved ? 'Saved weekend' : state.saving ? 'Saving…' : state.online ? 'Save weekend' : 'Connect to save weekend') + '</button></section>' +
+      '<h3>On track</h3>' + (sebring ? '<div class="schedule-day"><span>Sat, Mar 20</span><span>Race <small class="quiet">Time TBA</small></span></div>' :
+        '<div class="schedule-day"><span>Thu, Jan 22</span><span>Practice 1 <small class="quiet mono">10:05 AM ET</small></span></div><div class="schedule-day"><span>Thu, Jan 22</span><span>Qualifying <small class="quiet mono">2:10 PM ET</small></span></div><div class="schedule-day"><span>Fri, Jan 23</span><span>Practice 3 <small class="quiet mono">11:05 AM ET</small></span></div><div class="schedule-day"><span>Sat, Jan 24</span><span>Rolex 24 race <small class="quiet mono">1:40 PM ET</small></span></div>') +
+      '<a class="guide-button small note-line" href="https://www.imsa.com/' + (sebring ? 'events/2027-sebring-international-raceway?series=weathertech&amp;tab=schedule' : 'weathertech/results?event_id=322&amp;season_id=2026') + '" target="_blank" rel="noreferrer">' + (sebring ? 'Official IMSA schedule ↗' : 'Official IMSA results ↗') + '</a></div>';
+  }
+  function settings() {
+    return '<button class="back" data-action="back">‹ ' + {timing:'Timing',cars:'Cars',schedule:'Schedule'}[state.tab] + '</button><h2>Server settings</h2><label class="settings-row">TelemetryDash address<input type="url" readonly value="https://telemetrydash.example" aria-label="Example server address"></label><p class="quiet">The app will use your private TelemetryDash server.</p>';
+  }
+  function render({ top = false, focus = '' } = {}) {
+    const scroll = top ? 0 : content.scrollTop;
+    content.innerHTML = state.settings ? settings() : state.detail ? carDetail(byCar(state.detail)) : state.tab === 'timing' ? timing() : state.tab === 'cars' ? carList() : schedule();
+    const search = document.querySelector('#car-search');
+    if (search) { search.value = state.search; carResults(); }
+    content.scrollTop = scroll;
+    for (const button of document.querySelectorAll('[data-tab]')) {
+      if (button.dataset.tab === state.tab) button.setAttribute('aria-current','page'); else button.removeAttribute('aria-current');
+    }
+    for (const button of document.querySelectorAll('[data-scenario]')) button.setAttribute('aria-pressed', button.dataset.scenario === state.scenario);
+    const audio = document.querySelector('#radio-play');
+    document.querySelector('#radio-status').textContent = !state.online ? 'Stream needs a connection' : state.playing ? 'Playing · simulated' :
+      state.tab !== 'timing' && state.event === 'sebring' ? '100.9 FM at Sebring' : '107.9 FM at Daytona';
+    audio.textContent = state.playing ? 'Ⅱ' : '▶';
+    audio.setAttribute('aria-label',(state.playing ? 'Pause' : 'Play') + ' IMSA Radio');
+    audio.disabled = !state.online;
+    if (focus) content.querySelector(focus)?.focus({ preventScroll:true });
+  }
+  function select(tab) {
+    state.tab = tab; state.detail = null; state.settings = false; state.notice = ''; state.scenario = tab;
+    render({top:true});
+  }
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    const { tab, scenario, action, car, pin: favorite, classFilter } = button.dataset;
+    if (tab) select(tab);
+    if (scenario) {
+      state.event = scenario === 'sebring' ? 'sebring' : 'daytona';
+      select(scenario === 'detail' ? 'cars' : scenario === 'sebring' ? 'schedule' : scenario);
+      state.scenario = scenario;
+      if (scenario === 'detail') state.detail = '7';
+      render({top:true});
+    }
+    if (car) { state.detail = car; state.notice = ''; render({top:true,focus:'.back'}); }
+    if (favorite) {
+      if (state.pins.has(favorite)) state.pins.delete(favorite); else state.pins.add(favorite);
+      render({focus:'[data-pin="' + favorite + '"]'});
+    }
+    if (classFilter !== undefined) { state.group = classFilter; render({focus:'[data-class-filter="' + classFilter + '"]'}); }
+    if (action === 'back') { state.detail = null; state.settings = false; render({top:true}); }
+    if (action === 'settings') { state.settings = true; render({top:true,focus:'.back'}); }
+    if (action === 'daytona') { state.event = 'daytona'; select('cars'); }
+    if (action === 'radio' && state.online) { state.playing = !state.playing; render(); }
+    if (action === 'guide') { state.notice = state.saved.has('daytona') ? 'The PDF is available in this saved weekend.' : 'Save the Daytona weekend to open the PDF offline.'; render({focus:'.guide-button'}); }
+    if (action === 'save' && state.online && !state.saving && !state.saved.has(state.event)) {
+      const eventToSave = state.event;
+      state.saving = true; render({focus:'.download'});
+      setTimeout(() => { if (state.online) state.saved.add(eventToSave); state.saving = false; render({focus:'.download'}); }, 450);
+    }
+  });
+  document.addEventListener('input',(event) => {
+    if (event.target.id === 'car-search') { state.search = event.target.value; carResults(); }
+  });
+  document.addEventListener('change',(event) => {
+    switch(event.target.id) {
+      case 'weekend': state.event = event.target.value; render({focus:'#weekend'}); break;
+      case 'connection': state.online = event.target.checked; if (!state.online) state.playing = false; render(); break;
+      case 'daylight': phone.dataset.theme = event.target.checked ? 'day' : 'night'; break;
+      case 'large': phone.dataset.text = event.target.checked ? 'large' : 'regular'; break;
+    }
+  });
+  render();
+</script>
+</body>
+</html>
