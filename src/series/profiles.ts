@@ -70,10 +70,10 @@ export const weathertech: SeriesProfile = {
   body: 'imsa',
   displayName: 'WeatherTech',
   status: 'launch',
-  accent: { light: '#A8172B', dark: '#FF7887' },
+  accent: { light: '#B31820', dark: '#FF787E' },
   brand: {
-    stripes: ['#D2232A', '#FFFFFF', '#171719'],
-    dashboard: { barBg: '#171719', barFg: '#FFFFFF', barMuted: '#D1CED0', highlight: '#FF7887' },
+    stripes: ['#E51E25', '#FFFFFF', '#050708'],
+    dashboard: { barBg: '#050708', barFg: '#FFFFFF', barMuted: '#CBCBCB', highlight: '#FF787E' },
   },
   competitorUnit: 'car',
   classes: [

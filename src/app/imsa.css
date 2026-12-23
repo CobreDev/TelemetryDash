@@ -1,21 +1,61 @@
+/* The current IMSA.com webfont. Keep network fallback local to the IMSA view. */
+@font-face {
+  font-family: Paralucent;
+  src: url("https://use.typekit.net/af/240600/00000000000000007735f0d2/31/l?primer=7cdcb44be4a7db8877ffa5c0007b8dd865b3bbc383831fe2ea177f62257a9191&fvd=n4&v=3") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Paralucent;
+  src: url("https://use.typekit.net/af/fde00d/00000000000000007735f0d1/31/l?primer=7cdcb44be4a7db8877ffa5c0007b8dd865b3bbc383831fe2ea177f62257a9191&fvd=n5&v=3") format("woff2");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Paralucent;
+  src: url("https://use.typekit.net/af/74f01c/00000000000000007735f0cd/31/l?primer=7cdcb44be4a7db8877ffa5c0007b8dd865b3bbc383831fe2ea177f62257a9191&fvd=n7&v=3") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
 .imsa-dash {
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
 }
 
-.imsa-header { padding: 0 20px; }
+.imsa-header {
+  --bar-bg: #fff;
+  --bar-fg: #050708;
+  --bar-muted: #535355;
+  --bar-highlight: var(--imsa-red);
+  padding: 0 20px;
+}
 .imsa-header-inner, .imsa-radio-inner, .imsa-main { width: min(100%, 1260px); margin-inline: auto; }
 .imsa-header .topbar-row { min-height: 60px; }
+.imsa-header .body-switch select {
+  appearance: auto;
+  background: var(--bar-bg);
+  color-scheme: light;
+  padding-inline: 8px;
+  font-family: inherit;
+}
 .imsa-brand {
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 1.7vw, 12px);
   color: var(--bar-fg);
-  font-family: Saira, var(--font-sans);
-  font-size: clamp(18px, 4vw, 25px);
-  font-weight: 800;
+  font-size: clamp(16px, 3.7vw, 24px);
+  font-weight: 700;
   line-height: 1.1;
   white-space: nowrap;
 }
-.imsa-brand span { margin-right: 4px; color: var(--bar-highlight); }
+.imsa-brand img { display: block; width: clamp(65px, 20vw, 110px); height: auto; aspect-ratio: 150 / 31; }
 .imsa-view-switch { display: flex; gap: 22px; }
 .imsa-view-switch button {
   padding: 9px 2px 11px;
@@ -25,9 +65,9 @@
   color: var(--bar-muted);
   cursor: pointer;
   font: inherit;
-  font-weight: 650;
+  font-weight: 500;
 }
-.imsa-view-switch button[aria-current] { color: var(--bar-fg); border-bottom-color: var(--bar-highlight); }
+.imsa-view-switch button[aria-current] { color: var(--bar-fg); border-bottom-color: var(--bar-highlight); font-weight: 700; }
 .imsa-stripes > span { height: 2px; }
 .imsa-stripes > span:first-child { height: 3px; }
 .imsa-main { flex: 1; min-width: 0; padding: 0 20px 30px; box-sizing: border-box; }
@@ -36,12 +76,12 @@
 .imsa-event-header { padding: clamp(16px, 3vw, 29px) 0 14px; }
 .imsa-event-header h1, .imsa-car-heading h1 {
   margin: 0;
-  font-family: "Barlow Condensed", var(--font-sans);
-  font-size: clamp(31px, 4vw, 49px);
+  font-size: clamp(26px, 4vw, 46px);
   font-weight: 700;
   line-height: 1.1;
   overflow-wrap: anywhere;
 }
+.imsa-event-header h1 { text-transform: uppercase; }
 .imsa-event-header p, .imsa-car-heading p { margin: 4px 0 0; }
 .imsa-event-header .imsa-kicker {
   margin: 0 0 6px;
@@ -115,7 +155,7 @@
 }
 .imsa-live-chip, .imsa-flag { border-radius: 999px; padding: 3px 9px; font-weight: 750; }
 .imsa-live-chip { background: var(--surface-2); }
-.imsa-status.live .imsa-live-chip { background: #a5172b; color: white; }
+.imsa-status.live .imsa-live-chip { background: var(--imsa-red); color: white; }
 .imsa-status.stale .imsa-live-chip { background: #f0bc48; color: #1c1300; }
 .imsa-flag[data-flag*="green"] { background: #196939; color: white; }
 .imsa-flag[data-flag*="yellow"] { background: #f0bc48; color: #1c1300; }

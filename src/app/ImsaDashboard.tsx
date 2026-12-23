@@ -18,6 +18,7 @@ const officialEntries: Record<string, ImsaEntry[]> = rosters;
 const timingUrl = 'https://scoring.imsa.com/';
 const alKamelUrl = 'https://livetiming.alkamelsystems.com/IMSA';
 const streamUrl = 'https://direct-radioshow.sharp-stream.com/radioshow2.mp3';
+const imsaLogo = 'https://res.cloudinary.com/nascarnextgen/image/upload/c_scale,w_150/q_auto/f_auto/v1/688503726780c9ca9b3a881d_IMSA_4C_imsa';
 const views = ['Timing', 'Cars', 'Schedule'] as const;
 type View = typeof views[number];
 type CarSelection = {
@@ -44,10 +45,20 @@ function localTime(startsAt: string, zone: string, showZone = true) {
 export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
   const mode = useTheme();
   const { barBg, barFg, barMuted, highlight } = weathertech.brand.dashboard;
-  const style = {
+  const style: CSSProperties & Record<`--${string}`, string | undefined> = {
     ...themeVars(mode, weathertech.accent[mode]),
+    '--font-sans': 'Paralucent, system-ui, sans-serif',
+    '--imsa-red': weathertech.brand.stripes[0],
+    '--accent': weathertech.accent[mode],
+    ...(mode === 'light' ? {
+      '--bg': '#f4f4f4', '--surface-2': '#eee', '--border': '#cbcbcb',
+      '--text-primary': '#050708', '--text-secondary': '#535355',
+    } : {
+      '--bg': '#050708', '--surface-1': '#111', '--surface-2': '#202022',
+      '--border': '#363638', '--text-primary': '#fff', '--text-secondary': '#cbcbcb',
+    }),
     '--bar-bg': barBg, '--bar-fg': barFg, '--bar-muted': barMuted, '--bar-highlight': highlight,
-  } as CSSProperties;
+  };
   const live = useImsaLive();
   const guides = useImsaGuides();
   const [weekend, setWeekend] = useState<ImsaWeekend>();
@@ -128,7 +139,7 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
     <header className="topbar imsa-header">
       <div className="imsa-header-inner">
         <div className="topbar-row">
-          <div className="imsa-brand"><span>IMSA</span> WeatherTech</div>
+          <div className="imsa-brand"><img src={imsaLogo} width="150" height="31" alt="IMSA" />WeatherTech</div>
           <div className="topbar-right">{bodySwitch}</div>
         </div>
         <nav className="imsa-view-switch" aria-label="IMSA views">
