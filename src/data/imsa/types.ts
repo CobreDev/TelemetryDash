@@ -60,6 +60,9 @@ export interface ImsaLiveCar {
   bestLap: string | null;
   pitStops: number | null;
   inPit: boolean;
+  /** From Al Kamel, when turned on: team, and the sector times of `lastLap`. */
+  team?: string;
+  sectors?: string[];
 }
 
 export interface ImsaLive {
@@ -71,4 +74,13 @@ export interface ImsaLive {
   elapsed: string | null;
   remaining: string | null;
   cars: ImsaLiveCar[];
+}
+
+export interface ImsaGuide {
+  /** `<track>-<year>`, e.g. "daytona-2026". */
+  id: string;
+  label: string;
+  /** Car numbers that have a picture. */
+  cars: string[];
+  pdf: boolean;
 }

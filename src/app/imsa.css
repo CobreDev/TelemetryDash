@@ -38,6 +38,9 @@
 .imsa-timing tr.pinned { background: var(--surface-1); }
 .imsa-timing tr.pinned-last > * { border-bottom: 3px solid var(--accent); }
 .imsa-car { display: flex; align-items: center; gap: 8px; }
+.imsa-picture { display: block; width: 100%; max-width: 720px; height: auto; border-radius: 4px; }
+.imsa-figure { margin: 10px 0; }
+.imsa-entries button { flex-wrap: wrap; }
 .imsa-attribution { padding-top: 12px; font-size: 13px; }
 
 .imsa-entries {

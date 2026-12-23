@@ -6,6 +6,7 @@ import { gzipSync } from 'node:zlib';
 import { ACTIVE_FOR, GONE_AFTER, toLive, type FeedResults, type FeedSession } from '../../src/data/imsa/live';
 import type { ImsaLive } from '../../src/data/imsa/types';
 import { config } from '../config';
+import { alkamel } from './alkamel';
 
 const ACTIVE_POLL = 10_000;
 const IDLE_POLL = 60_000;
@@ -99,5 +100,9 @@ export const imsaLive = imsaCollector();
 
 export async function startImsaCollector() {
   const wait = await imsaLive.poll();
+  if (config.alkamelTiming) {
+    const current = imsaLive.current();
+    alkamel.want(!!current && Date.now() - current.updatedAt < ACTIVE_FOR);
+  }
   setTimeout(() => void startImsaCollector(), wait);
 }

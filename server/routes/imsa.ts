@@ -4,6 +4,8 @@ import type { ImsaCarReport, ImsaSnapshot, ImsaWeekend } from '../../src/data/im
 import reports from '../data/imsa/daytona-reports.json';
 import timing from '../data/imsa/daytona-timing.json';
 import weekend from '../data/imsa/daytona-weekend.json';
+import { alkamel, withAlKamel } from '../sources/alkamel';
+import { guideCar, guidePdf, listGuides } from '../sources/guides';
 import { imsaLive } from '../sources/imsaLive';
 
 // Maps, so an id like "constructor" is a miss rather than something inherited from Object.
@@ -11,7 +13,19 @@ const snapshots = new Map<string, ImsaSnapshot>(Object.entries(timing));
 const carReports = new Map<string, ImsaCarReport>(Object.entries(reports));
 
 export function imsaRoutes(api: Hono) {
-  api.get('/series/weathertech/live', (c) => c.json({ live: imsaLive.current(), now: Date.now() }));
+  api.get('/series/weathertech/live', (c) => {
+    const live = imsaLive.current();
+    return c.json({ live: live && { ...live, cars: withAlKamel(live.cars, alkamel.cars(live.cars)) }, now: Date.now() });
+  });
+  api.get('/series/weathertech/guides', async (c) => c.json(await listGuides()));
+  api.get('/series/weathertech/guides/:id/guide.pdf', async (c) => {
+    const pdf = await guidePdf(c.req.param('id'));
+    return pdf ? c.body(new Uint8Array(pdf), 200, { 'Content-Type': 'application/pdf' }) : c.json({ error: 'no guide' }, 404);
+  });
+  api.get('/series/weathertech/guides/:id/cars/:file', async (c) => {
+    const jpg = await guideCar(c.req.param('id'), c.req.param('file').replace(/\.jpg$/, ''));
+    return jpg ? c.body(new Uint8Array(jpg), 200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=3600' }) : c.json({ error: 'no picture' }, 404);
+  });
   api.get('/series/weathertech/weekend', (c) => c.json(weekend satisfies ImsaWeekend));
   api.get('/series/weathertech/timing/:snapshot', (c) => {
     const snapshot = snapshots.get(c.req.param('snapshot'));

@@ -3,6 +3,7 @@ import type { ImsaCarReport, ImsaEntry, ImsaResult, ImsaSnapshot, ImsaWeekend } 
 import { weathertech } from '../series/profiles';
 import { themeVars } from '../tokens/tokens';
 import { api } from './api';
+import { CarPicture, guideFor, GuideGrid, guidePdfUrl, useImsaGuides } from './ImsaGuides';
 import { ImsaLiveBoard, liveLabel, useImsaLive } from './ImsaLive';
 import { SeriesStripes } from './SeriesStripes';
 import { useTheme } from './useTheme';
@@ -92,6 +93,14 @@ function ImsaWeekendView({ weekend, view, setView, live }: {
   const [entry, setEntry] = useState<ImsaEntry>();
   const [audioFailed, setAudioFailed] = useState(false);
   const entries = new Map(weekend.entries.map((car) => [car.number, car]));
+  const guides = useImsaGuides();
+  const builtIn = guides.find((g) => g.id === weekend.id);
+  const liveGuide = live.data ? guideFor(guides, live.data.event) : undefined;
+  const otherGuides = guides.filter((g) => g.id !== weekend.id);
+  const [chosenGuide, setGuide] = useState<string>();
+  // The guide for the track on air, until the user picks one.
+  const guideId = chosenGuide ?? liveGuide?.id ?? weekend.id;
+  const otherGuide = otherGuides.find((g) => g.id === guideId);
   const selectedSnapshot = snapshot?.id === snapshotId ? snapshot : undefined;
   const results = selectedSnapshot?.results.filter((result) => !classFilter || entries.get(result.number)?.classId === classFilter);
   const search = fold(query.trim());
@@ -161,17 +170,23 @@ function ImsaWeekendView({ weekend, view, setView, live }: {
             </select>
           </label>}
         </>}
-        {view === 'spotter' && <label>Find a car
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Number, team, or driver" />
+        {view === 'spotter' && otherGuides.length > 0 && <label>Guide
+          <select value={otherGuide?.id ?? weekend.id} onChange={(event) => setGuide(event.target.value)}>
+            <option value={weekend.id}>2026 Rolex 24</option>
+            {otherGuides.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
+          </select>
         </label>}
-        <label>Class
+        {view === 'spotter' && <label>Find a car
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={otherGuide ? 'Car number' : 'Number, team, or driver'} />
+        </label>}
+        {!(view === 'spotter' && otherGuide) && <label>Class
           <select value={classFilter} onChange={(event) => setClassFilter(event.target.value)}>
             <option value="">All classes</option>
             {weathertech.classes.map((raceClass) => <option key={raceClass.id} value={raceClass.id}>{raceClass.name}</option>)}
           </select>
-        </label>
+        </label>}
       </div>
-      {view === 'live' && <ImsaLiveBoard live={live} classFilter={classFilter} />}
+      {view === 'live' && <ImsaLiveBoard live={live} classFilter={classFilter} guide={liveGuide} />}
       {view === 'timing' && <>
         {results && selectedSnapshot
           ? <TimingTable label={selectedSnapshot.label} results={results} entries={entries} onSelect={setEntry} />
@@ -180,18 +195,23 @@ function ImsaWeekendView({ weekend, view, setView, live }: {
           {selectedSnapshot.sources.map((source) => <ExternalLink key={source.url} href={source.url}>{source.label}</ExternalLink>)}
         </div>}
       </>}
-      {view === 'spotter' && <>
+      {view === 'spotter' && otherGuide && <>
+        {otherGuide.pdf && <ExternalLink href={guidePdfUrl(otherGuide)}>Open the {otherGuide.label} guide</ExternalLink>}
+        <GuideGrid guide={otherGuide} query={query} />
+      </>}
+      {view === 'spotter' && !otherGuide && <>
         <ExternalLink href={weekend.guideUrl}>Open published spotter guide</ExternalLink>
         {cars.length ? <ul className="imsa-entries">
           {cars.map((car) => <li key={car.number}>
             <button type="button" onClick={() => setEntry(car)}>
+              <CarPicture guide={builtIn} number={car.number} />
               <span className="imsa-number">#{car.number}</span>
               <span><strong>{car.team}</strong><br /><span className="secondary">{classNameFor(car.classId)} · {car.vehicle}</span></span>
             </button>
           </li>)}
         </ul> : <p role="status">No cars match your search.</p>}
       </>}
-      {entry && <CarDetails key={entry.number} entry={entry} guideUrl={weekend.guideUrl} onClose={() => setEntry(undefined)} />}
+      {entry && <CarDetails key={entry.number} entry={entry} picture={<CarPicture guide={builtIn} number={entry.number} />} guideUrl={weekend.guideUrl} onClose={() => setEntry(undefined)} />}
     </>
   );
 }
@@ -237,7 +257,9 @@ function TimingTable({ label, results, entries, onSelect }: {
   );
 }
 
-function CarDetails({ entry, guideUrl, onClose }: { entry: ImsaEntry; guideUrl: string; onClose: () => void }) {
+function CarDetails({ entry, picture, guideUrl, onClose }: {
+  entry: ImsaEntry; picture: ReactNode; guideUrl: string; onClose: () => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [report, setReport] = useState<ImsaCarReport>();
   const [showGuide, setShowGuide] = useState(false);
@@ -263,6 +285,7 @@ function CarDetails({ entry, guideUrl, onClose }: { entry: ImsaEntry; guideUrl: 
         </div>
         <form method="dialog"><button type="submit">Close</button></form>
       </div>
+      {picture}
       <p>{entry.drivers.join(' · ')}</p>
       <div className="imsa-links">
         {entry.guidePage && <button type="button" aria-expanded={showGuide} onClick={() => setShowGuide(!showGuide)}>

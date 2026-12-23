@@ -6,6 +6,8 @@ export const config = {
   staticDir: process.env.STATIC_DIR ?? 'dist/client',
   /** Where IMSA's leaderboard files live; overridden to test against made-up data. */
   imsaFeedUrl: process.env.IMSA_FEED_URL ?? 'https://dcqsrdkhg933g.cloudfront.net/',
+  /** Team names and sector times from Al Kamel, for personal use. Off unless asked for. */
+  alkamelTiming: process.env.ALKAMEL_TIMING === '1',
   /** Persistent state (Unraid appdata mount). Unused until a live data source is chosen. */
   dataDir: process.env.DATA_DIR ?? './data',
 };
