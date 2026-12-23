@@ -3,6 +3,7 @@ import type { ImsaCarReport, ImsaEntry, ImsaResult, ImsaSnapshot, ImsaWeekend } 
 import { weathertech } from '../series/profiles';
 import { themeVars } from '../tokens/tokens';
 import { api } from './api';
+import { ImsaLiveBoard, liveLabel, useImsaLive } from './ImsaLive';
 import { SeriesStripes } from './SeriesStripes';
 import { useTheme } from './useTheme';
 import './imsa.css';
@@ -29,6 +30,11 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
   } as CSSProperties;
   const [weekend, setWeekend] = useState<ImsaWeekend>();
   const [failed, setFailed] = useState(false);
+  const live = useImsaLive();
+  const [chosenView, setView] = useState<View>();
+  // Open on live timing when a session is on, until the user picks a view.
+  const view = chosenView ?? (live.data ? 'live' : 'timing');
+  const onAir = view === 'live' ? live.data : null;
 
   useEffect(() => {
     let active = true;
@@ -46,7 +52,13 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
           <div className="series-switch"><span>{weathertech.displayName}</span></div>
           <div className="topbar-right">{bodySwitch}</div>
         </div>
-        {weekend && <div className="imsa-race-meta">
+        {onAir ? <div className="imsa-race-meta">
+          <div className="race-title">
+            <h1>{onAir.event}</h1>
+            <span className="final-chip">{liveLabel[live.state]}</span>
+          </div>
+          <p className="race-location">{onAir.session}</p>
+        </div> : weekend && view !== 'live' && <div className="imsa-race-meta">
           <div className="race-title">
             <h1>{weekend.name}</h1>
             <span className="final-chip">Archive</span>
@@ -56,14 +68,21 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
       </header>
       <SeriesStripes colors={weathertech.brand.stripes} className="topbar-stripes" />
       <main className="imsa-main">
-        {weekend ? <ImsaWeekendView weekend={weekend} /> :
+        {weekend ? <ImsaWeekendView weekend={weekend} view={view} setView={setView} live={live} /> :
           <p role="status">{failed ? 'The IMSA archive could not load. Reload to try again.' : 'Loading Daytona archive…'}</p>}
       </main>
     </div>
   );
 }
 
-function ImsaWeekendView({ weekend }: { weekend: ImsaWeekend }) {
+type View = 'live' | 'timing' | 'spotter';
+
+function ImsaWeekendView({ weekend, view, setView, live }: {
+  weekend: ImsaWeekend;
+  view: View;
+  setView: (view: View) => void;
+  live: ReturnType<typeof useImsaLive>;
+}) {
   const [sessionId, setSessionId] = useState('race');
   const [snapshotId, setSnapshotId] = useState('race-final');
   const [snapshot, setSnapshot] = useState<ImsaSnapshot>();
@@ -72,7 +91,6 @@ function ImsaWeekendView({ weekend }: { weekend: ImsaWeekend }) {
   const [query, setQuery] = useState('');
   const [entry, setEntry] = useState<ImsaEntry>();
   const [audioFailed, setAudioFailed] = useState(false);
-  const [view, setView] = useState<'timing' | 'spotter'>('timing');
   const entries = new Map(weekend.entries.map((car) => [car.number, car]));
   const selectedSnapshot = snapshot?.id === snapshotId ? snapshot : undefined;
   const results = selectedSnapshot?.results.filter((result) => !classFilter || entries.get(result.number)?.classId === classFilter);
@@ -110,7 +128,9 @@ function ImsaWeekendView({ weekend }: { weekend: ImsaWeekend }) {
         </div>
         <section className="imsa-radio" aria-label="IMSA Radio">
           <ExternalLink href={weekend.radio.url}>IMSA Radio</ExternalLink>
-          <span className="secondary">Daytona · {weekend.radio.frequency} at track</span>
+          {/* The frequency is Daytona's, so it's hidden during a live session elsewhere. */}
+          {(view !== 'live' || /daytona/i.test(live.data?.event ?? '')) &&
+            <span className="secondary">Daytona · {weekend.radio.frequency} at track</span>}
           {weekend.radio.streamUrl && !audioFailed &&
             <audio controls preload="none" aria-label="IMSA Radio live stream" src={weekend.radio.streamUrl} onError={() => setAudioFailed(true)} />}
           {audioFailed && <>
@@ -120,7 +140,8 @@ function ImsaWeekendView({ weekend }: { weekend: ImsaWeekend }) {
         </section>
       </div>
       <nav className="imsa-view-switch" aria-label="IMSA views">
-        <button type="button" aria-pressed={view === 'timing'} onClick={() => setView('timing')}>Timing</button>
+        <button type="button" aria-pressed={view === 'live'} onClick={() => setView('live')}>Live</button>
+        <button type="button" aria-pressed={view === 'timing'} onClick={() => setView('timing')}>Daytona 2026</button>
         <button type="button" aria-pressed={view === 'spotter'} onClick={() => setView('spotter')}>Spotter Guide</button>
       </nav>
       <div className="imsa-filters">
@@ -150,6 +171,7 @@ function ImsaWeekendView({ weekend }: { weekend: ImsaWeekend }) {
           </select>
         </label>
       </div>
+      {view === 'live' && <ImsaLiveBoard live={live} classFilter={classFilter} />}
       {view === 'timing' && <>
         {results && selectedSnapshot
           ? <TimingTable label={selectedSnapshot.label} results={results} entries={entries} onSelect={setEntry} />

@@ -44,3 +44,31 @@ export interface ImsaWeekend {
   alKamelTimingUrl: string;
   radio: { url: string; frequency: string; streamUrl?: string };
 }
+
+export interface ImsaLiveCar {
+  number: string;
+  classId: string;
+  position: number | null;
+  classPosition: number | null;
+  driver: string | null;
+  vehicle: string | null;
+  /** Gap to the class leader, and to the car ahead in class. */
+  classGap: string | null;
+  interval: string | null;
+  laps: number;
+  lastLap: string | null;
+  bestLap: string | null;
+  pitStops: number | null;
+  inPit: boolean;
+}
+
+export interface ImsaLive {
+  event: string;
+  session: string;
+  /** When IMSA last changed its file (epoch ms). */
+  updatedAt: number;
+  flag: string | null;
+  elapsed: string | null;
+  remaining: string | null;
+  cars: ImsaLiveCar[];
+}

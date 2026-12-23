@@ -5,6 +5,7 @@ import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { app } from './app';
 import { config } from './config';
+import { startImsaCollector } from './sources/imsaLive';
 import { startLiveCollector } from './sources/nascarLive';
 
 if (existsSync(config.staticDir)) {
@@ -18,6 +19,7 @@ if (existsSync(config.staticDir)) {
 }
 
 void startLiveCollector();
+void startImsaCollector();
 
 serve({ fetch: app.fetch, port: config.port }, (info) => {
   console.log(`TelemetryDash listening on :${info.port}`);

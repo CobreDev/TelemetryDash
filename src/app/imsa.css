@@ -32,6 +32,12 @@
 .imsa-entry-button { padding: 0; background: transparent; border: 0; }
 .imsa-entry-button:hover strong, .imsa-entries button:hover strong { text-decoration: underline; }
 .imsa-number { font-weight: 750; min-width: 4ch; font-variant-numeric: tabular-nums; }
+.imsa-status { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 10px; }
+.imsa-status.stale { padding: 8px 10px; border: 2px solid var(--accent); border-radius: 5px; font-weight: 700; }
+.imsa-timing .imsa-star { padding: 4px 8px; background: transparent; border: 0; font-size: 20px; color: var(--text-primary); }
+.imsa-timing tr.pinned { background: var(--surface-1); }
+.imsa-timing tr.pinned-last > * { border-bottom: 3px solid var(--accent); }
+.imsa-car { display: flex; align-items: center; gap: 8px; }
 .imsa-attribution { padding-top: 12px; font-size: 13px; }
 
 .imsa-entries {
@@ -60,4 +66,6 @@
   .imsa-main { padding-inline: 12px; }
   .imsa-timing th, .imsa-timing td { padding-inline: 5px; }
   .imsa-entry-button { min-width: 145px; }
+  .imsa-car { flex-direction: column; align-items: flex-start; gap: 0; min-width: 150px; }
+  .imsa-car .secondary { font-size: 13px; }
 }

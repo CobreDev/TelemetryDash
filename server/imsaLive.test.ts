@@ -1,0 +1,119 @@
+// Made-up session data: the real feed only changes while cars are on track.
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { GONE_AFTER, liveState, toLive } from '../src/data/imsa/live';
+import { config } from './config';
+import { imsaCollector, parseJsonp } from './sources/imsaLive';
+
+const START = Date.UTC(2027, 0, 30, 19);
+const car = (A: number, N: string, extra = {}) =>
+  ({ A, N, C: 'GTP', PIC: A, F: 'Ann Example', FD: 'Bo Example', L: 10, PS: 1, P: 0, DIC: A === 1 ? '--.---' : '1.200', GIC: '--.---', ...extra });
+const board = (cars: object[], R = 1) => ({ R, S: 'WeatherTech Championship - Race', E: 'Test Track', B: cars });
+
+/** A stand-in for IMSA that honours ETags. */
+function fakeFeed() {
+  const feed = { results: board([car(1, '023')]), session: { R: 1, F: 'Green', TR: '01:00:00' }, modified: START, down: false };
+  const fetcher = (async (url: string, init: { headers: Record<string, string> }) => {
+    if (feed.down) throw new Error('offline');
+    const body = url.includes('RaceResults') ? feed.results : feed.session;
+    const etag = JSON.stringify(body);
+    if (init.headers['If-None-Match'] === etag) return new Response(null, { status: 304 });
+    return new Response(`cb(${etag});`, { headers: { etag, 'last-modified': new Date(feed.modified).toUTCString() } });
+  }) as unknown as typeof fetch;
+  return { feed, fetcher };
+}
+
+let dir: string;
+const realDir = config.dataDir;
+beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'td-imsa-')); config.dataDir = dir; });
+afterEach(async () => { config.dataDir = realDir; await rm(dir, { recursive: true, force: true }); });
+
+const recorded = async () => {
+  const [file] = await readdir(join(dir, 'imsa'));
+  return gunzipSync(await readFile(join(dir, 'imsa', file!))).toString().trim().split('\n').map((line) => JSON.parse(line));
+};
+
+describe('IMSA live timing', () => {
+  it('keeps car numbers as text, drops support vehicles and tolerates missing fields', () => {
+    const live = toLive(board([car(2, '4'), car(1, '023'), { A: 3, N: 'SC1', C: '' }, { N: '9', C: 'GTD' }]), null, START);
+    expect(live.cars.map((c) => c.number)).toEqual(['023', '4', '9']);
+    expect(live.cars[0]).toMatchObject({ classGap: 'Leader', interval: null });
+    expect(live.cars[1]).toMatchObject({ classGap: '1.200', interval: null });
+    expect(live.cars[2]).toMatchObject({ driver: null, lastLap: null, laps: 0, inPit: false });
+    expect(live.flag).toBeNull();
+  });
+
+  it('ignores the flag and clock of a different session', () => {
+    expect(toLive(board([], 2), { R: 1, F: 'Red' }, START).flag).toBeNull();
+  });
+
+  it('repairs double-encoded accents and leaves good text alone', () => {
+    const mangled = Buffer.from('cb({"n":"Delétraz"});').toString('latin1');
+    expect(parseJsonp(mangled)).toEqual({ n: 'Delétraz' });
+    expect(parseJsonp('cb({"n":"Delétraz"});')).toEqual({ n: 'Delétraz' });
+  });
+
+  it('follows driver changes, records each change once, and survives an outage', async () => {
+    const { feed, fetcher } = fakeFeed();
+    let clock = START + 1_000;
+    const collector = imsaCollector(fetcher, () => clock);
+
+    expect(await collector.poll()).toBe(10_000);
+    await collector.poll(); // unchanged: not recorded again
+    expect(await recorded()).toHaveLength(1);
+
+    feed.results = board([car(1, '023', { F: 'Bo Example' })]);
+    feed.modified = clock = START + 20_000;
+    await collector.poll();
+    expect(collector.current()?.cars[0]?.driver).toBe('Bo Example');
+    expect((await recorded()).map((r) => r.results.B[0].F)).toEqual(['Ann Example', 'Bo Example']);
+
+    feed.down = true;
+    clock += 90_000;
+    await collector.poll();
+    const last = collector.current()!;
+    expect(last.cars).toHaveLength(1);
+    expect(liveState(last.flag, clock - last.updatedAt)).toBe('stale');
+
+    clock += GONE_AFTER;
+    expect(await collector.poll()).toBe(60_000);
+    expect(collector.current()).toBeNull();
+  });
+
+  it('ignores support series and keeps the last WeatherTech table', async () => {
+    const { feed, fetcher } = fakeFeed();
+    const collector = imsaCollector(fetcher, () => START + 1_000);
+    await collector.poll();
+    feed.results = { ...board([car(1, '99')]), S: 'Michelin Pilot Challenge - Race' };
+    expect(await collector.poll()).toBe(10_000);
+    expect(collector.current()?.cars[0]?.number).toBe('023');
+    expect(await recorded()).toHaveLength(1);
+  });
+
+  it('keeps the flag when its request fails, and ages the table by the leaderboard alone', async () => {
+    const { feed, fetcher } = fakeFeed();
+    let failClock = false;
+    const flaky = ((url: string, init: RequestInit) =>
+      failClock && url.includes('SessionInfo') ? Promise.reject(new Error('timeout')) : fetcher(url, init)) as typeof fetch;
+    const collector = imsaCollector(flaky, () => START + 1_000);
+    await collector.poll();
+    failClock = true;
+    await collector.poll();
+    expect(collector.current()?.flag).toBe('Green');
+
+    failClock = false;
+    feed.session = { R: 1, F: 'Yellow', TR: '00:59:00' };
+    feed.modified = START + 500_000;
+    feed.results = board([car(1, '023')]); // unchanged, so IMSA answers 304
+    await collector.poll();
+    expect(collector.current()).toMatchObject({ flag: 'Yellow', updatedAt: START });
+  });
+
+  it('calls a session with the chequered flag finished, not stale', () => {
+    expect(liveState('Checker', 3_600_000)).toBe('finished');
+    expect(liveState('Green', 5_000)).toBe('live');
+  });
+});
