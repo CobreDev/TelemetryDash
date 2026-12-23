@@ -1,49 +1,65 @@
 # TelemetryDash for iPhone
 
-Build a native SwiftUI app in this repository alongside the web dashboard. Use the existing TelemetryDash server for WeatherTech timing, official event information, and installed guides. Keeping the app and API in one repository lets us verify both against the same race data. Aim for a private install on the user’s iPhone. Scope the first version to IMSA WeatherTech across the season, with the 2026 Rolex 24 as a known test event.
+Build a native SwiftUI app under `ios/` in this repository. Reuse the TelemetryDash server on Unraid for WeatherTech data and installed guides. The first release is a private iPhone install for IMSA WeatherTech across the season. Begin with the 2026 Rolex 24 archive and use Sebring to exercise another track. NASCAR is a follow-on after the IMSA experience works at the track.
 
-## What the first version should do
+The [approved iPhone mockup](mockups/IMSA-iPhone.html) is the design reference. Use the native tab bar and back navigation, flat class filters with an underline for the selected class, and guide art with its full rectangular edges visible. Keep car numbers and lap intervals legible in daylight, dark mode, and large text. Use the IMSA palette with native iOS typography and controls.
 
-- **Timing.** Open to the current session or the next event. Pin favorite cars, filter by class, and tap a row for the driver, class position, gap, and available lap and sector times. Show the flag, time remaining, and how old the standings are. Keep car numbers as text so `04` and `4` stay distinct.
-- **Cars.** Search by number, team, or driver. Show a car’s livery, lineup, and source guide. Display the event and year on any matched older livery. Let the user find a car quickly with one hand.
-- **Schedule.** Show weekend dates and session times in the track’s time zone. Include IMSA’s source links, mark provisional schedules, and show “Time TBA” when the organizer has published only a date. Add one **Save weekend** action to download the available schedule, entries, car pictures, and guide PDF.
-- **Radio.** Keep play and pause within reach while switching tabs, and provide playback controls on the Lock Screen. Show trackside FM when officially published. When the stream is unavailable, show the link to IMSA Radio. [Apple media playback](https://developer.apple.com/documentation/avfoundation/configuring-your-app-for-media-playback), [IMSA Radio](https://www.imsa.com/imsa-radio)
+## Screen outline
 
-## 1. Design the trackside flow
+| Screen | First release |
+| --- | --- |
+| **Timing** | Current session or next event. Flag, time remaining, update age, class standings, and pinned cars. Tap a row for the lineup, livery, position, and available timing details. |
+| **Cars** | Search the selected weekend by car number, team, or driver. Open the full livery and its published guide. Show the event and year on any livery reused from an older guide. |
+| **Schedule** | Season calendar, track-local times, provisional and “Time TBA” states, and official links. Open the weekend’s entries or tap **Save weekend** and see exactly what will be available offline. |
+| **Radio** | One player across all screens, with play/pause on the Lock Screen and an official player link. Show event-specific track FM when published. |
+| **Settings** | Private server address, **Test connection**, and saved weekend management. |
 
-**Claude Sonnet Medium**
+## 1. Build the native screens with fixtures
 
-- Show a phone-width HTML mockup of race timing, a car detail, and a saved weekend. Use the web dashboard’s IMSA palette, recognizable class markers, and readable timing numbers. Keep the tab bar and back navigation native. Put settings behind a toolbar control and radio above the tab bar when playing.
-- Design the same screens for bright daylight, dark mode, large text, and missing data. Include the state after a lost connection and the state with no guide yet.
+**GPT‑6.2 Sol Medium for SwiftUI. GPT‑6.1 Terra Low for Simulator checks.**
 
-## 2. Expose shared event data and connect the iPhone
+- Create the iPhone app and test target in Xcode, with SwiftUI, Swift Concurrency, and observable view state. Verify the target iPhone’s software version before setting the proposed iOS 18 minimum. Set the signing team in Xcode when ready to run on the phone. Use system frameworks for networking, storage, PDFs, and audio. [Apple device testing](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices)
+- Implement the approved navigation, search, flat class filters, and shared car detail as the first walkthrough. Use local fixtures for the 2026 Rolex 24, a non-Daytona weekend with unpublished session details, and a live timing session that loses its connection. Include a missing-guide state and a guide with car numbers `04` and `4`.
+- **Done when** Schedule → Daytona → Cars → a livery works in the Simulator, the non-Daytona weekend shows the correct track and time zone, and light mode, dark mode, large Dynamic Type, VoiceOver, and Reduce Motion have been checked.
 
-**GPT‑6.2 Sol Medium**
-
-- Extend the existing `/api/v1/series/weathertech` API with the official event calendar and per-event entries. Use the same source data for the web dashboard and iPhone. Attach a server-matched event ID to live timing when known, and return a downloadable guide manifest with the revision and available files. Keep current API clients working and keep the existing Unraid volume layout. [IMSA season calendar](https://www.imsa.com/2027/schedule), [IMSA event documents](https://www.imsa.com/competitors/2027-imsa-weathertech-sportscar-championship-event-information/)
-- Create the SwiftUI project through Xcode with a dedicated `ios/` directory. Start with the user’s iPhone as the target device, use iOS 18 as a proposed minimum, and verify its OS before setting that target. Use Apple frameworks for networking, PDFs, and audio. [Apple device testing](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices)
-- Give the user a server address field and a connection test. Use the existing private HTTPS address if it is reachable over cellular, or verify a private VPN hostname before track use. Keep standard certificate validation and add an explanation if iOS asks for local network access. [Apple App Transport Security](https://developer.apple.com/documentation/bundleresources/information-property-list/nsapptransportsecurity), [Apple local network privacy](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)
-- Build the first vertical slice with Schedule → Cars → car detail, using Daytona 2026 for a known guide and a non-Daytona event to exercise calendar and missing-guide behavior.
-
-## 3. Make saved weekends reliable
+## 2. Connect the shared API and set up the phone’s server access
 
 **GPT‑6.2 Sol Medium**
 
-- Save each weekend by event ID and revision, with the download size, available contents, and last saved date. If a guide has yet to appear, make the schedule and roster available on their own and show what was saved.
-- Download updates into a temporary location and keep the previous complete download until the replacement is verified. Offer retry and removal. Store downloaded weekends in Application Support and exclude the redownloadable files from backup. Keep favorites and server settings independent of download removal. [Apple file storage guidance](https://developer.apple.com/documentation/foundation/using-the-file-system-effectively)
-- Test the primary scenario on the phone. Save a weekend, switch on Airplane Mode, force-quit the app, reopen it, search by car number and driver, and open a livery and PDF. Also interrupt a download and confirm the previous copy remains available.
+- Serve the existing verified calendar and rosters from TelemetryDash. The website and iPhone should consume the same event IDs and source records. Keep dated IMSA schedule and entry-list links next to the data, with the release status where published. [IMSA season calendar](https://www.imsa.com/2027/schedule), [IMSA event documents](https://www.imsa.com/competitors/2027-imsa-weathertech-sportscar-championship-event-information/)
+- Extend the existing API along the lines below. Reuse current timing, recordings, and image/PDF routes. Add fields across existing responses only when compatible, keep the current Unraid data layout, and leave official data absent when IMSA has yet to publish it.
 
-## 4. Add live timing and background radio
+| API under `/api/v1/series/weathertech` | iPhone use |
+| --- | --- |
+| `GET /events` | Upcoming and past WeatherTech weekends, dates, track time zones, and official source links. |
+| `GET /events/:id` | Sessions, entries, radio information, and availability of guide images and PDF. Include a download manifest with an event revision and available asset URLs and sizes. |
+| Existing `GET /live` | Current standings, session timestamp, flag and timing values, and an optional server-matched event ID for joining to the correct event roster and guide. Show timing under the feed’s session name when the match is uncertain. |
+| Existing `GET /guides/…`, `GET /recordings`, and Daytona archive routes | Fetch installed guide assets and open recorded or archived timing. |
+
+- Add **Test connection** with a clear status for unreachable server, TLS failure, and a compatible server ready to use. Confirm the phone can reach the private HTTPS address over cellular. Use the existing private access route if it works, with normal certificate validation and a local network permission description where applicable. [Apple App Transport Security](https://developer.apple.com/documentation/bundleresources/information-property-list/nsapptransportsecurity), [Apple local network privacy](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)
+- **Done when** the app loads Daytona’s real entries and installed art from TelemetryDash, displays Sebring on the same backend, and the phone connects over Wi-Fi and cellular. Server contract tests cover leading-zero numbers, absent assets, and backward compatibility with the web view.
+
+## 3. Save weekends for offline use
 
 **GPT‑6.2 Sol Medium**
 
-- Refresh timing while the app is active and reconnect immediately on return to the foreground. Use the server’s timestamps to label the last standings if updates stop. Check that favorites, filters, and open car details remain usable through a session change or reconnection.
-- Use AVFoundation for radio and configure iOS background playback. Verify start, pause, screen lock, Bluetooth, and interruptions on a real iPhone. The internet stream and new timing updates need a connection. Keep the downloaded guide accessible during a drop. [Apple audio session guidance](https://developer.apple.com/documentation/avfaudio/avaudiosession)
+- **Save weekend** downloads the event schedule, roster, available livery images, and the guide PDF when installed. Show the size, progress, saved date, and included files. A weekend with a published schedule only can still be saved and will show which files are pending.
+- Store downloaded weekends in Application Support by server, event ID, and revision. Verify a replacement in a staging directory before switching to it, so a dropped signal, cancel, or app closure leaves the previous download usable. Add retry and remove actions, keep favorites and the server address independent of downloads, and exclude redownloadable files from backup. [Apple file storage guidance](https://developer.apple.com/documentation/foundation/using-the-file-system-effectively)
+- **Done when** a physical iPhone can save a weekend, go into Airplane Mode, fully close and reopen the app, search for a car number and a driver, and open both a livery and PDF. Interrupt an update and repeat the lookup from the previous copy.
 
-## 5. Verify and install
+## 4. Add live timing and IMSA Radio
 
-**GPT‑6.2 Sol Medium for implementation and test fixes. GPT‑6.1 Terra Low for Simulator visual checks. Claude Opus High for independent release review.**
+**GPT‑6.2 Sol Medium**
 
-- Run the existing server build and tests for API changes. Test Swift decoding and downloaded data recovery with fixtures that cover leading-zero car numbers, provisional dates, missing guide assets, and stale timing. Record the Xcode build and test commands in the repo instructions once verified.
-- Use the Simulator for light and dark appearance, large text, VoiceOver, and Reduce Motion. Install on the real iPhone through Xcode and verify cellular server reachability, airplane-mode reopening, and Lock Screen audio. Use saved or simulated timing for rehearsal. Confirm flag and session transitions during the next real WeatherTech session.
-- Keep NASCAR support as a separate follow-on. Reuse the event and timing concepts once the WeatherTech experience has been proven at the track.
+- Refresh live timing while the app is active and reconnect on foreground return. Mark old standings with their last update time. Preserve the selected class and favorites when updates arrive, and give clear states for idle, stale, and finished sessions. Keep the last standings visible during a dropped connection.
+- Use one AVFoundation player across tabs, with system media controls and background playback. Verify interruptions, Bluetooth, and screen lock on a physical iPhone. Show the published FM fallback where available and the official online player link. The stream and new timing updates need a connection. [Apple audio session guidance](https://developer.apple.com/documentation/avfaudio/avaudiosession), [IMSA Radio](https://www.imsa.com/imsa-radio)
+- **Done when** a simulated session can progress from practice to race, lose its connection, and recover with favorite cars still visible. Start IMSA Radio on the actual phone, switch tabs, lock the screen, and confirm playback and play/pause controls.
+
+## 5. Install and verify the first race build
+
+**GPT‑6.2 Sol Medium for integration and fixes. GPT‑6.1 Terra Low for Simulator checks. Claude Opus High for independent release review.**
+
+- Run the TelemetryDash build and tests for server changes. Run the iOS build and focused tests for API decoding, exact car-number search, interrupted downloads, and stale timing. Record the verified Xcode build and test commands in the repo instructions.
+- Install on the real iPhone through Xcode and verify the full race-day flow. Save a weekend on Wi-Fi, use it offline, reconnect on cellular, and listen to the radio while browsing. Rehearse with recordings, then confirm flags and session transitions during a real WeatherTech session. Authorization for a server push and the independent review gate apply before publishing any server changes.
+
+**First implementation checkpoint.** The native Schedule → Cars → livery flow on the Simulator, with the two sample weekends and the approved visual treatment. The next checkpoint connects the same screens to Unraid without changing how they work.
