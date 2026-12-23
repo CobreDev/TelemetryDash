@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import {
   archiveId, archiveResultsUrl, calendar, calendarSource, calendarVerified, matchImsaEvent,
-  radioUrl, resultsUrl, trackDate, type ImsaEvent,
+  radioUrl, resultsUrl, trackDate, type ImsaEvent, type ImsaScheduledSession,
 } from '../data/imsa/calendar';
 import rosters from '../data/imsa/daytona-2027-entries.json';
 import type { ImsaCarReport, ImsaEntry, ImsaGuide, ImsaLive, ImsaLiveCar, ImsaRecordedRace, ImsaResult, ImsaSnapshot, ImsaWeekend } from '../data/imsa/types';
@@ -35,9 +35,9 @@ function weekendDates(event: ImsaEvent) {
   return formatter.formatRange(new Date(event.starts), new Date(event.ends));
 }
 
-function localTime(startsAt: string, zone: string) {
+function localTime(startsAt: string, zone: string, showZone = true) {
   return new Intl.DateTimeFormat('en-US', {
-    weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: zone, timeZoneName: 'short',
+    weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: zone, timeZoneName: showZone ? 'short' : undefined,
   }).format(new Date(startsAt));
 }
 
@@ -81,6 +81,7 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
     setView(next);
     setCar(undefined);
     setPastId(undefined);
+    window.scrollTo(0, 0);
   }
 
   const recorded = useRecordedBoard(pastId);
@@ -183,7 +184,7 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
             </> : <p role="status">{recorded.failed ? 'No recorded timing is available.' : 'Loading recorded timing…'}</p>}
             <ExternalLink href={resultsUrl}>Official IMSA results</ExternalLink>
           </>}
-        </> : <Schedule now={live.now} upcoming={upcoming} past={calendar.filter(isPast)} onPast={setPastId}
+        </> : <Schedule now={live.now} upcoming={upcoming} past={calendar.filter(isPast)} onPast={(id) => { setPastId(id); window.scrollTo(0, 0); }}
           onCars={(id) => { setCarEventId(id); switchView('Cars'); }} />)}
       </div>
 
@@ -206,8 +207,8 @@ function EventHeader({ title, subtitle, children }: { title: string; subtitle?: 
 
 function NextEvent({ event, now }: { event: ImsaEvent; now: number }) {
   const day = trackDate(now, event.zone);
-  const raceStart = event.sessions?.find((session) => session.race)?.startsAt;
-  const hours = raceStart ? Math.ceil((Date.parse(raceStart) - now) / 3_600_000) : 0;
+  const race = event.sessions?.find((session) => session.race);
+  const hours = race && 'startsAt' in race ? Math.ceil((Date.parse(race.startsAt) - now) / 3_600_000) : 0;
   const countdown = hours > 24 ? `${Math.ceil(hours / 24)} days` : hours > 0 ? `${hours} hr` : undefined;
   return <EventHeader title={event.track} subtitle={`${event.name} · ${weekendDates(event)}`}>
     <p className="imsa-kicker">{day >= event.starts ? 'This weekend' : event.id === 'roar-2027' ? 'Next event' : 'Next race'}
@@ -310,7 +311,7 @@ function CarsView({ contextId, setContextId, event, installed, guides, weekend, 
     {supportsClasses && <ClassFilters value={classFilter} onChange={setClassFilter} />}
     <div className="imsa-links imsa-car-sources">
       {link && <ExternalLink href={link}>Spotter guide</ExternalLink>}
-      {event?.entryUrl && <ExternalLink href={event.entryUrl}>IMSA pre-event entry list</ExternalLink>}
+      {event?.entryUrl && <EntryListLink event={event} />}
       {event && !link && <ExternalLink href={event.url}>IMSA event page</ExternalLink>}
     </div>
     {matches.length ? <ul className="imsa-entries">
@@ -367,18 +368,23 @@ function Schedule({ now, upcoming, past, onPast, onCars }: {
           <span><strong>{event.name}</strong><small className="secondary">{event.track}</small></span>
         </summary>
         <div className="imsa-event-details">
-          {event.sessions ? <>
-            <p className="secondary">Provisional · Track local time</p>
+          {event.sessions?.length ? <>
+            {event.sessionRevision && <p className="secondary">Provisional IMSA schedule · {publicationDate(event.sessionRevision)} · Track local time</p>}
             <ul className="imsa-sessions">
               {event.sessions.map((session) => <li key={session.name}>
-                <span>{session.name}</span><time dateTime={session.startsAt}>{localTime(session.startsAt, event.zone)}</time>
+                <span>{session.name}</span><SessionTime session={session} zone={event.zone} />
               </li>)}
             </ul>
+            {event.sessions.every((session) => 'date' in session) && <p className="secondary">Full session schedule TBA</p>}
           </> : <p className="secondary">Session times TBA</p>}
           {event.frequency && <p>{event.frequency} at track</p>}
           <div className="imsa-links">
             <ExternalLink href={event.url}>IMSA event schedule</ExternalLink>
-            {event.sessionSource && <ExternalLink href={event.sessionSource}>Provisional schedule PDF</ExternalLink>}
+            {event.sessionSource && <ExternalLink href={event.sessionSource}>
+              {event.sessionRevision ? 'Provisional schedule PDF' : 'Official race date'}
+            </ExternalLink>}
+            {event.entryUrl && <EntryListLink event={event} />}
+            {event.venueInfoUrl && <ExternalLink href={event.venueInfoUrl}>Track fan information</ExternalLink>}
             <button type="button" onClick={() => onCars(event.id)}>View cars</button>
           </div>
         </div>
@@ -407,6 +413,31 @@ function Schedule({ now, upcoming, past, onPast, onCars }: {
       </div>
     </section>
   </>;
+}
+
+const publicationDate = (date: string) => new Intl.DateTimeFormat('en-US', {
+  month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC',
+}).format(new Date(date));
+
+function EntryListLink({ event }: { event: ImsaEvent }) {
+  return event.entryUrl && <ExternalLink href={event.entryUrl}>
+    IMSA pre-event entry list{event.entryRevision && ` · ${publicationDate(event.entryRevision)}`}
+  </ExternalLink>;
+}
+
+function SessionTime({ session, zone }: { session: ImsaScheduledSession; zone: string }) {
+  if ('date' in session) {
+    const date = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+    return <span><time dateTime={session.date}>{date.format(new Date(session.date))}</time> · Time TBA</span>;
+  }
+
+  const endsAt = session.endsAt;
+  const clock = new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+  const sameDay = endsAt && trackDate(Date.parse(session.startsAt), zone) === trackDate(Date.parse(endsAt), zone);
+  return <span>
+    <time dateTime={session.startsAt}>{localTime(session.startsAt, zone, !sameDay)}</time>
+    {endsAt && <> – <time dateTime={endsAt}>{sameDay ? clock.format(new Date(endsAt)) : localTime(endsAt, zone)}</time></>}
+  </span>;
 }
 
 function useRecordedBoard(id?: string) {

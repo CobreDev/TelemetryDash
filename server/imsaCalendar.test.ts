@@ -22,6 +22,17 @@ describe('WeatherTech calendar', () => {
     expect(matchImsaEvent('Sebring', Date.parse('2027-03-10T19:00:00Z'))).toBeUndefined();
   });
 
+  it('keeps Sebring date-only and the Daytona race finish on the following day', () => {
+    const sebring = calendar.find((event) => event.id === 'sebring-2027');
+    const daytona = calendar.find((event) => event.id === 'daytona-2027');
+    expect(sebring?.sessions).toEqual([{ name: 'Race', date: '2027-03-20', race: true }]);
+    expect(daytona?.sessions?.filter(({ name }) => name.startsWith('Qualifying'))).toHaveLength(4);
+    expect(daytona?.sessions?.find((session) => session.race)).toMatchObject({
+      startsAt: '2027-01-30T13:40:00-05:00',
+      endsAt: '2027-01-31T13:40:00-05:00',
+    });
+  });
+
   it('matches a non-Daytona event by the track-local day across UTC midnight', () => {
     const at = Date.parse('2027-04-18T02:00:00Z');
     expect(trackDate(at, 'America/Los_Angeles')).toBe('2027-04-17');
