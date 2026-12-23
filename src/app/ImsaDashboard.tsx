@@ -175,7 +175,8 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
 
         {view === 'Cars' && <CarsView
           contextId={carContextId} setContextId={setCarEventId} event={carEvent} installed={installed}
-          guides={guides} weekend={weekend} live={liveBoard && carContextId === (liveEvent?.id ?? '') ? liveBoard : null}
+          guides={guides} weekend={weekend} hasLiveSession={!!liveBoard}
+          live={liveBoard && carContextId === (liveEvent?.id ?? '') ? liveBoard : null}
           classFilter={classFilter} setClassFilter={setClassFilter} onOpen={openCar} />}
 
         {view === 'Schedule' && (pastId ? <>
@@ -267,13 +268,14 @@ function Radio({ frequency, track }: { frequency?: string; track?: string }) {
   </footer>;
 }
 
-function CarsView({ contextId, setContextId, event, installed, guides, weekend, live, classFilter, setClassFilter, onOpen }: {
+function CarsView({ contextId, setContextId, event, installed, guides, weekend, hasLiveSession, live, classFilter, setClassFilter, onOpen }: {
   contextId: string;
-  setContextId: (id: string) => void;
+  setContextId: (id: string | undefined) => void;
   event?: ImsaEvent;
   installed?: ImsaGuide;
   guides: ImsaGuide[];
   weekend?: ImsaWeekend;
+  hasLiveSession: boolean;
   live: ImsaLive | null;
   classFilter: string;
   setClassFilter: (value: string) => void;
@@ -306,8 +308,8 @@ function CarsView({ contextId, setContextId, event, installed, guides, weekend, 
     <EventHeader title="Cars" subtitle={event?.name ?? (archive ? '2026 Rolex 24 at Daytona' : guide?.label ?? live?.event)} />
     <div className="imsa-filters">
       <label>Event or guide
-        <select value={contextId} onChange={(e) => { setContextId(e.target.value); setClassFilter(''); setQuery(''); }}>
-          <option value="">{live ? 'Current timing session' : 'Choose an event'}</option>
+        <select value={contextId} onChange={(e) => { setContextId(e.target.value || undefined); setClassFilter(''); setQuery(''); }}>
+          <option value="">{hasLiveSession ? 'Current timing session' : 'Choose an event'}</option>
           {calendar.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           <option value={archiveId}>2026 Rolex 24 at Daytona</option>
           {customGuides.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
