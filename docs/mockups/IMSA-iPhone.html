@@ -68,10 +68,10 @@
   .session-status strong { font-size: 1.24em; letter-spacing: -.02em; }
   .bar { height: 3px; border-radius: 2px; margin: 9px 0 5px; background: var(--raised); }
   .bar span { display: block; height: 100%; width: 60%; background: var(--mint); border-radius: inherit; }
-  .class-filter { display: flex; align-items: stretch; gap: 5px; overflow-x: auto; padding: 7px 1px 4px; scrollbar-width: thin; }
-  .class-filter button { white-space: nowrap; border-radius: 30px; min-height: 44px; padding: 3px 9px; border: 1px solid var(--line); background: var(--panel); font-size: .81em; font-weight: 670; }
-  .class-filter button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-  .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 4px; background: var(--class); vertical-align: 1px; }
+  .class-filter { display: flex; align-items: stretch; overflow-x: auto; margin-top: 3px; border-bottom: 1px solid var(--line); scrollbar-width: thin; }
+  .class-filter button { flex: 1 0 auto; white-space: nowrap; min-height: 44px; padding: 3px 8px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--quiet); font-size: .86em; font-weight: 500; }
+  .class-filter button:focus-visible { outline-offset: -3px; }
+  .class-filter button[aria-pressed="true"] { border-bottom-color: var(--red); color: var(--ink); font-weight: 700; }
   [data-class="GTP"] { --class: #bd2a38; --plate-text: white; }
   [data-class="LMP2"] { --class: #2c63b1; --plate-text: white; }
   [data-class="GTDPRO"] { --class: #a64d1f; --plate-text: white; }
@@ -106,7 +106,6 @@
   .car-title h2 { font-size: 1.41em; }
   figure { margin: 13px 0 9px; }
   figure img { display: block; width: 100%; height: auto; }
-  .livery-wrap { padding: 8px; border: 1px solid var(--line); background: var(--panel); border-radius: 11px; }
   figure figcaption { margin-top: 5px; }
   .stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); margin: 6px 0 11px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
   .stats div { padding: 6px 8px; }
@@ -200,7 +199,7 @@
   const pin = (car) => '<button class="icon-button pin" data-pin="' + car.n + '" aria-label="Favorite car ' + car.n + '" aria-pressed="' + state.pins.has(car.n) + '">' + (state.pins.has(car.n) ? '★' : '☆') + '</button>';
   const photo = (car) => document.querySelector('#livery-' + car.n).innerHTML;
   const byCar = (number) => cars.find((car) => car.n === number);
-  const allChips = () => '<div class="class-filter" role="group" aria-label="Filter by class">' + Object.entries({'':'All',...classes}).map(([id,name]) => '<button data-class-filter="' + id + '" aria-pressed="' + (state.group === id) + '">' + (id ? '<span class="dot" data-class="' + id + '"></span>' : '') + name + '</button>').join('') + '</div>';
+  const classFilters = () => '<div class="class-filter" role="group" aria-label="Filter by class">' + Object.entries({'':'All',...classes}).map(([id,name]) => '<button data-class-filter="' + id + '" aria-pressed="' + (state.group === id) + '">' + name + '</button>').join('') + '</div>';
   function standing(car) {
     return '<div class="standings-row"><button class="standing" data-car="' + car.n + '" aria-label="Car ' + car.n + ', ' + car.team + ', ' + classes[car.c] + ', position ' + car.p + ', ' + car.gap + '"><span class="mono quiet">' + car.p + '</span>' + tag(car) + '<span><b class="team">' + car.drivers[0] + '</b><small class="quiet team">' + classes[car.c] + ' · ' + car.team + '</small></span><span class="cell-num mono"><b>' + car.gap + '</b><br><small class="quiet">' + car.last + '</small></span></button>' + pin(car) + '</div>';
   }
@@ -210,7 +209,7 @@
     const rest = shown.filter((car) => !state.pins.has(car.n));
     const status = state.online ? '<span class="flag">Green</span><span class="mono"><strong>09:42:16</strong> left</span>' : '<span class="flag stale">Offline</span><span class="small">Last standings at 4:20 PM</span>';
     return '<section class="event-header"><span class="eyebrow">Daytona · Race</span><h2>Rolex 24 at Daytona</h2><div class="session-status">' + status + '</div><div class="bar" aria-hidden="true"><span></span></div><small class="quiet">' + (state.online ? 'Class gap · Last lap · Updated 5s ago' : 'Saved view of the last timing update') + '</small></section>' +
-      allChips() + (faves.length ? '<section class="row-section"><h3 class="standings-head">Pinned cars</h3>' + faves.map(standing).join('') + '</section>' : '') +
+      classFilters() + (faves.length ? '<section class="row-section"><h3 class="standings-head">Pinned cars</h3>' + faves.map(standing).join('') + '</section>' : '') +
       '<section class="row-section"><h3 class="standings-head">' + (state.group ? classes[state.group] : 'Standings') + '</h3>' + rest.map(standing).join('') + '</section>';
   }
   function carList() {
@@ -230,7 +229,7 @@
     const guideAvailable = state.online || state.saved.has('daytona');
     return '<button class="back" data-action="back">‹ ' + (state.tab === 'timing' ? 'Timing' : 'Cars') + '</button>' +
       '<header class="car-title">' + tag(car) + '<div><h2>' + car.team + '</h2><p class="quiet">' + classes[car.c] + ' · ' + car.model + '</p></div>' + pin(car) + '</header>' +
-      (car.picture && guideAvailable ? '<figure><div class="livery-wrap">' + photo(car) + '</div><figcaption class="quiet small">2026 Rolex 24 spotter guide</figcaption></figure>' : '<p class="quiet note-line">' + (guideAvailable ? 'Livery image unavailable for this car.' : 'Livery wasn’t saved for offline use.') + '</p>') +
+      (car.picture && guideAvailable ? '<figure>' + photo(car) + '<figcaption class="quiet small">2026 Rolex 24 spotter guide</figcaption></figure>' : '<p class="quiet note-line">' + (guideAvailable ? 'Livery image unavailable for this car.' : 'Livery wasn’t saved for offline use.') + '</p>') +
       '<dl class="stats mono"><div><dt class="quiet small">Class pos.</dt><dd>P' + car.p + '</dd></div><div><dt class="quiet small">Class gap</dt><dd>' + car.gap + '</dd></div><div><dt class="quiet small">Last lap</dt><dd>' + car.last + '</dd></div></dl>' +
       '<h3>Drivers</h3>' + car.drivers.map((name,i) => '<div class="driver"><span>' + name + '</span>' + (i === 0 ? '<small class="quiet">In car</small>' : '') + '</div>').join('') +
       (guideAvailable ? '<button class="guide-button" data-action="guide">Open spotter guide PDF ↗</button><small class="quiet" role="status">' + state.notice + '</small>' : '');
