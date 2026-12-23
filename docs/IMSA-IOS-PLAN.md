@@ -20,7 +20,9 @@ The [approved iPhone mockup](mockups/IMSA-iPhone.html) is the design reference. 
 
 - Create the iPhone app and test target in Xcode, with SwiftUI, Swift Concurrency, and observable view state. Verify the target iPhone’s software version before setting the proposed iOS 18 minimum. Set the signing team in Xcode when ready to run on the phone. Use system frameworks for networking, storage, PDFs, and audio. [Apple device testing](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices)
 - Implement the approved navigation, search, flat class filters, and shared car detail as the first walkthrough. Use local fixtures for the 2026 Rolex 24, a non-Daytona weekend with unpublished session details, and a live timing session that loses its connection. Include a missing-guide state and a guide with car numbers `04` and `4`.
+- Build with the iOS 27.1 SDK or later for iPhone Duo. Use one column on the outer display in portrait, landscape, and tent use, and in narrow Split View on either side. Use two panes on the open inner display in portrait and landscape and keep the panes clear of the hinge in book mode. In tabletop mode, put race information or the selected detail above the hinge and the list and controls below. Keep the current tab, search, filters, and selection across these changes. [Apple iPhone Duo guidance](https://developer.apple.com/iphone-duo/prepare/)
 - **Done when** Schedule → Daytona → Cars → a livery works in the Simulator, the non-Daytona weekend shows the correct track and time zone, and light mode, dark mode, large Dynamic Type, VoiceOver, and Reduce Motion have been checked.
+- On iPhone Duo, also check both displays and orientations, tent, book and tabletop modes, and Split View on both sides. Fold and unfold with a car open and confirm the selected car and search survive.
 
 ## 2. Connect the shared API and set up the phone’s server access
 
