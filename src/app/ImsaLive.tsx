@@ -61,9 +61,9 @@ export function CarNumber({ number, classId }: { number: string; classId?: strin
 export function ClassFilters({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return <div className="imsa-class-filters" role="group" aria-label="Car class">
     <button type="button" aria-pressed={!value} onClick={() => onChange('')}>All</button>
-    {weathertech.classes.map(({ id, name, color }) => (
+    {weathertech.classes.map(({ id, name }) => (
       <button type="button" key={id} aria-pressed={value === id} onClick={() => onChange(id)}>
-        <span style={{ backgroundColor: color }} aria-hidden="true" />{name}
+        {name}
       </button>
     ))}
   </div>;

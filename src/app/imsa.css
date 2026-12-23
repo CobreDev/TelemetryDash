@@ -105,7 +105,7 @@
 }
 .imsa-empty p { margin: 0; }
 
-.imsa-links, .imsa-filters, .imsa-class-filters {
+.imsa-links, .imsa-filters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -126,20 +126,30 @@
 .imsa-dash :is(button, a, summary, input, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .imsa-header :is(button, a):focus-visible, .imsa-radio :is(button, a):focus-visible { outline-color: var(--bar-highlight); }
 .imsa-filters select, .imsa-filters input { width: min(100%, 285px); max-width: 100%; }
-.imsa-class-filters { gap: 5px; margin: 0 0 12px; }
-.imsa-class-filters button { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; }
-.imsa-class-filters button span { width: 7px; height: 7px; border-radius: 50%; }
-.imsa-main .imsa-class-filters button {
-  min-height: 38px;
-  padding: 4px 9px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
+.imsa-class-filters {
+  display: flex;
+  align-items: stretch;
+  margin: 0 0 12px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
 }
+.imsa-main .imsa-class-filters button {
+  min-height: 44px;
+  padding: 4px 13px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.imsa-class-filters button:focus-visible { outline-offset: -3px; }
 .imsa-main .imsa-class-filters button[aria-pressed="true"] {
-  color: var(--bg);
-  background: var(--text-primary);
-  border-color: var(--text-primary);
+  color: var(--text-primary);
+  border-bottom-color: var(--imsa-red);
+  font-weight: 700;
 }
 
 .imsa-status {
@@ -213,12 +223,24 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
   list-style: none;
-  gap: 8px;
+  gap: 14px 16px;
   padding: 0;
   margin: 0;
 }
-.imsa-main .imsa-entries button { display: block; width: 100%; height: 100%; padding: 12px; text-align: left; }
-.imsa-car-card-label { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.imsa-main .imsa-entries button {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 0 0 10px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+}
+.imsa-car-card-label { display: flex; align-items: center; gap: 8px; }
 .imsa-car-card-label small, .imsa-past-row small, .imsa-schedule summary small { display: block; font-size: 13px; }
 .imsa-picture { display: block; width: 100%; max-width: 720px; height: auto; }
 .imsa-figure { margin: 14px 0; }
@@ -310,6 +332,7 @@
 }
 @media (max-width: 480px) {
   .imsa-header, .imsa-main, .imsa-radio { padding-inline: 12px; }
+  .imsa-main .imsa-class-filters button { flex: 1 0 auto; padding-inline: 8px; }
   .imsa-header .topbar-row { min-height: 52px; }
   .imsa-event-details { padding-left: 0; }
   .imsa-event-date { flex-basis: 74px; }
