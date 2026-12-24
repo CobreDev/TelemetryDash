@@ -38,7 +38,7 @@ final class RaceStore {
     }
     var timingConnected = true
     // Held here so the guide stays open when folding swaps the layout.
-    var guide: URL?
+    var showsGuide = false
 
     private static let favoritesKey = "favoriteCars"
     private let defaults: UserDefaults
@@ -90,18 +90,20 @@ struct RaceDashboard: View {
                 .tag(RaceStore.Tab.schedule)
         }
         .tint(RacePalette.critical)
-        .sheet(item: $store.guide) { url in
-            NavigationStack {
-                GuidePDF(url: url)
-                    .navigationTitle("Spotter guide")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { store.guide = nil }
+        .sheet(isPresented: $store.showsGuide) {
+            if let url = GuideAssets.pdf {
+                NavigationStack {
+                    GuidePDF(url: url)
+                        .navigationTitle("Spotter guide")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Done") { store.showsGuide = false }
+                            }
                         }
-                    }
+                }
+                .tint(RacePalette.critical)
             }
-            .tint(RacePalette.critical)
         }
         .sheet(isPresented: $showsSettings) {
             NavigationStack {

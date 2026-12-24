@@ -61,7 +61,7 @@ struct WeekendDetail: View {
             ForEach(weekend.sessions) { session in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(session.name).font(.headline)
-                    Text(trackDate(session))
+                    Text(weekend.trackDate(session))
                         .font(.subheadline.monospacedDigit())
                         .foregroundStyle(RacePalette.quiet)
                 }
@@ -73,10 +73,6 @@ struct WeekendDetail: View {
             }
             .frame(minHeight: 44)
         }
-    }
-
-    private func trackDate(_ session: RaceSession) -> String {
-        weekend.trackDate(session)
     }
 }
 
@@ -115,14 +111,15 @@ struct RaceCars: View {
             } else {
                 RaceScroll {
                     // A short screen with the keyboard up only has room for search and results.
-                    let compactSearch = searching && verticalSizeClass == .compact
+                    let compactSearch = searching && (verticalSizeClass == .compact || mode == .tabletop)
                     if !compactSearch {
                         Text(weekend.name)
                             .font(.title2.bold())
                             .accessibilityAddTraits(.isHeader)
                     }
                     searchField
-                    if !compactSearch {
+                    // An active class filter stays on screen so it can't silently narrow results.
+                    if !compactSearch || store.carsClass != nil {
                         ClassFilters(raceClass: $store.carsClass)
                     }
                     let cars = weekend.cars(matching: store.query, raceClass: store.carsClass)
@@ -141,10 +138,7 @@ struct RaceCars: View {
                             select(car)
                         } label: {
                             RaceRow {
-                                HStack(spacing: 10) {
-                                    NumberPlate(car: car)
-                                    LiveryThumbnail(car: car, weekend: weekend)
-                                }
+                                CarArtTitle(car: car, weekend: weekend)
                                 Text(car.team).font(.headline)
                                 Text("\(car.classId.title) · \(car.vehicle)")
                                     .font(.subheadline)
@@ -238,7 +232,7 @@ struct RaceTiming: View {
                 standingRows(pinned, title: "Pinned cars", mode: mode, select: select)
                 standingRows(standings.filter { !store.favorites.contains($0.car.number) },
                              title: store.timingClass?.title ?? "Standings", mode: mode, select: select)
-                Text("Demo timing for \(SampleStanding.race.count) of \(weekend.entries.count) cars")
+                Text("Demo timing for \(standings.count) of \(shown.count) cars")
                     .font(.caption)
                     .foregroundStyle(RacePalette.quiet)
                 if mode == .single || store.timingPath.last != nil {

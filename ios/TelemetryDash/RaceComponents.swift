@@ -166,6 +166,23 @@ struct CarTitle: View {
     }
 }
 
+/// Number plate beside the guide art, stacked at accessibility text sizes.
+struct CarArtTitle: View {
+    let car: CarEntry
+    let weekend: RaceWeekend
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 10))
+        layout {
+            NumberPlate(car: car)
+            LiveryThumbnail(car: car, weekend: weekend)
+        }
+    }
+}
+
 /// The guide art scaled down for list rows, cached so scrolling doesn't re-read the files.
 struct LiveryThumbnail: View {
     let car: CarEntry
@@ -192,10 +209,6 @@ struct LiveryThumbnail: View {
         Self.cache.setObject(small, forKey: key)
         return small
     }
-}
-
-extension URL: @retroactive Identifiable {
-    public var id: String { absoluteString }
 }
 
 enum GuideAssets {
@@ -262,7 +275,7 @@ struct CarDetail: View {
             }
 
             if weekend.guide != nil, GuideAssets.pdf != nil {
-                Button("Open spotter guide PDF", systemImage: "doc.richtext") { store.guide = GuideAssets.pdf }
+                Button("Open spotter guide PDF", systemImage: "doc.richtext") { store.showsGuide = true }
                     .frame(minHeight: 44)
             } else if let guide = weekend.guide {
                 Link(destination: guide) { Label("Published spotter guide", systemImage: "arrow.up.right") }
