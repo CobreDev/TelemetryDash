@@ -1,6 +1,6 @@
 import Foundation
 
-enum RaceClass: String, CaseIterable, Decodable {
+enum RaceClass: String, CaseIterable, Codable {
     case gtp = "GTP"
     case lmp2 = "LMP2"
     case gtdPro = "GTDPRO"
@@ -11,7 +11,7 @@ enum RaceClass: String, CaseIterable, Decodable {
     }
 }
 
-struct CarEntry: Decodable, Identifiable, Hashable {
+struct CarEntry: Codable, Identifiable, Hashable {
     let number: String
     let classId: RaceClass
     let team: String
@@ -47,7 +47,7 @@ struct RaceWeekend: Identifiable {
     let source: URL
     let sourceTitle: String
     let sessions: [RaceSession]
-    let entries: [CarEntry]
+    var entries: [CarEntry]
     let guide: URL?
     var frequency: String?
     /// The end of the last day at the track.
@@ -181,17 +181,21 @@ struct Season {
         guard feed.version == 1, !feed.events.isEmpty else { throw CocoaError(.coderReadCorrupt) }
         radioStream = feed.radio.streamUrl
         weekends = feed.events.compactMap { event in
-            guard let zone = TimeZone(identifier: event.zone),
+            guard RaceServer.isSafeID(event.id), let zone = TimeZone(identifier: event.zone),
                   let first = Self.day(event.starts, in: zone),
                   let last = Self.day(event.ends, in: zone) else { return nil }
             let range = DateIntervalFormatter()
             range.dateStyle = .long
             range.timeStyle = .none
             range.timeZone = zone
-            let sessions = event.sessions.enumerated().compactMap { index, session -> RaceSession? in
+            var names: [String: Int] = [:]
+            let sessions = event.sessions.compactMap { session -> RaceSession? in
                 let timed = session.startsAt.flatMap { try? Date($0, strategy: .iso8601) }
                 guard let date = timed ?? session.date.flatMap({ Self.day($0, in: zone) }) else { return nil }
-                return RaceSession(id: "\(index)", name: session.name, date: date,
+                // Named, not numbered, so a reminder stays with its session when others are added.
+                names[session.name, default: 0] += 1
+                let id = names[session.name] == 1 ? session.name : "\(session.name) \(names[session.name]!)"
+                return RaceSession(id: id, name: session.name, date: date,
                                    hasPublishedTime: timed != nil, isRace: session.race ?? false)
             }
             let archived = event.id == "daytona-2026"
@@ -249,7 +253,13 @@ struct RaceServer: Equatable {
         var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         while text.hasSuffix("/") { text.removeLast() }
         guard !text.isEmpty else { return nil }
-        if !text.contains("://") { text = "http://" + text }
+        if !text.contains("://") {
+            // Addresses on the home network are plain HTTP; named hosts need HTTPS on iOS.
+            let host = URL(string: "http://" + text)?.host() ?? ""
+            let local = !host.contains(".") || host.hasSuffix(".local")
+                || host.allSatisfy { $0.isNumber || $0 == "." }
+            text = (local ? "http://" : "https://") + text
+        }
         guard let url = URL(string: text), ["http", "https"].contains(url.scheme), url.host() != nil else { return nil }
         base = url
     }
@@ -269,11 +279,18 @@ struct RaceServer: Equatable {
         return root.appending(path: String(key), directoryHint: .isDirectory)
     }
 
+    /// Server ids become folder names.
+    static func isSafeID(_ id: String) -> Bool {
+        !id.isEmpty && id.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" }
+    }
+
     static func problem(_ error: Error) -> String {
         switch (error as? URLError)?.code {
         case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate,
              .serverCertificateHasUnknownRoot, .serverCertificateNotYetValid:
             "The secure connection failed. Check the server's certificate."
+        case .appTransportSecurityRequiresSecureConnection:
+            "iOS needs https:// for this address."
         case .badServerResponse, nil:
             "Reached the server, but it needs an update for this app."
         default:
@@ -295,6 +312,16 @@ enum GuideDownload {
         let id, label: String
         let cars: [String]
         let pdf: Bool
+        let eventId: String?
+        let entries: [Lossy<CarEntry>]?
+
+        var event: String { eventId ?? id }
+    }
+
+    /// The roster that came with a saved guide, with its PDF page numbers.
+    static func entries(_ id: String, in folder: URL) -> [CarEntry] {
+        let file = folder.appending(path: "guides/\(id)/entries.json")
+        return (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([CarEntry].self, from: $0) } ?? []
     }
 
     static func saved(_ id: String, in folder: URL) -> SavedGuide? {
@@ -307,8 +334,9 @@ enum GuideDownload {
     static func save(for weekendID: String, from server: RaceServer,
                      progress: @MainActor (Double) -> Void) async throws -> String? {
         let guides = try JSONDecoder().decode([Guide].self, from: await server.data("guides"))
-        guard let guide = guides.first(where: { $0.id == weekendID })
-            ?? guides.first(where: { $0.id == "daytona-2026" }) else { return nil }
+        guard let guide = guides.first(where: { $0.event == weekendID })
+            ?? guides.first(where: { $0.event == "daytona-2026" }),
+            isSafeGuide(guide) else { return nil }
         let files = FileManager.default
         var folder = server.folder()
         try files.createDirectory(at: folder.appending(path: "guides"), withIntermediateDirectories: true)
@@ -316,7 +344,7 @@ enum GuideDownload {
         values.isExcludedFromBackup = true
         try folder.setResourceValues(values)
 
-        let staging = folder.appending(path: "guides/.staging-\(guide.id)", directoryHint: .isDirectory)
+        let staging = folder.appending(path: "guides/.staging-\(guide.event)", directoryHint: .isDirectory)
         try? files.removeItem(at: staging)
         try files.createDirectory(at: staging.appending(path: "cars"), withIntermediateDirectories: true)
         defer { try? files.removeItem(at: staging) }
@@ -332,15 +360,22 @@ enum GuideDownload {
             bytes += data.count
             progress(Double(index + 1) / Double(names.count))
         }
+        let entries = (guide.entries ?? []).compactMap(\.value)
+        try JSONEncoder().encode(entries).write(to: staging.appending(path: "entries.json"))
         let info = SavedGuide(label: guide.label, savedAt: .now, pictures: cars.count, hasPDF: guide.pdf, bytes: bytes)
         try JSONEncoder().encode(info).write(to: staging.appending(path: "info.json"))
 
-        let destination = folder.appending(path: "guides/\(guide.id)", directoryHint: .isDirectory)
+        // Filed under the event it covers, which is what the app looks up.
+        let destination = folder.appending(path: "guides/\(guide.event)", directoryHint: .isDirectory)
         if files.fileExists(atPath: destination.path) {
             _ = try files.replaceItemAt(destination, withItemAt: staging)
         } else {
             try files.moveItem(at: staging, to: destination)
         }
-        return guide.id
+        return guide.event
+    }
+
+    private static func isSafeGuide(_ guide: Guide) -> Bool {
+        RaceServer.isSafeID(guide.id) && RaceServer.isSafeID(guide.event)
     }
 }

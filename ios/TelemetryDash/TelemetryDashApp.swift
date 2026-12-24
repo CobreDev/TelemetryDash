@@ -4,6 +4,12 @@ import UserNotifications
 
 @main
 struct TelemetryDashApp: App {
+    private let banners = ForegroundReminders()
+
+    init() {
+        UNUserNotificationCenter.current().delegate = banners
+    }
+
     var body: some Scene {
         WindowGroup {
             if let bundled = Self.bundled {
@@ -20,6 +26,15 @@ struct TelemetryDashApp: App {
               let weekends = try? WeekendFixtures.load(daytonaArchive: data) else { return nil }
         return (weekends, WeekendFixtures.radioStream(daytonaArchive: data))
     }()
+}
+
+/// Without this, iOS stays silent for a reminder that fires while the app is open.
+final class ForegroundReminders: NSObject, UNUserNotificationCenterDelegate {
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                            willPresent notification: UNNotification) async
+        -> UNNotificationPresentationOptions {
+        [.banner, .sound]
+    }
 }
 
 @MainActor
@@ -45,6 +60,8 @@ final class RaceStore {
     private(set) var savedRevision = 0
     private(set) var reminders: Set<String> = []
     private(set) var radioPlaying = false
+    private(set) var radioProblem: String?
+    private(set) var reminderProblem: String?
     private var player: AVPlayer?
     private let bundled: (weekends: [RaceWeekend], radio: URL?)
     var schedulePath: [String] = []
@@ -90,6 +107,14 @@ final class RaceStore {
 
     private func use(_ server: RaceServer?) {
         self.server = server
+        // Nothing chosen or cached from the previous server carries over.
+        timingPath = []
+        carsPath = []
+        schedulePath = []
+        weekendID = nil
+        downloadProblem = nil
+        serverStatus = nil
+        GuideAssets.clearCache()
         live = nil
         liveFailed = false
         weekends = bundled.weekends
@@ -100,11 +125,22 @@ final class RaceStore {
            let data = try? Data(contentsOf: file), let season = try? Season(feed: data) {
             apply(season)
         }
+        fillRosters()
         savedRevision += 1
+    }
+
+    /// An event with no published entry list uses the roster from its saved guide.
+    private func fillRosters() {
+        guard let folder = server?.folder() else { return }
+        for index in weekends.indices where weekends[index].entries.isEmpty {
+            weekends[index].entries = GuideDownload.entries(weekends[index].id, in: folder)
+                .sorted(by: CarEntry.listOrder)
+        }
     }
 
     private func apply(_ season: Season) {
         weekends = season.weekends
+        fillRosters()
         radioStream = season.radioStream ?? bundled.radio
     }
 
@@ -122,20 +158,24 @@ final class RaceStore {
         await refresh()
     }
 
-    func refresh() async {
-        guard let server else { return }
+    @discardableResult
+    func refresh() async -> Bool {
+        guard let server else { return false }
         do {
             let data = try await server.data("events")
             let season = try Season(feed: data)
-            guard server == self.server else { return }
+            guard server == self.server else { return false }
             apply(season)
+            await updateReminders()
             let folder = server.folder()
-            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try? data.write(to: folder.appending(path: "season.json"), options: .atomic)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try data.write(to: folder.appending(path: "season.json"), options: .atomic)
             serverStatus = "Connected · \(season.weekends.count) weekends"
+            return true
         } catch {
-            guard server == self.server else { return }
+            guard server == self.server else { return false }
             serverStatus = RaceServer.problem(error)
+            return false
         }
     }
 
@@ -156,21 +196,28 @@ final class RaceStore {
         guard let server, downloading == nil else { return }
         downloading = (weekend.id, 0)
         downloadProblem = nil
+        // Taken now: the server in Settings can change while this runs.
+        let key = savedKey(weekend)
         do {
-            await refresh()
+            guard await refresh() else { throw URLError(.cannotConnectToHost) }
             if try await GuideDownload.save(for: weekend.id, from: server, progress: { [weak self] value in
                 self?.downloading = (weekend.id, value)
             }) == nil {
                 downloadProblem = "The server has no spotter guide to save yet."
             } else {
-                defaults.set(true, forKey: savedKey(weekend))
+                defaults.set(true, forKey: key)
             }
         } catch {
             downloadProblem = "Save stopped. Any earlier copy is unchanged."
         }
         downloading = nil
         GuideAssets.clearCache()
+        fillRosters()
         savedRevision += 1
+    }
+
+    func isStale(_ session: LiveFeed.Session, at now: Date) -> Bool {
+        liveFailed || now.timeIntervalSince(session.updated) > 60
     }
 
     /// The saved copy this weekend uses, if it was saved.
@@ -182,9 +229,15 @@ final class RaceStore {
 
     func removeSaved(_ weekend: RaceWeekend) {
         defaults.set(false, forKey: savedKey(weekend))
-        // The pictures may be shared, so they go only when no saved weekend is left using them.
-        if let folder = server?.folder(), !weekends.contains(where: { defaults.bool(forKey: savedKey($0)) }) {
-            try? FileManager.default.removeItem(at: folder.appending(path: "guides"))
+        if let folder = server?.folder() {
+            let kept = weekends.filter { defaults.bool(forKey: savedKey($0)) }
+            // The 2026 pictures stay while a saved weekend has no guide of its own.
+            let shared = kept.contains {
+                $0.id == "daytona-2026" || GuideDownload.saved($0.id, in: folder) == nil
+            }
+            for id in [weekend.id, "daytona-2026"] where id != "daytona-2026" || !shared {
+                try? FileManager.default.removeItem(at: folder.appending(path: "guides/\(id)"))
+            }
             GuideAssets.clearCache()
         }
         savedRevision += 1
@@ -203,33 +256,80 @@ final class RaceStore {
     func toggleReminder(_ session: RaceSession, in weekend: RaceWeekend) async {
         let center = UNUserNotificationCenter.current()
         let id = "\(weekend.id)/\(session.id)"
+        reminderProblem = nil
         if reminders.contains(id) {
             center.removePendingNotificationRequests(withIdentifiers: [id])
         } else if (try? await center.requestAuthorization(options: [.alert, .sound])) == true {
-            let content = UNMutableNotificationContent()
-            content.title = weekend.name
-            content.body = "\(session.name) starts in 15 minutes."
-            content.sound = .default
-            let seconds = session.date.timeIntervalSinceNow - 15 * 60
-            guard seconds > 0 else { return }
-            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
-            try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+            await schedule(id, session: session, in: weekend)
+        } else {
+            reminderProblem = "Turn on notifications for this app in iOS Settings to get reminders."
+        }
+        await loadReminders()
+    }
+
+    private func schedule(_ id: String, session: RaceSession, in weekend: RaceWeekend) async {
+        let seconds = session.date.timeIntervalSinceNow - 15 * 60
+        guard seconds > 0 else { return }
+        let content = UNMutableNotificationContent()
+        content.title = weekend.name
+        content.body = "\(session.name) starts in 15 minutes."
+        content.sound = .default
+        content.userInfo = ["start": session.date.timeIntervalSince1970]
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
+        try? await UNUserNotificationCenter.current()
+            .add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+    }
+
+    /// Moves or drops reminders when a fresh schedule disagrees with them.
+    private func updateReminders() async {
+        let center = UNUserNotificationCenter.current()
+        for request in await center.pendingNotificationRequests() {
+            guard let weekend = weekends.first(where: { request.identifier.hasPrefix($0.id + "/") })
+            else { continue }
+            let session = weekend.sessions.first { "\(weekend.id)/\($0.id)" == request.identifier }
+            let start = request.content.userInfo["start"] as? Double
+            if let session, session.hasPublishedTime, start == session.date.timeIntervalSince1970 { continue }
+            center.removePendingNotificationRequests(withIdentifiers: [request.identifier])
+            if let session, session.hasPublishedTime {
+                await schedule(request.identifier, session: session, in: weekend)
+            }
         }
         await loadReminders()
     }
 
     func toggleRadio() {
+        radioProblem = nil
         if radioPlaying {
-            player?.pause()
-            player = nil
-            radioPlaying = false
+            stopRadio()
         } else if let radioStream {
             try? AVAudioSession.sharedInstance().setCategory(.playback)
             try? AVAudioSession.sharedInstance().setActive(true)
             // A new player each time starts at the live point rather than where it paused.
-            player = AVPlayer(url: radioStream)
-            player?.play()
+            let player = AVPlayer(url: radioStream)
+            self.player = player
+            player.play()
             radioPlaying = true
+            Task { await watch(player) }
+        }
+    }
+
+    private func stopRadio() {
+        player?.pause()
+        player = nil
+        radioPlaying = false
+    }
+
+    /// Resets the button after a phone call, a failed stream or a long dropout.
+    private func watch(_ watched: AVPlayer) async {
+        var waiting = 0
+        while player === watched {
+            try? await Task.sleep(for: .seconds(1))
+            guard player === watched else { return }
+            waiting = watched.timeControlStatus == .playing ? 0 : waiting + 1
+            if watched.currentItem?.status == .failed || watched.timeControlStatus == .paused || waiting > 20 {
+                stopRadio()
+                radioProblem = "The radio stopped. Tap Play to reconnect."
+            }
         }
     }
 
@@ -277,7 +377,9 @@ struct RaceDashboard: View {
                 .tag(RaceStore.Tab.schedule)
         }
         .tint(RacePalette.critical)
-        .task { await store.refresh() }
+        .task(id: scenePhase == .active) {
+            if scenePhase == .active { await store.refresh() }
+        }
         .task { await store.loadReminders() }
         // Live timing is only fetched while the app is on screen.
         .task(id: "\(scenePhase == .active) \(store.server?.base.absoluteString ?? "")") {

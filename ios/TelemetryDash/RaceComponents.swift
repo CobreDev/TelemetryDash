@@ -257,8 +257,9 @@ enum GuideAssets {
                     archive: RaceWeekend?) -> (url: URL, page: Int?)? {
         for guide in sources(for: car, weekend: weekend, archive: archive) {
             if let url = file("guide.pdf", guide: guide) {
-                let entries = guide == weekend.id ? weekend.entries : archive?.entries
-                return (url, entries?.first { $0.number == car.number }?.guidePage)
+                let saved = savedFolder.map { GuideDownload.entries(guide, in: $0) } ?? []
+                let entries = saved + (guide == weekend.id ? weekend.entries : archive?.entries ?? [])
+                return (url, entries.first { $0.number == car.number && $0.guidePage != nil }?.guidePage)
             }
         }
         return nil
@@ -305,8 +306,11 @@ struct CarDetail: View {
                     VStack(alignment: .leading, spacing: 10) { timingStats(standing) }
                 }
                 .accessibilityElement(children: .contain)
-                Text(timingNote)
-                    .font(.caption)
+                // Redrawn each second so the note turns stale along with the header.
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Text(timingNote(at: context.date))
+                }
+                .font(.caption)
                     .foregroundStyle(RacePalette.quiet)
             }
 
@@ -329,9 +333,10 @@ struct CarDetail: View {
         }
     }
 
-    private var timingNote: String {
-        if let updated = store.live?.live?.updated {
-            return "\(store.liveFailed ? "Offline · last" : "Live · updated") \(updated.formatted(date: .omitted, time: .standard))"
+    private func timingNote(at now: Date) -> String {
+        if let session = store.live?.live {
+            let stale = store.isStale(session, at: now)
+            return "\(stale ? "Offline or stale · last" : "Live · updated") \(session.updated.formatted(date: .omitted, time: .standard))"
         }
         return store.timingConnected ? "Demo timing" : "Demo timing · \(SampleStanding.offlineNote)"
     }

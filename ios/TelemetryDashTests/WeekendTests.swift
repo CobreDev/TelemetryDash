@@ -108,6 +108,9 @@ struct WeekendTests {
     @Test func serverAddressesAreNormalized() {
         #expect(RaceServer("192.168.1.20:8080")?.base.absoluteString == "http://192.168.1.20:8080")
         #expect(RaceServer(" https://dash.example.com/ ")?.base.absoluteString == "https://dash.example.com")
+        #expect(RaceServer("dash.example.com")?.base.scheme == "https")
+        #expect(RaceServer("tower.local:8080")?.base.scheme == "http")
+        #expect(!RaceServer.isSafeID(".."))
         #expect(RaceServer("") == nil)
         #expect(RaceServer("ftp://example.com") == nil)
     }

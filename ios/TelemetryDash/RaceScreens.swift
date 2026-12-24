@@ -60,6 +60,9 @@ struct WeekendDetail: View {
 
             offline
 
+            if let problem = store.reminderProblem {
+                Text(problem).font(.subheadline)
+            }
             Text("On track").font(.headline).accessibilityAddTraits(.isHeader)
             if weekend.sessions.isEmpty {
                 Text("Session times are not published yet.").foregroundStyle(RacePalette.quiet)
@@ -116,6 +119,7 @@ struct WeekendDetail: View {
                     .foregroundStyle(RacePalette.quiet)
                 Button("Remove saved files", systemImage: "trash") { store.removeSaved(weekend) }
                     .frame(minHeight: 44)
+                    .disabled(store.downloading != nil)
             }
             Button(store.saved(weekend) == nil ? "Save weekend" : "Update saved copy",
                    systemImage: "arrow.down.circle") {
@@ -277,6 +281,15 @@ struct RaceTiming: View {
         return store.weekends.first { $0.id == store.live?.eventId }
     }
 
+    /// A live session the calendar doesn't know gets its own weekend, so old art still needs a team match.
+    private var unmatched: RaceWeekend? {
+        session.map {
+            RaceWeekend(id: "live", name: $0.event, track: "", dates: "", timeZone: .current,
+                        source: URL(string: "https://www.imsa.com")!, sourceTitle: "", sessions: [],
+                        entries: [], guide: nil)
+        } ?? store.archive
+    }
+
     /// Live cars are joined to the matched roster; the demo uses the 2026 one.
     private var timed: [(car: CarEntry, standing: SampleStanding?)] {
         if let session {
@@ -326,7 +339,7 @@ struct RaceTiming: View {
                 }
             }
         } detail: { car in
-            if let car, let weekend = weekend ?? store.archive {
+            if let car, let weekend = weekend ?? unmatched {
                 CarDetail(car: car, weekend: weekend, store: store,
                           standing: timed.first { $0.car.number == car.number }?.standing)
             } else {
@@ -343,7 +356,7 @@ struct RaceTiming: View {
             // Redrawn each second so an old feed is marked old even when nothing new arrives.
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let age = max(0, Int(context.date.timeIntervalSince(session.updated)))
-                let stale = store.liveFailed || age > 60
+                let stale = store.isStale(session, at: context.date)
                 EventHeader(label: stale ? "Last standings" : "Live", title: session.event) {
                     Text(session.session).font(.headline)
                     Divider()
@@ -403,6 +416,9 @@ struct RaceTiming: View {
             .font(.headline)
             .frame(minHeight: 44)
             .disabled(store.radioStream == nil)
+            if let problem = store.radioProblem {
+                Text(problem).font(.subheadline)
+            }
             if let frequency = weekend?.frequency, let track = weekend?.track {
                 Text("\(frequency) at \(track)").font(.subheadline).foregroundStyle(RacePalette.quiet)
             }
