@@ -141,12 +141,14 @@ struct RaceCars: View {
                             select(car)
                         } label: {
                             RaceRow {
-                                CarTitle(car: car, name: car.team)
+                                HStack(spacing: 10) {
+                                    NumberPlate(car: car)
+                                    LiveryThumbnail(car: car, weekend: weekend)
+                                }
+                                Text(car.team).font(.headline)
                                 Text("\(car.classId.title) · \(car.vehicle)")
                                     .font(.subheadline)
                                     .foregroundStyle(RacePalette.quiet)
-                            } accessory: {
-                                LiveryThumbnail(car: car, weekend: weekend)
                             }
                         }
                         .buttonStyle(.plain)
@@ -330,22 +332,26 @@ struct RaceTiming: View {
 extension View {
     /// Marks the row whose detail is open; only visible when the list and detail share the screen.
     func openRow(_ isOpen: Bool, in mode: RacePaneLayout.Mode) -> some View {
-        background(isOpen && mode != .single ? RacePalette.line.opacity(0.35) : .clear,
-                   in: .rect(cornerRadius: 8))
-            .accessibilityAddTraits(isOpen ? .isSelected : [])
+        background {
+            if isOpen && mode != .single {
+                // Extends past the row so the text isn't flush with the highlight's edge.
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(RacePalette.line.opacity(0.35))
+                    .padding(-8)
+            }
+        }
+        .accessibilityAddTraits(isOpen ? .isSelected : [])
     }
 }
 
-struct RaceRow<Content: View, Accessory: View>: View {
+struct RaceRow<Content: View>: View {
     var symbol = "chevron.forward"
     @ViewBuilder let content: Content
-    @ViewBuilder let accessory: Accessory
 
     var body: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 5) { content }
             Spacer(minLength: 0)
-            accessory
             Image(systemName: symbol).font(.caption.bold())
                 .foregroundStyle(RacePalette.quiet)
                 .accessibilityHidden(true)
@@ -353,11 +359,5 @@ struct RaceRow<Content: View, Accessory: View>: View {
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-    }
-}
-
-extension RaceRow where Accessory == EmptyView {
-    init(symbol: String = "chevron.forward", @ViewBuilder content: () -> Content) {
-        self.init(symbol: symbol, content: content) { EmptyView() }
     }
 }

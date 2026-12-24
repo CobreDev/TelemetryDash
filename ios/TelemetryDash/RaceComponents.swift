@@ -177,7 +177,7 @@ struct LiveryThumbnail: View {
             Image(uiImage: image)
                 .resizable()
                 .scaledToFit()
-                .frame(width: 72)
+                .frame(width: 96)
                 .accessibilityHidden(true)
         }
     }
@@ -186,7 +186,7 @@ struct LiveryThumbnail: View {
         let key = "\(weekend.id)/\(car.number)" as NSString
         if let cached = Self.cache.object(forKey: key) { return cached }
         guard let full = GuideAssets.image(for: car, weekend: weekend), full.size.width > 0 else { return nil }
-        let size = CGSize(width: 72, height: 72 * full.size.height / full.size.width)
+        let size = CGSize(width: 96, height: 96 * full.size.height / full.size.width)
         guard let small = full.preparingThumbnail(of: CGSize(width: size.width * 3, height: size.height * 3))
         else { return full }
         Self.cache.setObject(small, forKey: key)
