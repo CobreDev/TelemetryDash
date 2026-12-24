@@ -19,6 +19,14 @@ struct CarEntry: Decodable, Identifiable, Hashable {
     let drivers: [String]
 
     var id: String { number }
+
+    /// Class order, then car number as a number, keeping 04 and 4 in a stable order.
+    static func listOrder(_ a: CarEntry, _ b: CarEntry) -> Bool {
+        let classes = RaceClass.allCases
+        let left = (classes.firstIndex(of: a.classId)!, Int(a.number) ?? .max, a.number)
+        let right = (classes.firstIndex(of: b.classId)!, Int(b.number) ?? .max, b.number)
+        return left < right
+    }
 }
 
 struct RaceSession: Identifiable {
@@ -35,6 +43,7 @@ struct RaceWeekend: Identifiable {
     let dates: String
     let timeZone: TimeZone
     let source: URL
+    let sourceTitle: String
     let sessions: [RaceSession]
     let entries: [CarEntry]
     let guide: URL?
@@ -70,7 +79,7 @@ enum WeekendFixtures {
         let dates: String
         let sessions: [Session]
         let entries: [CarEntry]
-        let guideUrl: URL
+        let guideUrl: URL?
     }
 
     static func load(daytonaArchive data: Data) throws -> [RaceWeekend] {
@@ -94,10 +103,11 @@ enum WeekendFixtures {
                 dates: daytona.dates,
                 timeZone: trackTimeZone,
                 source: officialResults,
+                sourceTitle: "Official IMSA results",
                 sessions: daytona.sessions.map {
                     RaceSession(id: $0.id, name: $0.name, date: $0.startsAt, hasPublishedTime: true)
                 },
-                entries: daytona.entries,
+                entries: daytona.entries.sorted(by: CarEntry.listOrder),
                 guide: daytona.guideUrl
             ),
             RaceWeekend(
@@ -107,6 +117,7 @@ enum WeekendFixtures {
                 dates: "March 17–20, 2027",
                 timeZone: trackTimeZone,
                 source: officialSebring,
+                sourceTitle: "Official IMSA schedule",
                 sessions: [
                     RaceSession(id: "race", name: "Race", date: sebringRaceDay, hasPublishedTime: false)
                 ],

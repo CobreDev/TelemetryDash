@@ -6,7 +6,7 @@ struct RaceSchedule: View {
     let openSettings: () -> Void
 
     var body: some View {
-        RaceBrowser(title: "Schedule", path: $store.schedulePath, openSettings: openSettings) { _, select in
+        RaceBrowser(title: "Schedule", path: $store.schedulePath, openSettings: openSettings) { mode, select in
             RaceScroll {
                 Text("WeatherTech weekends")
                     .font(.title2.bold())
@@ -21,7 +21,7 @@ struct RaceSchedule: View {
                         }
                     }
                     .buttonStyle(.plain)
-                    .accessibilityAddTraits(store.schedulePath.last == weekend.id ? .isSelected : [])
+                    .openRow(store.schedulePath.last == weekend.id, in: mode)
                     Divider()
                 }
             }
@@ -55,6 +55,7 @@ struct WeekendDetail: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .tint(RacePalette.action)
 
             Text("On track").font(.headline).accessibilityAddTraits(.isHeader)
             ForEach(weekend.sessions) { session in
@@ -68,67 +69,89 @@ struct WeekendDetail: View {
                 Divider()
             }
             Link(destination: weekend.source) {
-                Label("Official IMSA event information", systemImage: "arrow.up.right")
+                Label(weekend.sourceTitle, systemImage: "arrow.up.right")
             }
             .frame(minHeight: 44)
         }
     }
 
     private func trackDate(_ session: RaceSession) -> String {
+        weekend.trackDate(session)
+    }
+}
+
+extension RaceWeekend {
+    func trackDate(_ session: RaceSession) -> String {
         var day = Date.FormatStyle().weekday(.abbreviated).month(.abbreviated).day()
-        day.timeZone = weekend.timeZone
+        day.timeZone = timeZone
         guard session.hasPublishedTime else {
             return "\(session.date.formatted(day)) · Time TBA"
         }
         var time = Date.FormatStyle().hour().minute().timeZone(.specificName(.short))
-        time.timeZone = weekend.timeZone
+        time.timeZone = timeZone
         return "\(session.date.formatted(day)) · \(session.date.formatted(time))"
     }
 }
 
 struct RaceCars: View {
     let weekend: RaceWeekend
+    let archive: RaceWeekend
     @Bindable var store: RaceStore
     let openSettings: () -> Void
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @FocusState private var searching: Bool
 
     var body: some View {
-        RaceBrowser(title: "Cars", path: $store.carsPath, openSettings: openSettings) { _, select in
+        RaceBrowser(title: "Cars", path: $store.carsPath, openSettings: openSettings) { mode, select in
             if weekend.entries.isEmpty {
                 RaceScroll {
                     EventHeader(label: weekend.track, title: weekend.name) {
                         Text("The entry list and spotter guide are pending.")
                             .foregroundStyle(RacePalette.quiet)
                     }
+                    Button("Browse \(archive.name) cars", systemImage: "car") { store.browse(archive) }
+                        .frame(minHeight: 44)
                 }
             } else {
                 RaceScroll {
-                    Text(weekend.name)
-                        .font(.title2.bold())
-                        .accessibilityAddTraits(.isHeader)
+                    // A short screen with the keyboard up only has room for search and results.
+                    let compactSearch = searching && verticalSizeClass == .compact
+                    if !compactSearch {
+                        Text(weekend.name)
+                            .font(.title2.bold())
+                            .accessibilityAddTraits(.isHeader)
+                    }
                     searchField
-                    ClassFilters(raceClass: $store.carsClass)
+                    if !compactSearch {
+                        ClassFilters(raceClass: $store.carsClass)
+                    }
                     let cars = weekend.cars(matching: store.query, raceClass: store.carsClass)
                     if cars.isEmpty {
-                        ContentUnavailableView.search(text: store.query)
+                        if let raceClass = store.carsClass, !weekend.cars(matching: store.query).isEmpty {
+                            Text("No \(raceClass.title) matches.")
+                                .foregroundStyle(RacePalette.quiet)
+                            Button("Show all classes") { store.carsClass = nil }
+                                .frame(minHeight: 44)
+                        } else {
+                            ContentUnavailableView.search(text: store.query)
+                        }
                     }
                     ForEach(cars) { car in
                         Button {
                             select(car)
                         } label: {
                             RaceRow {
-                                HStack(alignment: .top, spacing: 8) {
-                                    NumberPlate(car: car)
-                                        .accessibilityHidden(true)
-                                    Text(car.team).font(.headline)
-                                }
+                                CarTitle(car: car, name: car.team)
                                 Text("\(car.classId.title) · \(car.vehicle)")
                                     .font(.subheadline)
                                     .foregroundStyle(RacePalette.quiet)
+                            } accessory: {
+                                LiveryThumbnail(car: car, weekend: weekend)
                             }
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Car \(car.number), \(car.team), \(car.classId.title), \(car.vehicle)")
-                        .accessibilityAddTraits(store.carsPath.last == car ? .isSelected : [])
+                        .openRow(store.carsPath.last == car, in: mode)
                         Divider()
                     }
                 }
@@ -148,6 +171,7 @@ struct RaceCars: View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(RacePalette.quiet).accessibilityHidden(true)
             TextField("Car number, team, or driver", text: $store.query)
+                .focused($searching)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .accessibilityIdentifier("car-search")
@@ -168,6 +192,9 @@ struct RaceCars: View {
 }
 
 struct SampleStanding {
+    /// The race started at 1:40 PM ET; with 09:42:16 left it is just before 4 AM.
+    static let offlineNote = "last update 3:58 AM ET"
+
     let number: String
     let position: Int
     let gap: String
@@ -196,16 +223,22 @@ struct RaceTiming: View {
                     sessionHeader
                 }
                 ClassFilters(raceClass: $store.timingClass)
-                let standings = SampleStanding.race.filter {
-                    guard let car = entry($0) else { return false }
-                    return store.timingClass == nil || car.classId == store.timingClass
+                let shown = weekend.cars(matching: "", raceClass: store.timingClass)
+                let standings = SampleStanding.race.compactMap { standing in
+                    shown.first { $0.number == standing.number }.map { (car: $0, standing: Optional(standing)) }
                 }
-                let pinned = standings.filter { store.favorites.contains($0.number) }
-                if !pinned.isEmpty {
-                    standingRows(pinned, title: "Pinned cars", select: select)
+                // Pinned cars stay listed even when the demo has no timing for them.
+                let untimed = shown.filter { car in
+                    store.favorites.contains(car.number) && !standings.contains { $0.car == car }
                 }
-                standingRows(standings.filter { !store.favorites.contains($0.number) },
-                             title: store.timingClass?.title ?? "Standings", select: select)
+                let pinned = standings.filter { store.favorites.contains($0.car.number) }
+                    + untimed.map { (car: $0, standing: nil) }
+                standingRows(pinned, title: "Pinned cars", mode: mode, select: select)
+                standingRows(standings.filter { !store.favorites.contains($0.car.number) },
+                             title: store.timingClass?.title ?? "Standings", mode: mode, select: select)
+                Text("Demo timing for \(SampleStanding.race.count) of \(weekend.entries.count) cars")
+                    .font(.caption)
+                    .foregroundStyle(RacePalette.quiet)
                 if mode == .single || store.timingPath.last != nil {
                     radio
                 }
@@ -246,70 +279,85 @@ struct RaceTiming: View {
     }
 
     private var timingStatus: some View {
-        Text(store.timingConnected ? "09:42:16 left · Updated 5s ago" : "Last standings at 4:20 PM ET")
+        Text(store.timingConnected ? "09:42:16 left · Updated 5s ago" : "Demo \(SampleStanding.offlineNote)")
             .font(.subheadline.monospacedDigit())
             .foregroundStyle(RacePalette.quiet)
     }
 
     private var radio: some View {
         Link(destination: URL(string: "https://www.imsa.com/imsa-radio")!) {
-            RaceRow {
+            RaceRow(symbol: "arrow.up.right") {
                 Label("IMSA Radio", systemImage: "waveform").font(.headline)
                 Text("107.9 FM at Daytona").font(.subheadline).foregroundStyle(RacePalette.quiet)
             }
         }
     }
 
-    @ViewBuilder private func standingRows(_ standings: [SampleStanding], title: String,
+    @ViewBuilder private func standingRows(_ rows: [(car: CarEntry, standing: SampleStanding?)], title: String,
+                                            mode: RacePaneLayout.Mode,
                                             select: @escaping (CarEntry) -> Void) -> some View {
-        if !standings.isEmpty {
+        if !rows.isEmpty {
             Text(title).font(.headline).accessibilityAddTraits(.isHeader)
-            ForEach(standings, id: \.number) { standing in
-                if let car = entry(standing) {
-                    HStack(spacing: 4) {
-                        Button {
-                            select(car)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 5) {
-                                HStack(alignment: .top, spacing: 7) {
-                                    NumberPlate(car: car)
-                                    Text(car.drivers.first ?? car.team).font(.headline)
-                                }
-                                Text("P\(standing.position) · \(car.classId.title) · \(standing.gap) · \(standing.lastLap)")
-                                    .font(.subheadline.monospacedDigit())
-                                    .foregroundStyle(RacePalette.quiet)
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            .contentShape(Rectangle())
-                            .accessibilityElement(children: .combine)
+            ForEach(rows, id: \.car) { car, standing in
+                HStack(spacing: 4) {
+                    Button {
+                        select(car)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 5) {
+                            CarTitle(car: car, name: car.drivers.first ?? car.team)
+                            Text(car.team)
+                                .font(.subheadline)
+                                .foregroundStyle(RacePalette.quiet)
+                            Text(standing.map { "P\($0.position) · \(car.classId.title) · \($0.gap) · \($0.lastLap)" }
+                                 ?? "\(car.classId.title) · No demo timing")
+                                .font(.subheadline.monospacedDigit())
+                                .foregroundStyle(RacePalette.quiet)
                         }
-                        .buttonStyle(.plain)
-                        FavoriteButton(car: car, store: store)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                        .accessibilityElement(children: .combine)
                     }
-                    Divider()
+                    .buttonStyle(.plain)
+                    .openRow(store.timingPath.last == car, in: mode)
+                    FavoriteButton(car: car, store: store)
                 }
+                Divider()
             }
         }
     }
+}
 
-    private func entry(_ standing: SampleStanding) -> CarEntry? {
-        weekend.entries.first { $0.number == standing.number }
+extension View {
+    /// Marks the row whose detail is open; only visible when the list and detail share the screen.
+    func openRow(_ isOpen: Bool, in mode: RacePaneLayout.Mode) -> some View {
+        background(isOpen && mode != .single ? RacePalette.line.opacity(0.35) : .clear,
+                   in: .rect(cornerRadius: 8))
+            .accessibilityAddTraits(isOpen ? .isSelected : [])
     }
 }
 
-struct RaceRow<Content: View>: View {
+struct RaceRow<Content: View, Accessory: View>: View {
+    var symbol = "chevron.forward"
     @ViewBuilder let content: Content
+    @ViewBuilder let accessory: Accessory
 
     var body: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 5) { content }
             Spacer(minLength: 0)
-            Image(systemName: "chevron.forward").font(.caption.bold())
+            accessory
+            Image(systemName: symbol).font(.caption.bold())
                 .foregroundStyle(RacePalette.quiet)
                 .accessibilityHidden(true)
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension RaceRow where Accessory == EmptyView {
+    init(symbol: String = "chevron.forward", @ViewBuilder content: () -> Content) {
+        self.init(symbol: symbol, content: content) { EmptyView() }
     }
 }

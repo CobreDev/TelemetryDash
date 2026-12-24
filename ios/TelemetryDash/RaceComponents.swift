@@ -10,6 +10,8 @@ enum RacePalette {
     static let quiet = adaptive(UIColor(red: 0.31, green: 0.34, blue: 0.38, alpha: 1),
                                 UIColor(red: 0.70, green: 0.72, blue: 0.75, alpha: 1))
     static let line = Color(uiColor: .separator)
+    /// Fixed red behind white button text; the adaptive red is too pale for it in dark mode.
+    static let action = Color(red: 0.72, green: 0.094, blue: 0.129)
 
     private static func adaptive(_ light: UIColor, _ dark: UIColor) -> Color {
         Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
@@ -79,6 +81,7 @@ struct ClassFilters: View {
         }
         .scrollIndicators(.hidden)
         .overlay(alignment: .bottom) { Divider() }
+        .accessibilityElement(children: .contain)
         .accessibilityLabel("Filter by class")
     }
 
@@ -113,6 +116,7 @@ struct NumberPlate: View {
             .padding(.horizontal, 7)
             .padding(.vertical, 4)
             .background(color, in: .rect(cornerRadius: 5))
+            .fixedSize()
             .accessibilityLabel("Car \(car.number)")
     }
 
@@ -145,6 +149,55 @@ struct FavoriteButton: View {
     }
 }
 
+/// Number plate and name, stacked at accessibility text sizes so names don't break mid-word.
+struct CarTitle: View {
+    let car: CarEntry
+    let name: String
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+        layout {
+            NumberPlate(car: car)
+            Text(name).font(.headline)
+        }
+    }
+}
+
+/// The guide art scaled down for list rows, cached so scrolling doesn't re-read the files.
+struct LiveryThumbnail: View {
+    let car: CarEntry
+    let weekend: RaceWeekend
+    private static let cache = NSCache<NSString, UIImage>()
+
+    var body: some View {
+        if let image = thumbnail {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 72)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private var thumbnail: UIImage? {
+        let key = "\(weekend.id)/\(car.number)" as NSString
+        if let cached = Self.cache.object(forKey: key) { return cached }
+        guard let full = GuideAssets.image(for: car, weekend: weekend), full.size.width > 0 else { return nil }
+        let size = CGSize(width: 72, height: 72 * full.size.height / full.size.width)
+        guard let small = full.preparingThumbnail(of: CGSize(width: size.width * 3, height: size.height * 3))
+        else { return full }
+        Self.cache.setObject(small, forKey: key)
+        return small
+    }
+}
+
+extension URL: @retroactive Identifiable {
+    public var id: String { absoluteString }
+}
+
 enum GuideAssets {
     static func image(for car: CarEntry, weekend: RaceWeekend) -> UIImage? {
         guard weekend.id == "daytona-2026",
@@ -163,7 +216,6 @@ struct CarDetail: View {
     let weekend: RaceWeekend
     let store: RaceStore
     var standing: SampleStanding?
-    @State private var showsGuide = false
 
     var body: some View {
         RaceScroll {
@@ -194,9 +246,13 @@ struct CarDetail: View {
             if let standing {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 18) { timingStats(standing) }
+                        .fixedSize(horizontal: true, vertical: false)
                     VStack(alignment: .leading, spacing: 10) { timingStats(standing) }
                 }
                 .accessibilityElement(children: .contain)
+                Text(store.timingConnected ? "Demo timing" : "Demo timing · \(SampleStanding.offlineNote)")
+                    .font(.caption)
+                    .foregroundStyle(RacePalette.quiet)
             }
 
             Text("Drivers").font(.headline).accessibilityAddTraits(.isHeader)
@@ -206,25 +262,11 @@ struct CarDetail: View {
             }
 
             if weekend.guide != nil, GuideAssets.pdf != nil {
-                Button("Open spotter guide PDF", systemImage: "doc.richtext") { showsGuide = true }
+                Button("Open spotter guide PDF", systemImage: "doc.richtext") { store.guide = GuideAssets.pdf }
                     .frame(minHeight: 44)
             } else if let guide = weekend.guide {
                 Link(destination: guide) { Label("Published spotter guide", systemImage: "arrow.up.right") }
                     .frame(minHeight: 44)
-            }
-        }
-        .sheet(isPresented: $showsGuide) {
-            if let url = GuideAssets.pdf {
-                NavigationStack {
-                    GuidePDF(url: url)
-                        .navigationTitle("Spotter guide")
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar {
-                            ToolbarItem(placement: .confirmationAction) {
-                                Button("Done") { showsGuide = false }
-                            }
-                        }
-                }
             }
         }
     }
@@ -240,7 +282,6 @@ struct CarDetail: View {
             Text(title).font(.caption).foregroundStyle(RacePalette.quiet)
             Text(value).font(.headline.monospacedDigit())
         }
-        .fixedSize(horizontal: true, vertical: false)
         .accessibilityElement(children: .combine)
     }
 }

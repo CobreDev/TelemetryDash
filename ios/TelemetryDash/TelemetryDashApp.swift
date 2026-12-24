@@ -33,16 +33,26 @@ final class RaceStore {
     var query = ""
     var timingClass: RaceClass?
     var carsClass: RaceClass?
-    var favorites: Set<String> = ["7"]
+    var favorites: Set<String> {
+        didSet { defaults.set(favorites.sorted(), forKey: Self.favoritesKey) }
+    }
     var timingConnected = true
+    // Held here so the guide stays open when folding swaps the layout.
+    var guide: URL?
+
+    private static let favoritesKey = "favoriteCars"
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        favorites = Set(defaults.stringArray(forKey: Self.favoritesKey) ?? [])
+    }
 
     func browse(_ weekend: RaceWeekend) {
-        if weekendID != weekend.id {
-            weekendID = weekend.id
-            carsPath = []
-            carsClass = nil
-            query = ""
-        }
+        weekendID = weekend.id
+        carsPath = []
+        carsClass = nil
+        query = ""
         tab = .cars
     }
 
@@ -71,7 +81,7 @@ struct RaceDashboard: View {
                 .tabItem { Label("Timing", systemImage: "stopwatch") }
                 .tag(RaceStore.Tab.timing)
 
-            RaceCars(weekend: selectedWeekend, store: store, openSettings: openSettings)
+            RaceCars(weekend: selectedWeekend, archive: daytona, store: store, openSettings: openSettings)
                 .tabItem { Label("Cars", systemImage: "car") }
                 .tag(RaceStore.Tab.cars)
 
@@ -80,6 +90,19 @@ struct RaceDashboard: View {
                 .tag(RaceStore.Tab.schedule)
         }
         .tint(RacePalette.critical)
+        .sheet(item: $store.guide) { url in
+            NavigationStack {
+                GuidePDF(url: url)
+                    .navigationTitle("Spotter guide")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { store.guide = nil }
+                        }
+                    }
+            }
+            .tint(RacePalette.critical)
+        }
         .sheet(isPresented: $showsSettings) {
             NavigationStack {
                 Form {
