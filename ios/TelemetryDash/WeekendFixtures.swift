@@ -17,6 +17,7 @@ struct CarEntry: Decodable, Identifiable, Hashable {
     let team: String
     let vehicle: String
     let drivers: [String]
+    var guidePage: Int?
 
     var id: String { number }
 
@@ -34,6 +35,7 @@ struct RaceSession: Identifiable {
     let name: String
     let date: Date
     let hasPublishedTime: Bool
+    var isRace = false
 }
 
 struct RaceWeekend: Identifiable {
@@ -47,6 +49,9 @@ struct RaceWeekend: Identifiable {
     let sessions: [RaceSession]
     let entries: [CarEntry]
     let guide: URL?
+    var frequency: String?
+    /// The end of the last day at the track.
+    var ends: Date = .distantPast
 
     func cars(matching query: String, raceClass: RaceClass? = nil) -> [CarEntry] {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -79,7 +84,14 @@ enum WeekendFixtures {
         let dates: String
         let sessions: [Session]
         let entries: [CarEntry]
+        struct Radio: Decodable { let streamUrl: URL? }
         let guideUrl: URL?
+        let radio: Radio?
+    }
+
+    static func radioStream(daytonaArchive data: Data) -> URL? {
+        struct Archive: Decodable { let radio: DaytonaArchive.Radio? }
+        return (try? JSONDecoder().decode(Archive.self, from: data))?.radio?.streamUrl
     }
 
     static func load(daytonaArchive data: Data) throws -> [RaceWeekend] {
@@ -108,7 +120,9 @@ enum WeekendFixtures {
                     RaceSession(id: $0.id, name: $0.name, date: $0.startsAt, hasPublishedTime: true)
                 },
                 entries: daytona.entries.sorted(by: CarEntry.listOrder),
-                guide: daytona.guideUrl
+                guide: daytona.guideUrl,
+                frequency: "107.9 FM",
+                ends: trackCalendar.date(from: DateComponents(year: 2026, month: 1, day: 26))!
             ),
             RaceWeekend(
                 id: "sebring-2027",
@@ -122,8 +136,211 @@ enum WeekendFixtures {
                     RaceSession(id: "race", name: "Race", date: sebringRaceDay, hasPublishedTime: false)
                 ],
                 entries: [],
-                guide: nil
+                guide: nil,
+                frequency: "100.9 FM",
+                ends: trackCalendar.date(from: DateComponents(year: 2027, month: 3, day: 21))!
             )
         ]
+    }
+}
+
+// MARK: - Season feed from the server
+
+/// Skips an element it can't read, so one bad car doesn't blank the whole season.
+private struct Lossy<Value: Decodable>: Decodable {
+    let value: Value?
+    init(from decoder: Decoder) throws { value = try? Value(from: decoder) }
+}
+
+struct Season {
+    let weekends: [RaceWeekend]
+    let radioStream: URL?
+
+    private struct Feed: Decodable {
+        struct Session: Decodable {
+            let name: String
+            let startsAt: String?
+            let date: String?
+            let race: Bool?
+        }
+        struct Event: Decodable {
+            let id, name, track, starts, ends, zone: String
+            let url: URL
+            let frequency: String?
+            let sessions: [Session]
+            let entries: [Lossy<CarEntry>]
+        }
+        struct Radio: Decodable { let streamUrl: URL? }
+        let version: Int
+        let radio: Radio
+        let events: [Event]
+    }
+
+    init(feed data: Data) throws {
+        let feed = try JSONDecoder().decode(Feed.self, from: data)
+        guard feed.version == 1, !feed.events.isEmpty else { throw CocoaError(.coderReadCorrupt) }
+        radioStream = feed.radio.streamUrl
+        weekends = feed.events.compactMap { event in
+            guard let zone = TimeZone(identifier: event.zone),
+                  let first = Self.day(event.starts, in: zone),
+                  let last = Self.day(event.ends, in: zone) else { return nil }
+            let range = DateIntervalFormatter()
+            range.dateStyle = .long
+            range.timeStyle = .none
+            range.timeZone = zone
+            let sessions = event.sessions.enumerated().compactMap { index, session -> RaceSession? in
+                let timed = session.startsAt.flatMap { try? Date($0, strategy: .iso8601) }
+                guard let date = timed ?? session.date.flatMap({ Self.day($0, in: zone) }) else { return nil }
+                return RaceSession(id: "\(index)", name: session.name, date: date,
+                                   hasPublishedTime: timed != nil, isRace: session.race ?? false)
+            }
+            let archived = event.id == "daytona-2026"
+            return RaceWeekend(
+                id: event.id, name: event.name, track: event.track,
+                dates: range.string(from: first, to: last), timeZone: zone, source: event.url,
+                sourceTitle: archived ? "Official IMSA results" : "Official IMSA event page",
+                sessions: sessions,
+                entries: event.entries.compactMap(\.value).sorted(by: CarEntry.listOrder),
+                guide: nil, frequency: event.frequency,
+                ends: last.addingTimeInterval(24 * 3600)
+            )
+        }
+    }
+
+    /// Noon at the track, so the day never shifts when formatted.
+    private static func day(_ text: String, in zone: TimeZone) -> Date? {
+        let parts = text.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
+    }
+}
+
+// MARK: - Live timing
+
+struct LiveFeed: Decodable {
+    struct Car: Decodable {
+        let number: String
+        let classId: String
+        let classPosition: Int?
+        let driver, vehicle, classGap, lastLap, team: String?
+    }
+    struct Session: Decodable {
+        let event, session: String
+        /// When IMSA last changed its file, in epoch milliseconds.
+        let updatedAt: Double
+        let flag, remaining: String?
+        let cars: [Car]
+
+        var updated: Date { Date(timeIntervalSince1970: updatedAt / 1000) }
+    }
+    let live: Session?
+    let eventId: String?
+}
+
+// MARK: - Server and saved files
+
+struct RaceServer: Equatable {
+    let base: URL
+
+    /// Accepts "192.168.1.20:8080" as well as a full https address.
+    init?(_ text: String) {
+        var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        while text.hasSuffix("/") { text.removeLast() }
+        guard !text.isEmpty else { return nil }
+        if !text.contains("://") { text = "http://" + text }
+        guard let url = URL(string: text), ["http", "https"].contains(url.scheme), url.host() != nil else { return nil }
+        base = url
+    }
+
+    func data(_ path: String) async throws -> Data {
+        var request = URLRequest(url: base.appending(path: "api/v1/series/weathertech/" + path))
+        request.timeoutInterval = 15
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        return data
+    }
+
+    /// Saved files are kept apart for each server address.
+    func folder(in root: URL = URL.applicationSupportDirectory) -> URL {
+        let key = base.absoluteString.map { $0.isLetter || $0.isNumber ? $0 : "_" }
+        return root.appending(path: String(key), directoryHint: .isDirectory)
+    }
+
+    static func problem(_ error: Error) -> String {
+        switch (error as? URLError)?.code {
+        case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate,
+             .serverCertificateHasUnknownRoot, .serverCertificateNotYetValid:
+            "The secure connection failed. Check the server's certificate."
+        case .badServerResponse, nil:
+            "Reached the server, but it needs an update for this app."
+        default:
+            "Can't reach the server. Check the address and your network."
+        }
+    }
+}
+
+struct SavedGuide: Codable, Equatable {
+    let label: String
+    let savedAt: Date
+    let pictures: Int
+    let hasPDF: Bool
+    let bytes: Int
+}
+
+enum GuideDownload {
+    private struct Guide: Decodable {
+        let id, label: String
+        let cars: [String]
+        let pdf: Bool
+    }
+
+    static func saved(_ id: String, in folder: URL) -> SavedGuide? {
+        let file = folder.appending(path: "guides/\(id)/info.json")
+        return (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(SavedGuide.self, from: $0) }
+    }
+
+    /// Downloads the weekend's guide, or the 2026 one it borrows art from, then swaps it in whole,
+    /// so a dropped signal leaves the previous copy usable.
+    static func save(for weekendID: String, from server: RaceServer,
+                     progress: @MainActor (Double) -> Void) async throws -> String? {
+        let guides = try JSONDecoder().decode([Guide].self, from: await server.data("guides"))
+        guard let guide = guides.first(where: { $0.id == weekendID })
+            ?? guides.first(where: { $0.id == "daytona-2026" }) else { return nil }
+        let files = FileManager.default
+        var folder = server.folder()
+        try files.createDirectory(at: folder.appending(path: "guides"), withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try folder.setResourceValues(values)
+
+        let staging = folder.appending(path: "guides/.staging-\(guide.id)", directoryHint: .isDirectory)
+        try? files.removeItem(at: staging)
+        try files.createDirectory(at: staging.appending(path: "cars"), withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: staging) }
+
+        // Car numbers become file names, so anything but letters and digits is refused.
+        let cars = guide.cars.filter { !$0.isEmpty && $0.allSatisfy { $0.isLetter || $0.isNumber } }
+        var names = cars.map { "cars/\($0).jpg" }
+        if guide.pdf { names.append("guide.pdf") }
+        var bytes = 0
+        for (index, name) in names.enumerated() {
+            let data = try await server.data("guides/\(guide.id)/\(name)")
+            try data.write(to: staging.appending(path: name))
+            bytes += data.count
+            progress(Double(index + 1) / Double(names.count))
+        }
+        let info = SavedGuide(label: guide.label, savedAt: .now, pictures: cars.count, hasPDF: guide.pdf, bytes: bytes)
+        try JSONEncoder().encode(info).write(to: staging.appending(path: "info.json"))
+
+        let destination = folder.appending(path: "guides/\(guide.id)", directoryHint: .isDirectory)
+        if files.fileExists(atPath: destination.path) {
+            _ = try files.replaceItemAt(destination, withItemAt: staging)
+        } else {
+            try files.moveItem(at: staging, to: destination)
+        }
+        return guide.id
     }
 }

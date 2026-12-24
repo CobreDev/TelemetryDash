@@ -27,7 +27,7 @@ struct RaceSchedule: View {
             }
         } detail: { selected in
             if let weekend = weekends.first(where: { $0.id == selected }) {
-                WeekendDetail(weekend: weekend) { store.browse(weekend) }
+                WeekendDetail(weekend: weekend, store: store) { store.browse(weekend) }
             } else {
                 ContentUnavailableView("Choose a weekend", systemImage: "calendar")
             }
@@ -37,6 +37,7 @@ struct RaceSchedule: View {
 
 struct WeekendDetail: View {
     let weekend: RaceWeekend
+    let store: RaceStore
     let browse: () -> Void
 
     var body: some View {
@@ -57,21 +58,74 @@ struct WeekendDetail: View {
             .buttonStyle(.borderedProminent)
             .tint(RacePalette.action)
 
+            offline
+
             Text("On track").font(.headline).accessibilityAddTraits(.isHeader)
+            if weekend.sessions.isEmpty {
+                Text("Session times are not published yet.").foregroundStyle(RacePalette.quiet)
+            }
             ForEach(weekend.sessions) { session in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(session.name).font(.headline)
-                    Text(weekend.trackDate(session))
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(RacePalette.quiet)
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(session.name).font(.headline)
+                        Text(weekend.trackDate(session))
+                            .font(.subheadline.monospacedDigit())
+                            .foregroundStyle(RacePalette.quiet)
+                    }
+                    .accessibilityElement(children: .combine)
+                    Spacer(minLength: 0)
+                    if session.hasPublishedTime, session.date.timeIntervalSinceNow > 15 * 60 {
+                        reminderButton(session)
+                    }
                 }
-                .accessibilityElement(children: .combine)
                 Divider()
             }
             Link(destination: weekend.source) {
                 Label(weekend.sourceTitle, systemImage: "arrow.up.right")
             }
             .frame(minHeight: 44)
+        }
+    }
+
+    private func reminderButton(_ session: RaceSession) -> some View {
+        let on = store.reminders.contains("\(weekend.id)/\(session.id)")
+        return Button(on ? "Remove reminder for \(session.name)" : "Remind me before \(session.name)",
+                      systemImage: on ? "bell.fill" : "bell") {
+            Task { await store.toggleReminder(session, in: weekend) }
+        }
+        .labelStyle(.iconOnly)
+        .frame(minWidth: 44, minHeight: 44)
+        .buttonStyle(.plain)
+        .foregroundStyle(on ? RacePalette.critical : RacePalette.quiet)
+    }
+
+    @ViewBuilder private var offline: some View {
+        Text("Offline").font(.headline).accessibilityAddTraits(.isHeader)
+        if store.server == nil {
+            Text("Add your server in Settings to save this weekend's car art and guide.")
+                .font(.subheadline)
+                .foregroundStyle(RacePalette.quiet)
+        } else if let downloading = store.downloading, downloading.weekend == weekend.id {
+            ProgressView("Saving…", value: downloading.progress)
+        } else {
+            if let saved = store.saved(weekend) {
+                Text("Saved \(saved.savedAt.formatted(date: .abbreviated, time: .shortened)): schedule, entry list, "
+                     + "\(saved.pictures) pictures\(saved.hasPDF ? " and the PDF" : "") from the \(saved.label) guide, "
+                     + ByteCountFormatter.string(fromByteCount: Int64(saved.bytes), countStyle: .file) + ".")
+                    .font(.subheadline)
+                    .foregroundStyle(RacePalette.quiet)
+                Button("Remove saved files", systemImage: "trash") { store.removeSaved(weekend) }
+                    .frame(minHeight: 44)
+            }
+            Button(store.saved(weekend) == nil ? "Save weekend" : "Update saved copy",
+                   systemImage: "arrow.down.circle") {
+                Task { await store.save(weekend) }
+            }
+            .frame(minHeight: 44)
+            .disabled(store.downloading != nil)
+            if let problem = store.downloadProblem {
+                Text(problem).font(.subheadline)
+            }
         }
     }
 }
@@ -91,7 +145,7 @@ extension RaceWeekend {
 
 struct RaceCars: View {
     let weekend: RaceWeekend
-    let archive: RaceWeekend
+    let archive: RaceWeekend?
     @Bindable var store: RaceStore
     let openSettings: () -> Void
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -105,8 +159,10 @@ struct RaceCars: View {
                         Text("The entry list and spotter guide are pending.")
                             .foregroundStyle(RacePalette.quiet)
                     }
-                    Button("Browse \(archive.name) cars", systemImage: "car") { store.browse(archive) }
-                        .frame(minHeight: 44)
+                    if let archive {
+                        Button("Browse \(archive.name) cars", systemImage: "car") { store.browse(archive) }
+                            .frame(minHeight: 44)
+                    }
                 }
             } else {
                 RaceScroll {
@@ -138,7 +194,7 @@ struct RaceCars: View {
                             select(car)
                         } label: {
                             RaceRow {
-                                CarArtTitle(car: car, weekend: weekend)
+                                CarArtTitle(car: car, weekend: weekend, archive: archive)
                                 Text(car.team).font(.headline)
                                 Text("\(car.classId.title) · \(car.vehicle)")
                                     .font(.subheadline)
@@ -195,6 +251,7 @@ struct SampleStanding {
     let position: Int
     let gap: String
     let lastLap: String
+    var driver: String?
 
     static let race = [
         Self(number: "31", position: 1, gap: "Leader", lastLap: "1:36.019"),
@@ -208,9 +265,37 @@ struct SampleStanding {
 }
 
 struct RaceTiming: View {
-    let weekend: RaceWeekend
     @Bindable var store: RaceStore
     let openSettings: () -> Void
+
+    private var session: LiveFeed.Session? { store.live?.live }
+
+    /// The weekend whose roster and art go with the standings on screen.
+    private var weekend: RaceWeekend? {
+        guard store.server != nil else { return store.archive }
+        guard session != nil else { return store.upcoming() ?? store.archive }
+        return store.weekends.first { $0.id == store.live?.eventId }
+    }
+
+    /// Live cars are joined to the matched roster; the demo uses the 2026 one.
+    private var timed: [(car: CarEntry, standing: SampleStanding?)] {
+        if let session {
+            return session.cars.compactMap { live in
+                guard let raceClass = RaceClass(rawValue: live.classId) else { return nil }
+                let entry = weekend?.entries.first { $0.number == live.number }
+                    ?? CarEntry(number: live.number, classId: raceClass, team: live.team ?? "",
+                                vehicle: live.vehicle ?? "", drivers: live.driver.map { [$0] } ?? [])
+                let standing = SampleStanding(number: live.number, position: live.classPosition ?? 0,
+                                              gap: live.classGap ?? "—", lastLap: live.lastLap ?? "—",
+                                              driver: live.driver)
+                return (entry, standing)
+            }
+        }
+        guard store.server == nil else { return [] }
+        return SampleStanding.race.compactMap { standing in
+            weekend?.entries.first { $0.number == standing.number }.map { ($0, standing) }
+        }
+    }
 
     var body: some View {
         RaceBrowser(title: "Timing", path: $store.timingPath, openSettings: openSettings) { mode, select in
@@ -219,30 +304,31 @@ struct RaceTiming: View {
                     sessionHeader
                 }
                 ClassFilters(raceClass: $store.timingClass)
-                let shown = weekend.cars(matching: "", raceClass: store.timingClass)
-                let standings = SampleStanding.race.compactMap { standing in
-                    shown.first { $0.number == standing.number }.map { (car: $0, standing: Optional(standing)) }
+                let all = timed
+                let standings = all.filter { store.timingClass == nil || $0.car.classId == store.timingClass }
+                // Pinned cars stay listed even when there is no timing for them.
+                let untimed = (weekend?.cars(matching: "", raceClass: store.timingClass) ?? []).filter { car in
+                    store.favorites.contains(car.number) && !all.contains { $0.car.number == car.number }
                 }
-                // Pinned cars stay listed even when the demo has no timing for them.
-                let untimed = shown.filter { car in
-                    store.favorites.contains(car.number) && !standings.contains { $0.car == car }
-                }
-                let pinned = standings.filter { store.favorites.contains($0.car.number) }
+                let pinned: [(car: CarEntry, standing: SampleStanding?)] =
+                    standings.filter { store.favorites.contains($0.car.number) }
                     + untimed.map { (car: $0, standing: nil) }
                 standingRows(pinned, title: "Pinned cars", mode: mode, select: select)
                 standingRows(standings.filter { !store.favorites.contains($0.car.number) },
                              title: store.timingClass?.title ?? "Standings", mode: mode, select: select)
-                Text("Demo timing for \(standings.count) of \(shown.count) cars")
-                    .font(.caption)
-                    .foregroundStyle(RacePalette.quiet)
+                if store.server == nil {
+                    Text("Demo timing for \(standings.count) of \(weekend?.cars(matching: "", raceClass: store.timingClass).count ?? 0) cars")
+                        .font(.caption)
+                        .foregroundStyle(RacePalette.quiet)
+                }
                 if mode == .single || store.timingPath.last != nil {
                     radio
                 }
             }
         } detail: { car in
-            if let car {
+            if let car, let weekend = weekend ?? store.archive {
                 CarDetail(car: car, weekend: weekend, store: store,
-                          standing: SampleStanding.race.first { $0.number == car.number })
+                          standing: timed.first { $0.car.number == car.number }?.standing)
             } else {
                 RaceScroll {
                     sessionHeader
@@ -252,18 +338,46 @@ struct RaceTiming: View {
         }
     }
 
-    private var sessionHeader: some View {
-        EventHeader(label: "Daytona · Race demo", title: "Rolex 24 at Daytona") {
-            Divider()
-            ViewThatFits(in: .horizontal) {
-                HStack { connectionStatus; Spacer(minLength: 12); timingStatus }
-                    .fixedSize(horizontal: true, vertical: false)
-                VStack(alignment: .leading, spacing: 6) { connectionStatus; timingStatus }
+    @ViewBuilder private var sessionHeader: some View {
+        if let session {
+            // Redrawn each second so an old feed is marked old even when nothing new arrives.
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let age = max(0, Int(context.date.timeIntervalSince(session.updated)))
+                let stale = store.liveFailed || age > 60
+                EventHeader(label: stale ? "Last standings" : "Live", title: session.event) {
+                    Text(session.session).font(.headline)
+                    Divider()
+                    Label(stale ? "Offline or stale" : session.flag ?? "No flag",
+                          systemImage: stale ? "wifi.slash" : "flag.fill")
+                        .font(.subheadline.bold())
+                    Text((stale ? "" : session.remaining.map { "\($0) left · " } ?? "")
+                         + "Updated \(age < 60 ? "\(age)s ago" : session.updated.formatted(date: .abbreviated, time: .shortened))")
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(RacePalette.quiet)
+                }
             }
-            if store.timingConnected {
-                ProgressView(value: 0.6)
-                    .tint(.green)
-                    .accessibilityLabel("Simulated race progress")
+        } else if store.server != nil {
+            EventHeader(label: "No session running", title: store.upcoming()?.name ?? "IMSA WeatherTech") {
+                if let next = store.upcoming() {
+                    Text("\(next.dates) · \(next.track)").foregroundStyle(RacePalette.quiet)
+                }
+                if store.liveFailed {
+                    Label("Can't reach your server", systemImage: "wifi.slash").font(.subheadline.bold())
+                }
+            }
+        } else {
+            EventHeader(label: "Daytona · Race demo", title: "Rolex 24 at Daytona") {
+                Divider()
+                ViewThatFits(in: .horizontal) {
+                    HStack { connectionStatus; Spacer(minLength: 12); timingStatus }
+                        .fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: 6) { connectionStatus; timingStatus }
+                }
+                if store.timingConnected {
+                    ProgressView(value: 0.6)
+                        .tint(.green)
+                        .accessibilityLabel("Simulated race progress")
+                }
             }
         }
     }
@@ -281,11 +395,21 @@ struct RaceTiming: View {
     }
 
     private var radio: some View {
-        Link(destination: URL(string: "https://www.imsa.com/imsa-radio")!) {
-            RaceRow(symbol: "arrow.up.right") {
-                Label("IMSA Radio", systemImage: "waveform").font(.headline)
-                Text("107.9 FM at Daytona").font(.subheadline).foregroundStyle(RacePalette.quiet)
+        VStack(alignment: .leading, spacing: 8) {
+            Button(store.radioPlaying ? "Pause IMSA Radio" : "Play IMSA Radio",
+                   systemImage: store.radioPlaying ? "pause.fill" : "play.fill") {
+                store.toggleRadio()
             }
+            .font(.headline)
+            .frame(minHeight: 44)
+            .disabled(store.radioStream == nil)
+            if let frequency = weekend?.frequency, let track = weekend?.track {
+                Text("\(frequency) at \(track)").font(.subheadline).foregroundStyle(RacePalette.quiet)
+            }
+            Link(destination: URL(string: "https://www.imsa.com/imsa-radio")!) {
+                Label("Official player", systemImage: "arrow.up.right").font(.subheadline)
+            }
+            .frame(minHeight: 44)
         }
     }
 
@@ -300,12 +424,12 @@ struct RaceTiming: View {
                         select(car)
                     } label: {
                         VStack(alignment: .leading, spacing: 5) {
-                            CarTitle(car: car, name: car.drivers.first ?? car.team)
+                            CarTitle(car: car, name: standing?.driver ?? car.drivers.first ?? car.team)
                             Text(car.team)
                                 .font(.subheadline)
                                 .foregroundStyle(RacePalette.quiet)
                             Text(standing.map { "P\($0.position) · \(car.classId.title) · \($0.gap) · \($0.lastLap)" }
-                                 ?? "\(car.classId.title) · No demo timing")
+                                 ?? "\(car.classId.title) · \(store.server == nil ? "No demo timing" : "No timing")")
                                 .font(.subheadline.monospacedDigit())
                                 .foregroundStyle(RacePalette.quiet)
                         }

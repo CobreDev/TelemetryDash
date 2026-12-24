@@ -170,6 +170,7 @@ struct CarTitle: View {
 struct CarArtTitle: View {
     let car: CarEntry
     let weekend: RaceWeekend
+    let archive: RaceWeekend?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -178,7 +179,7 @@ struct CarArtTitle: View {
             : AnyLayout(HStackLayout(spacing: 10))
         layout {
             NumberPlate(car: car)
-            LiveryThumbnail(car: car, weekend: weekend)
+            LiveryThumbnail(car: car, weekend: weekend, archive: archive)
         }
     }
 }
@@ -187,7 +188,8 @@ struct CarArtTitle: View {
 struct LiveryThumbnail: View {
     let car: CarEntry
     let weekend: RaceWeekend
-    private static let cache = NSCache<NSString, UIImage>()
+    let archive: RaceWeekend?
+    static let cache = NSCache<NSString, UIImage>()
 
     var body: some View {
         if let image = thumbnail {
@@ -202,7 +204,8 @@ struct LiveryThumbnail: View {
     private var thumbnail: UIImage? {
         let key = "\(weekend.id)/\(car.number)" as NSString
         if let cached = Self.cache.object(forKey: key) { return cached }
-        guard let full = GuideAssets.image(for: car, weekend: weekend), full.size.width > 0 else { return nil }
+        guard let full = GuideAssets.image(for: car, weekend: weekend, archive: archive)?.image,
+              full.size.width > 0 else { return nil }
         let size = CGSize(width: 96, height: 96 * full.size.height / full.size.width)
         guard let small = full.preparingThumbnail(of: CGSize(width: size.width * 3, height: size.height * 3))
         else { return full }
@@ -211,16 +214,54 @@ struct LiveryThumbnail: View {
     }
 }
 
+/// Guide art comes from a saved download first, then from the copy built into the app.
+@MainActor
 enum GuideAssets {
-    static func image(for car: CarEntry, weekend: RaceWeekend) -> UIImage? {
-        guard weekend.id == "daytona-2026",
-              let url = Bundle.main.url(forResource: car.number, withExtension: "jpg", subdirectory: "GuideAssets")
-        else { return nil }
-        return UIImage(contentsOfFile: url.path)
+    /// The current server's saved files.
+    static var savedFolder: URL?
+
+    static func clearCache() {
+        LiveryThumbnail.cache.removeAllObjects()
     }
 
-    static var pdf: URL? {
-        Bundle.main.url(forResource: "guide", withExtension: "pdf", subdirectory: "GuideAssets")
+    /// Last year's art stands in only for the same number run by the same team.
+    static func sources(for car: CarEntry, weekend: RaceWeekend, archive: RaceWeekend?) -> [String] {
+        guard weekend.id != "daytona-2026",
+              archive?.entries.contains(where: {
+                  $0.number == car.number && $0.team.caseInsensitiveCompare(car.team) == .orderedSame
+              }) == true
+        else { return [weekend.id] }
+        return [weekend.id, "daytona-2026"]
+    }
+
+    private static func file(_ name: String, guide: String) -> URL? {
+        if let saved = savedFolder?.appending(path: "guides/\(guide)/\(name)"),
+           FileManager.default.fileExists(atPath: saved.path) { return saved }
+        guard guide == "daytona-2026" else { return nil }
+        let parts = name.split(separator: "/").last!.split(separator: ".")
+        return Bundle.main.url(forResource: String(parts[0]), withExtension: String(parts[1]),
+                               subdirectory: "GuideAssets")
+    }
+
+    static func image(for car: CarEntry, weekend: RaceWeekend,
+                      archive: RaceWeekend?) -> (image: UIImage, guide: String)? {
+        for guide in sources(for: car, weekend: weekend, archive: archive) {
+            if let url = file("cars/\(car.number).jpg", guide: guide),
+               let image = UIImage(contentsOfFile: url.path) { return (image, guide) }
+        }
+        return nil
+    }
+
+    /// The guide PDF, with the car's page when the guide is this weekend's own.
+    static func pdf(for car: CarEntry, weekend: RaceWeekend,
+                    archive: RaceWeekend?) -> (url: URL, page: Int?)? {
+        for guide in sources(for: car, weekend: weekend, archive: archive) {
+            if let url = file("guide.pdf", guide: guide) {
+                let entries = guide == weekend.id ? weekend.entries : archive?.entries
+                return (url, entries?.first { $0.number == car.number }?.guidePage)
+            }
+        }
+        return nil
     }
 }
 
@@ -242,13 +283,14 @@ struct CarDetail: View {
                 FavoriteButton(car: car, store: store)
             }
 
-            if let image = GuideAssets.image(for: car, weekend: weekend) {
-                Image(uiImage: image)
+            let _ = store.savedRevision
+            if let art = GuideAssets.image(for: car, weekend: weekend, archive: store.archive) {
+                Image(uiImage: art.image)
                     .resizable()
                     .scaledToFit()
                     .frame(maxWidth: .infinity)
                     .accessibilityLabel("Livery for car \(car.number)")
-                Text("\(weekend.name) spotter guide")
+                Text("\(art.guide == weekend.id ? weekend.name : store.archive?.name ?? "Earlier") spotter guide")
                     .font(.caption)
                     .foregroundStyle(RacePalette.quiet)
             } else {
@@ -263,7 +305,7 @@ struct CarDetail: View {
                     VStack(alignment: .leading, spacing: 10) { timingStats(standing) }
                 }
                 .accessibilityElement(children: .contain)
-                Text(store.timingConnected ? "Demo timing" : "Demo timing · \(SampleStanding.offlineNote)")
+                Text(timingNote)
                     .font(.caption)
                     .foregroundStyle(RacePalette.quiet)
             }
@@ -274,14 +316,24 @@ struct CarDetail: View {
                 Divider()
             }
 
-            if weekend.guide != nil, GuideAssets.pdf != nil {
-                Button("Open spotter guide PDF", systemImage: "doc.richtext") { store.showsGuide = true }
-                    .frame(minHeight: 44)
+            if let guide = GuideAssets.pdf(for: car, weekend: weekend, archive: store.archive) {
+                Button("Open spotter guide PDF", systemImage: "doc.richtext") {
+                    store.guide = guide
+                    store.showsGuide = true
+                }
+                .frame(minHeight: 44)
             } else if let guide = weekend.guide {
                 Link(destination: guide) { Label("Published spotter guide", systemImage: "arrow.up.right") }
                     .frame(minHeight: 44)
             }
         }
+    }
+
+    private var timingNote: String {
+        if let updated = store.live?.live?.updated {
+            return "\(store.liveFailed ? "Offline · last" : "Live · updated") \(updated.formatted(date: .omitted, time: .standard))"
+        }
+        return store.timingConnected ? "Demo timing" : "Demo timing · \(SampleStanding.offlineNote)"
     }
 
     @ViewBuilder private func timingStats(_ standing: SampleStanding) -> some View {
@@ -301,11 +353,16 @@ struct CarDetail: View {
 
 struct GuidePDF: UIViewRepresentable {
     let url: URL
+    var page: Int?
 
     func makeUIView(context: Context) -> PDFView {
         let view = PDFView()
         view.autoScales = true
         view.document = PDFDocument(url: url)
+        if let page, let target = view.document?.page(at: page - 1) {
+            // The view has no size yet, so scroll once it has been laid out.
+            Task { @MainActor in view.go(to: target) }
+        }
         return view
     }
 

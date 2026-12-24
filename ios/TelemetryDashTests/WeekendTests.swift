@@ -88,4 +88,36 @@ struct WeekendTests {
         let sebring = try #require(weekends().last)
         #expect(sebring.trackDate(try #require(sebring.sessions.first)).hasSuffix("Time TBA"))
     }
+
+    @Test func theSeasonFeedKeepsUnknownTimesAndSkipsUnreadableCars() throws {
+        let json = #"""
+        {"version":1,"radio":{},"events":[{"id":"x-2027","name":"X","track":"T","starts":"2027-04-16",
+        "ends":"2027-04-17","zone":"America/Los_Angeles","url":"https://example.com",
+        "sessions":[{"name":"Race","date":"2027-04-17","race":true},
+        {"name":"Practice","startsAt":"2027-04-16T09:00:00-07:00"}],
+        "entries":[{"number":"04","classId":"LMP2","team":"A","vehicle":"V","drivers":[]},
+        {"number":"1","classId":"NEW","team":"B","vehicle":"V","drivers":[]}]}]}
+        """#
+        let weekend = try #require(Season(feed: Data(json.utf8)).weekends.first)
+        #expect(weekend.entries.map(\.number) == ["04"])
+        #expect(weekend.sessions.map(\.hasPublishedTime) == [false, true])
+        #expect(weekend.trackDate(weekend.sessions[0]).hasSuffix("Time TBA"))
+        #expect(weekend.dates.contains("2027"))
+    }
+
+    @Test func serverAddressesAreNormalized() {
+        #expect(RaceServer("192.168.1.20:8080")?.base.absoluteString == "http://192.168.1.20:8080")
+        #expect(RaceServer(" https://dash.example.com/ ")?.base.absoluteString == "https://dash.example.com")
+        #expect(RaceServer("") == nil)
+        #expect(RaceServer("ftp://example.com") == nil)
+    }
+
+    @Test @MainActor func oldArtStandsInOnlyForTheSameTeam() throws {
+        let daytona = try #require(weekends().first)
+        let car = try #require(daytona.cars(matching: "04").first)
+        let sebring = try #require(weekends().last)
+        #expect(GuideAssets.sources(for: car, weekend: sebring, archive: daytona) == ["sebring-2027", "daytona-2026"])
+        let other = CarEntry(number: "04", classId: .lmp2, team: "Another team", vehicle: "V", drivers: [])
+        #expect(GuideAssets.sources(for: other, weekend: sebring, archive: daytona) == ["sebring-2027"])
+    }
 }
