@@ -203,12 +203,12 @@ final class RaceStore {
             if try await GuideDownload.save(for: weekend.id, from: server, progress: { [weak self] value in
                 self?.downloading = (weekend.id, value)
             }) == nil {
-                downloadProblem = "The server has no spotter guide to save yet."
+                if server == self.server { downloadProblem = "The server has no spotter guide to save yet." }
             } else {
                 defaults.set(true, forKey: key)
             }
         } catch {
-            downloadProblem = "Save stopped. Any earlier copy is unchanged."
+            if server == self.server { downloadProblem = "Save stopped. Any earlier copy is unchanged." }
         }
         downloading = nil
         GuideAssets.clearCache()
@@ -284,13 +284,14 @@ final class RaceStore {
     private func updateReminders() async {
         let center = UNUserNotificationCenter.current()
         for request in await center.pendingNotificationRequests() {
-            guard let weekend = weekends.first(where: { request.identifier.hasPrefix($0.id + "/") })
-            else { continue }
-            let session = weekend.sessions.first { "\(weekend.id)/\($0.id)" == request.identifier }
+            let weekend = weekends.first { request.identifier.hasPrefix($0.id + "/") }
+            let session = weekend.flatMap { found in
+                found.sessions.first { "\(found.id)/\($0.id)" == request.identifier }
+            }
             let start = request.content.userInfo["start"] as? Double
-            if let session, session.hasPublishedTime, start == session.date.timeIntervalSince1970 { continue }
+            if session?.hasPublishedTime == true, start == session?.date.timeIntervalSince1970 { continue }
             center.removePendingNotificationRequests(withIdentifiers: [request.identifier])
-            if let session, session.hasPublishedTime {
+            if let weekend, let session, session.hasPublishedTime {
                 await schedule(request.identifier, session: session, in: weekend)
             }
         }
