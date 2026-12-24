@@ -59,3 +59,13 @@ describe('IMSA Daytona archive', () => {
       expect((await app.request(`/api/v1/series/weathertech${path}`)).status).toBe(404);
   });
 });
+
+describe('IMSA season feed', () => {
+  it('lists the archive and calendar with entry lists and exact car numbers', async () => {
+    const { events } = await get<{ events: { id: string; entries: { number: string }[] }[] }>('/events');
+    const byId = new Map(events.map((event) => [event.id, event]));
+    expect(events[0]?.id).toBe('daytona-2026');
+    expect(byId.get('daytona-2027')?.entries.map((car) => car.number)).toEqual(expect.arrayContaining(['4', '04']));
+    expect(byId.get('sebring-2027')?.entries).toEqual([]);
+  });
+});

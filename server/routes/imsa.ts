@@ -1,6 +1,8 @@
 // IMSA WeatherTech: live timing, and the 2026 Rolex 24 imported from the published timing reports.
 import type { Hono } from 'hono';
-import type { ImsaCarReport, ImsaSnapshot, ImsaWeekend } from '../../src/data/imsa/types';
+import { archiveId, archiveResultsUrl, calendar, calendarVerified, matchImsaEvent } from '../../src/data/imsa/calendar';
+import rosters from '../../src/data/imsa/daytona-2027-entries.json';
+import type { ImsaCarReport, ImsaEntry, ImsaSnapshot, ImsaWeekend } from '../../src/data/imsa/types';
 import reports from '../data/imsa/daytona-reports.json';
 import timing from '../data/imsa/daytona-timing.json';
 import weekend from '../data/imsa/daytona-weekend.json';
@@ -13,10 +15,42 @@ import { recordedRaces } from '../sources/imsaRecordings';
 const snapshots = new Map<string, ImsaSnapshot>(Object.entries(timing));
 const carReports = new Map<string, ImsaCarReport>(Object.entries(reports));
 
+const entries: Record<string, ImsaEntry[]> = rosters;
+
+// The season as the iPhone app reads it: the archived weekend, then the calendar with its entry lists.
+const season = {
+  version: 1,
+  calendarVerified,
+  radio: weekend.radio,
+  events: [
+    {
+      id: archiveId,
+      name: weekend.name,
+      track: weekend.venue,
+      starts: '2026-01-22',
+      ends: '2026-01-25',
+      zone: 'America/New_York',
+      url: archiveResultsUrl,
+      frequency: weekend.radio.frequency,
+      sessions: weekend.sessions,
+      entries: weekend.entries,
+    },
+    ...calendar.map(({ id, name, track, starts, ends, zone, url, frequency, sessions }) => ({
+      id, name, track, starts, ends, zone, url, frequency, sessions: sessions ?? [], entries: entries[id] ?? [],
+    })),
+  ],
+};
+
 export function imsaRoutes(api: Hono) {
+  api.get('/series/weathertech/events', (c) => c.json(season));
   api.get('/series/weathertech/live', (c) => {
     const live = imsaLive.current();
-    return c.json({ live: live && { ...live, cars: withAlKamel(live.cars, alkamel.cars(live.cars)) }, now: Date.now() });
+    return c.json({
+      live: live && { ...live, cars: withAlKamel(live.cars, alkamel.cars(live.cars)) },
+      // Which calendar event this session belongs to, when the feed's name and date settle it.
+      eventId: live ? matchImsaEvent(live.event, live.updatedAt)?.id : undefined,
+      now: Date.now(),
+    });
   });
   api.get('/series/weathertech/recordings', async (c) =>
     c.json((await recordedRaces()).map(({ id, name, updatedAt }) => ({ id, name, updatedAt }))),
