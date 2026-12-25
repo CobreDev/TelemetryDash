@@ -6,7 +6,7 @@ Left out on purpose: packing list, ticket wallet, TV delay sync, friends (pick'e
 Apple Watch.
 
 Order follows the calendar: the Roar (Jan 22–24, practice, a rehearsal), the Rolex 24 a week later,
-then NASCAR from mid-February. The Rolex 24 is attended in person, so the venue features stay in
+then NASCAR from mid-February. Each phase ships and gets used before the next is detailed. The Rolex 24 is attended in person, so the venue features stay in
 Phase 2.
 
 ## Signing and what it allows
@@ -22,7 +22,7 @@ The app is signed for the phone with a FlareStore distribution certificate (prof
 - No CarPlay permission: only the standard radio controls on the car screen. A full CarPlay app is
   out.
 - Apple can revoke reseller certificates without warning. Backups: an Xcode install with the free
-  account the day before the event (lasts 7 days), and the web dashboard. Each phase ships and gets used before the next is detailed.
+  account the day before the event (lasts 7 days), and the web dashboard.
 
 ## Phase 0: check the data (Haiku 5.5 Low searches, Sonnet 5.6 Medium decides)
 
