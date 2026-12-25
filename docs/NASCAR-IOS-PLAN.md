@@ -1,6 +1,6 @@
 # NASCAR in the iPhone app
 
-Status: approved 2026-12-24. One app, with a series switcher.
+Status: built 2026-12-24, not pushed; not yet tried on a live session. One app, with a series switcher.
 
 ## What you'll see
 - A series menu at the top of every tab: IMSA, Cup, O'Reilly, Truck. The app remembers the last one.
