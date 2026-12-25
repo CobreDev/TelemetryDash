@@ -168,6 +168,13 @@ struct RaceBrowser<Item: Hashable, Primary: View, Detail: View>: View {
                     .accessibilityLabel("Sport, \(chosen)")
                 }
                 ToolbarItem(placement: .primaryAction) {
+                    Menu("Trackside", systemImage: "binoculars") {
+                        ForEach(Trackside.offered(for: store.sport)) { screen in
+                            Button(screen.title, systemImage: screen.symbol) { store.trackside = screen }
+                        }
+                    }
+                }
+                ToolbarItem(placement: .primaryAction) {
                     Button("Overnight mode", systemImage: "moon") { store.showsOvernight = true }
                 }
                 ToolbarItem(placement: .primaryAction) {

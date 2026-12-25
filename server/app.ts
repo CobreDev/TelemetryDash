@@ -8,7 +8,9 @@ import { config } from './config';
 import { alertRoutes } from './routes/alerts';
 import { calendarRoutes } from './routes/calendar';
 import { imsaRoutes } from './routes/imsa';
+import { imsaCatchUpRoutes } from './routes/imsaCatchUp';
 import { raceRoutes } from './routes/race';
+import { venueMapRoutes } from './routes/venueMap';
 import { weatherRoutes } from './routes/weather';
 import { weekendRoutes } from './routes/weekend';
 import { liveStatus } from './sources/nascarLive';
@@ -30,6 +32,8 @@ api.get('/series/:id', (c) => {
 });
 
 weatherRoutes(api); // first: it has a weathertech path of its own
+imsaCatchUpRoutes(api); // these two too have weathertech paths of their own
+venueMapRoutes(api);
 imsaRoutes(api); // before the NASCAR routes: it claims every /series/weathertech/* path
 raceRoutes(api);
 weekendRoutes(api);

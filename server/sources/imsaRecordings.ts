@@ -7,6 +7,7 @@ import { isRaceSession, isWeatherTechSession, toLive, type FeedResults, type Fee
 import { stintTracker, type StintTracker } from '../../src/data/imsa/stints';
 import { SAME_SESSION, type ImsaLive, ImsaRecordedRace } from '../../src/data/imsa/types';
 import { config } from '../config';
+import { flagTracker, type FlagTracker } from './imsaFlags';
 
 type Recording = ImsaRecordedRace & { board: ImsaLive };
 
@@ -67,8 +68,8 @@ export async function replaySession(name: string, onFrame: (frame: Frame) => voi
   for (const path of (await recordingFiles(join(config.dataDir, 'imsa'))).get(name) ?? []) await readFrames(path, onFrame);
 }
 
-/** The session most recently written: its last update and its stints, from one read of its files. */
-export async function latestSession(): Promise<{ name: string; frame: Frame; stints: StintTracker } | undefined> {
+/** The session most recently written: its last update, stints and flags, from one read of its files. */
+export async function latestSession(): Promise<{ name: string; frame: Frame; stints: StintTracker; flags: FlagTracker } | undefined> {
   const sessions = await recordingFiles(join(config.dataDir, 'imsa'));
   const files = await Promise.all([...sessions].flatMap(([name, paths]) => paths.map(async (path) =>
     ({ name, path, written: (await stat(path).catch(() => undefined))?.mtimeMs ?? 0 }))));
@@ -76,15 +77,20 @@ export async function latestSession(): Promise<{ name: string; frame: Frame; sti
   for (const name of new Set(files.sort((a, b) => b.written - a.written).map((file) => file.name))) {
     let last: Frame | undefined;
     let stints = stintTracker();
+    let flags = flagTracker();
     for (const path of sessions.get(name)!) {
       await readFrames(path, (frame) => {
         // A later year can reuse the name.
-        if (last && frame.at - last.at > SAME_SESSION) stints = stintTracker();
+        if (last && frame.at - last.at > SAME_SESSION) {
+          stints = stintTracker();
+          flags = flagTracker();
+        }
         observeFrame(stints, frame);
+        flags.observe(frame.results, frame.session, frame.at);
         last = frame;
       });
     }
-    if (last) return { name, frame: last, stints };
+    if (last) return { name, frame: last, stints, flags };
   }
   return undefined;
 }
