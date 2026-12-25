@@ -1,0 +1,58 @@
+# Bug hunt, December 25, 2026
+
+Codex Astra read the branch at `cdb5b98` (server and dashboard; iPhone and widgets). `S` items are
+the server and web hunt, `P` the iPhone hunt. Each is fixed with a test, or says why not.
+
+Severity: **Race** (could mislead or miss something during the race), **Fix**, **Minor**.
+
+## Server and web
+
+| # | Sev | Where | What goes wrong | Fix wanted | Status |
+| --- | --- | --- | --- | --- | --- |
+| S1 | Race | server/sources/imsaLive.ts | An older response (lap 300 green after lap 301 red) replaces the newer one: shown live as green, flag history overwritten, wrong board after restart | Reject older data per feed before cache, recording or display | Open |
+| S2 | Race | src/app/ImsaLive.tsx | A response held 75 s replaces a newer one and says "Updated 0s ago"; requests pile up | Time limit per request, drop superseded answers, count transit time in the age (big screen too) | Open |
+| S3 | Race | server/sources/imsaLive.ts | While only the leaderboard fails, the flag file isn't asked for: red missed, green shown | Poll both on their own; keep the last board; act on new flags without positions | Open |
+| S4 | Fix | imsaLive.ts | Flag changes on an empty board aren't recorded: lost on restart, checkered too | Record flag-only updates with the previous board and its time | Open |
+| S5 | Fix | imsaLive.ts, routes/replay.ts | A blank flag after the checkered turns Final back to Live | Keep a seen finish until a different session | Open |
+| S6 | Fix | imsaLive.ts, imsaRecordings.ts | After a restart an expired flag looks recent | Record and restore the flag's own modified and read times | Open |
+| S7 | Fix | imsaLive.ts | Identical answers without cache headers stay "live" for ever and add driving time | Compare bodies when there are no validators; keep the last real change time | Open |
+| S8 | Fix | src/data/imsa/live.ts, ImsaLive.tsx, ImsaStints.tsx | A partial board invents class leaders and gaps (a 325-lap gap from a missing lap count) | Leader only with an explicit P1 and unbroken class positions; unknown laps stay unknown | Open |
+| S9 | Fix | ImsaLive.tsx, ImsaDashboard.tsx, src/data/catchUp.ts | Shown pit count skips the tracker's safeguards (one bad "8" becomes "5 pit stops") | Use the validated count everywhere | Open |
+| S10 | Fix | src/data/imsa/stints.ts | Joining mid-race, a reset to zero erases seven stops | Rollback bound starts at the first count seen; reject multi-stop drops | Open |
+| S11 | Fix | src/data/replay.ts | A final board with no lap count leaves a one-frame replay | Keep the last good leader lap; never delete frames on an incomplete update | Open |
+| S12 | Fix | src/app/RaceHeader.tsx, useApi.ts | NASCAR header can keep old green under a fresh "Live" | Age each view on its own; follow the session's current flag | Open |
+| S13 | Fix | src/data/nascar/overview.ts | A partial lap file makes the runner-up the winner | Order the finish from all classified results | Open |
+| S14 | Fix | server/alerts.ts | A red alert waits behind old pit alerts; queued ones send after alerts are off | Flags first, car alerts expire, settings rechecked before each send | Open |
+| S15 | Fix | server/alerts.ts, src/data/alerts.ts | A restart repeats a red alert and resets the daily limit | Keep sent identifiers and the day's count on disk; a red never delivered still sends | Open |
+| S16 | Fix | server/routes/alerts.ts | Anyone on the home network can read the ntfy topic, change settings and send tests | Cap request size and rate-limit test sends. A password is the owner's decision (not added) | Open |
+| S17 | Fix | server/alerts.ts | Two settings changes at once, or a failed write, lose one | One change at a time; publish only after the save works | Open |
+| S18 | Fix | server/sources/nascarReplay.ts | Half a download overwrites the good cached copy | Parse first, then replace atomically | Open |
+| S19 | Fix | server/app.ts, Dockerfile, docker-compose.yml | Unwritable data folder still reports healthy | Check at start; health says degraded | Open |
+| S20 | Fix | server/sources/weather.ts, src/data/weather.ts | Empty forecast data reads as 0°F and "No rain expected" | Validate; keep the last good forecast; say what's unavailable | Open |
+| S21 | Minor | server/sendFile.ts | Resuming a replaced PDF can splice two versions | Resume only on a matching ETag | Open |
+| S22 | Minor | src/data/nascar/feed.ts, calendar.ts | Eastern time is an hour off right around DST changes | Take the offset at the converted instant | Open |
+
+## iPhone and widgets
+
+| # | Sev | Where | What goes wrong | Fix wanted | Status |
+| --- | --- | --- | --- | --- | --- |
+| P1 | Race | Overnight.swift, server imsaLive.ts | A second red during a signal gap stays silent; a server restart during a red rings again | No session means unknown, not cleared; track session and red period, using the server's flag history after a gap | Open |
+| P2 | Fix | TelemetryDashApp.swift, WeekendFixtures.swift | Download time isn't counted, so old IMSA timing looks current and can trigger the alarm | Age from the request's start; drop very late answers | Open |
+| P3 | Fix | Overnight.swift, Nascar.swift, paceRankings.model.ts | NASCAR alarm rings on stopped timing and misses a red at a stage break | Raw flag from `/live`, same race and series, fresh and active only | Open |
+| P4 | Fix | WeakSignal.swift, TelemetryDashApp.swift | A slow Save weekend installs older timing over newer, ringing twice | Compare timestamps before installing each part | Open |
+| P5 | Fix | WeekendFixtures.swift, Downloads.swift, server guides.ts | An update while the server's guide is unreadable replaces a good guide with an empty one | Reject empty manifests and invalid images or PDFs | Open |
+| P6 | Fix | WeekendFixtures.swift | A resumed guide download mixes two editions | Guide revision in the resume identity, or recheck by ETag | Open |
+| P7 | Fix | Surfaces.swift, Shared/RaceSnapshot.swift | Widgets and Lock Screen activity show the previous sport's or server's race | Identify by server, series and session; clear on empty | Open |
+| P8 | Fix | TelemetryDashApp.swift, Alerts.swift | An unsent "alerts off" is delivered to whichever server is set next | Keep pending changes with their server | Open |
+| P9 | Fix | Radio.swift | On a locked phone, reconnect can be suspended before it starts | Background time from the first stall; Play and foreground reconnect at once (needs the phone to confirm) | Open |
+| P10 | Fix | TelemetryDashApp.swift, WeekendFixtures.swift | An IMSA final is lost after an offline relaunch | Save the merged result with its flag | Open |
+| P11 | Fix | Nascar.swift, NascarTimingScreen.swift | A finished race still says Live, 0 laps to go | Use the server's session state | Open |
+| P12 | Fix | TelemetryDashApp.swift, RaceScreens.swift | A guide update leaves old drivers, teams and classes | Rebuild guide rosters after install or removal; live class for running cars | Open |
+| P13 | Fix | ConditionsScreens.swift, CatchUp.swift | Radar and polling keep working on a locked phone; image caches unbounded | Pause when inactive, keep visible tiles, cap caches | Open |
+| P14 | Minor | CatchUp.swift, TelemetryDashApp.swift | "Start over from now" can bring back the old comparison | Clear the departure snapshot and old flag history | Open |
+| P15 | Minor | RaceBrowser.swift, TimingTower.swift | A narrow Duo pane squeezes out driver names | Stacked row by available width | Open |
+
+## Checked and fine
+
+A synthetic 24-hour race (60 cars, 8,640 updates) restored and replayed with no memory problem. No
+crash found on the iPhone. The app group works with the re-signed bundle ID.
