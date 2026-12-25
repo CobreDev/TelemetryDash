@@ -121,6 +121,8 @@ struct RaceDataScreen: View {
         case .penalties: PenaltiesScreen(store: store)
         case .pace: PaceScreen(store: store)
         case .pitStops: PitStopsScreen(store: store)
+        case .strategy: StrategyScreen(store: store)
+        case .fuel: FuelScreen(store: store)
         }
     }
 }
