@@ -4,7 +4,7 @@ import SwiftUI
 // with the screens, and the note that says how old a kept copy is.
 
 /// Any GET under /api/v1/, so saving can be tested without a server.
-typealias RaceGet = (String) async throws -> (Data, Int)
+typealias RaceGet = @MainActor (String) async throws -> (Data, Int)
 
 extension RaceServer {
     /// Why there is no schedule between seasons; screens say this once, as their title.
@@ -23,24 +23,27 @@ extension RaceServer {
 
     /// Reads one NASCAR weekend over what is already held. Whatever fails keeps its earlier
     /// value and age, and is returned so Save weekend can refuse a partial copy.
-    static func nascarWeekend(_ series: Series, after held: NascarWeekend,
+    static func nascarWeekend(_ series: Series, after held: NascarWeekend, standingsAfter: TimeInterval = 0,
                               get: RaceGet) async -> (weekend: NascarWeekend, failure: Error?) {
         var next = held
         var failure: Error?
         let path = "series/\(series.rawValue)/"
         // Standings outlast the schedule: in the off-season they are all there is.
-        do {
-            let (data, status) = try await get(path + "chase/standings")
-            if status == 200 {
-                next.chase = try JSONDecoder().decode(NascarChase.self, from: data)
-                next.chaseChecked = .now
-            } else if status == 404 {
-                next.chase = nil
-            } else {
-                throw URLError(.badServerResponse)
+        if Date.now.timeIntervalSince(held.chaseChecked ?? .distantPast) >= standingsAfter {
+            do {
+                let (data, status) = try await get(path + "chase/standings")
+                if status == 200 {
+                    next.chase = try JSONDecoder().decode(NascarChase.self, from: data)
+                    next.chaseChecked = .now
+                } else if status == 404 {
+                    next.chase = nil
+                    next.chaseChecked = .now
+                } else {
+                    throw URLError(.badServerResponse)
+                }
+            } catch {
+                failure = error
             }
-        } catch {
-            failure = error
         }
         do {
             let (data, status) = try await get(path + "schedule")
@@ -79,24 +82,27 @@ extension RaceServer {
     }
 
     /// The running order, or the last results between sessions.
-    static func nascarTiming(_ series: Series, get: RaceGet) async throws -> NascarTiming {
+    static func nascarTiming(_ series: Series, get: @escaping RaceGet) async throws -> NascarTiming {
         let path = "series/\(series.rawValue)/"
-        func body(_ name: String) async throws -> Data {
-            let (data, code) = try await get(name)
-            guard code == 200 else { throw URLError(.badServerResponse) }
-            return data
+        func body(_ answer: (Data, Int)) throws -> Data {
+            guard answer.1 == 200 else { throw URLError(.badServerResponse) }
+            return answer.0
         }
         let decoder = JSONDecoder()
-        let (data, code) = try await get(path + "cards/pace-rankings")
+        // Asked together, so a slow link costs one wait. Between sessions the last two aren't read.
+        async let card = get(path + "cards/pace-rankings")
+        async let overview = get(path + "overview")
+        async let live = get("live")
+        let (data, code) = try await card
         // 409 means nothing is running.
         guard code == 200 || code == 409 else { throw URLError(.badServerResponse) }
         if code == 200 {
             let status = try decoder.decode(NascarStatus.self, from: data)
-            var order: NascarOrder? = try decoder.decode(NascarOrder.self, from: await body(path + "overview"))
+            var order: NascarOrder? = try decoder.decode(NascarOrder.self, from: body(await overview))
             var feedAge = 0.0
             var running = true
             if !status.final {
-                let feed = try decoder.decode(NascarFeed.self, from: await body("live"))
+                let feed = try decoder.decode(NascarFeed.self, from: body(await live))
                 feedAge = feed.age
                 running = feed.isRunning(series)
                 // A practice or qualifying that has ended gives way to the last results.
@@ -104,7 +110,7 @@ extension RaceServer {
             }
             if let order { return NascarTiming(status: status, order: order, feedAge: feedAge, running: running) }
         }
-        return NascarTiming(results: try decoder.decode(NascarResults.self, from: await body(path + "results")))
+        return NascarTiming(results: try decoder.decode(NascarResults.self, from: body(await get(path + "results"))))
     }
 
     static func problem(reading error: Error) -> String {
@@ -148,13 +154,25 @@ struct NascarSaved: Codable {
             + ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file) + "."
     }
 
+    private static let badgesAtOnce = 5
+
+    /// One car number's art. A number the server has none for is left out.
+    private static func badge(_ number: String, _ series: Series, into folder: URL, get: RaceGet) async throws {
+        let (data, status) = try await get("series/\(series.rawValue)/car-badges/\(number).png")
+        if status == 200, UIImage(data: data) != nil {
+            try data.write(to: folder.appending(path: "\(number).png"), options: .atomic)
+        } else if status != 404 {
+            throw URLError(.badServerResponse)
+        }
+    }
+
     static func partial(_ series: Series, in folder: URL) -> URL {
         folder.appending(path: "nascar/.partial-\(series.rawValue)", directoryHint: .isDirectory)
     }
 
     /// Fetches everything the NASCAR screens show into a staging folder, then swaps it in.
     static func save(_ series: Series, from server: RaceServer, after held: NascarWeekend,
-                     in root: URL = URL.applicationSupportDirectory, get: RaceGet,
+                     in root: URL = URL.applicationSupportDirectory, get: @escaping RaceGet,
                      progress: (Double) -> Void) async throws
         -> (weekend: NascarWeekend, timing: NascarTiming, conditions: TrackConditions) {
         let (weekend, failure) = await RaceServer.nascarWeekend(series, after: held, get: get)
@@ -182,17 +200,24 @@ struct NascarSaved: Codable {
         drivers += weekend.qualifying?.rows.map(\.carNumber) ?? []
         drivers += weekend.chase?.rows.map(\.carNumber) ?? []
         let numbers = Set(drivers.filter(RaceServer.isSafeNumber)).sorted()
-        for (index, number) in numbers.enumerated() {
-            let file = partial.appending(path: "\(number).png")
-            if !files.fileExists(atPath: file.path) {
-                let (data, status) = try await get("series/\(series.rawValue)/car-badges/\(number).png")
-                if status == 200, UIImage(data: data) != nil {
-                    try data.write(to: file, options: .atomic)
-                } else if status != 404 {
-                    throw URLError(.badServerResponse)
-                }
+        // Art saved in the last week is kept as it is, and copies with its date below.
+        let wanted = numbers.filter { number in
+            let held = destination.appending(path: "badges/\(number).png")
+            let saved = try? held.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+            return Date.now.timeIntervalSince(saved ?? .distantPast) >= 7 * 86_400
+                && !files.fileExists(atPath: partial.appending(path: "\(number).png").path)
+        }
+        var ready = numbers.count - wanted.count
+        func arrived() {
+            ready += 1
+            progress(Double(ready) / Double(numbers.count))
+        }
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for (index, number) in wanted.enumerated() {
+                if index >= badgesAtOnce, try await group.next() != nil { arrived() }
+                group.addTask { try await badge(number, series, into: partial, get: get) }
             }
-            progress(Double(index + 1) / Double(numbers.count))
+            while try await group.next() != nil { arrived() }
         }
 
         try? files.removeItem(at: staging)

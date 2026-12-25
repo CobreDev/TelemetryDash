@@ -168,6 +168,11 @@ struct NascarSaveWeekendTests {
                                        get: fake.get, progress: { _ in })
     }
 
+    private func age(_ file: URL) throws {
+        try FileManager.default.setAttributes([.modificationDate: Date.now.addingTimeInterval(-8 * 86_400)],
+                                              ofItemAtPath: file.path)
+    }
+
     @Test @MainActor func aFailedReplacementKeepsTheWholeEarlierCopy() async throws {
         let server = try #require(RaceServer("save.local"))
         let root = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
@@ -182,6 +187,8 @@ struct NascarSaveWeekendTests {
 
         try await save(FakeServer(), server, in: root)
         #expect(try saved() == ("Daytona 500", 1))
+        // Old enough to be asked for again.
+        try age(server.nascarFile(.cup, "badges/5.png", in: root))
 
         // The signal drops at each step in turn, including on the last picture.
         for step in ["chase/standings", "schedule", "results", ".png"] {
@@ -194,6 +201,30 @@ struct NascarSaveWeekendTests {
         // A picture the server no longer has is carried over from the earlier copy.
         try await save(FakeServer(race: "Atlanta", missing: ["5.png"]), server, in: root)
         #expect(try saved() == ("Atlanta", 1))
+    }
+
+    @Test @MainActor func artUnderAWeekOldIsNotAskedForAgain() async throws {
+        let server = try #require(RaceServer("art.local"))
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try await save(FakeServer(), server, in: root)
+        // Asking for it would now fail the save.
+        try await save(FakeServer(race: "Atlanta", down: ".png"), server, in: root)
+        let badge = server.nascarFile(.cup, "badges/5.png", in: root)
+        try age(badge)
+        await #expect(throws: URLError.self) {
+            try await save(FakeServer(down: ".png"), server, in: root)
+        }
+        #expect(FileManager.default.fileExists(atPath: badge.path))
+    }
+
+    @Test @MainActor func recentStandingsAreNotReadAgainUnlessForced() async {
+        let held = await RaceServer.nascarWeekend(.cup, after: NascarWeekend(), get: FakeServer().get).weekend
+        let fake = FakeServer(down: "chase/standings")
+        let routine = await RaceServer.nascarWeekend(.cup, after: held, standingsAfter: 900, get: fake.get)
+        #expect(routine.failure == nil && routine.weekend.chaseChecked == held.chaseChecked)
+        let forced = await RaceServer.nascarWeekend(.cup, after: held, get: fake.get)
+        #expect(forced.failure != nil && forced.weekend.chase != nil)
     }
 
     @Test @MainActor func aRaceStillToComeSurvivesAnEmptySchedule() async throws {

@@ -22,8 +22,8 @@ struct NascarScheduleScreen: View {
                 }
             }
             .refreshable {
-                await store.loadNascar(store.series)
-                await store.loadConditions(store.series)
+                await store.loadNascar(store.series, forced: true)
+                await store.loadConditions(store.series, forced: true)
             }
         } detail: { selected in
             if selected == "weather" {

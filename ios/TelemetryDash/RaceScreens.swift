@@ -37,7 +37,7 @@ struct RaceSchedule: View {
             }
             .refreshable {
                 await store.refresh()
-                await store.loadConditions(.imsa)
+                await store.loadConditions(.imsa, forced: true)
             }
         } detail: { selected in
             if selected == "weather" {

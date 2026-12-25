@@ -292,9 +292,13 @@ final class RaceStore {
     }
 
     /// Joins the request already running under this name instead of starting another.
-    private func once(_ name: String, _ work: @escaping () async -> Bool) async -> Bool {
+    /// A `forced` one reads everything, so it waits for the running one and then asks itself.
+    private func once(_ name: String, forced: Bool = false, _ work: @escaping () async -> Bool) async -> Bool {
         let key = "\(server?.base.absoluteString ?? "")|\(name)"
-        if let running = inFlight[key] { return await running.value }
+        if let running = inFlight[key] {
+            let result = await running.value
+            if !forced { return result }
+        }
         let task = Task {
             defer { inFlight[key] = nil }
             return await work()
@@ -385,14 +389,18 @@ final class RaceStore {
     }
 
     /// The next NASCAR race weekend and its qualifying. A failure keeps what's on screen.
-    func loadNascar(_ series: Series) async {
+    /// `forced`, as by pull to refresh, reads the standings however recent they are.
+    func loadNascar(_ series: Series, forced: Bool = false) async {
         guard series != .imsa else { return }
-        _ = await once("weekend/\(series.rawValue)") { await self.fetchNascar(series) }
+        _ = await once("weekend/\(series.rawValue)", forced: forced) {
+            await self.fetchNascar(series, standingsAfter: forced ? 0 : 15 * 60)
+        }
     }
 
-    private func fetchNascar(_ series: Series) async -> Bool {
+    private func fetchNascar(_ series: Series, standingsAfter: TimeInterval) async -> Bool {
         guard let server else { return false }
-        let (next, failure) = await RaceServer.nascarWeekend(series, after: nascar[series] ?? NascarWeekend()) {
+        let (next, failure) = await RaceServer.nascarWeekend(series, after: nascar[series] ?? NascarWeekend(),
+                                                             standingsAfter: standingsAfter) {
             try await server.fetch($0)
         }
         guard server == self.server else { return false }
@@ -427,13 +435,16 @@ final class RaceStore {
 
     /// Weather and coverage. False when the server couldn't be reached.
     @discardableResult
-    func loadConditions(_ series: Series) async -> Bool {
-        await once("conditions/\(series.rawValue)") { await self.fetchConditions(series) }
+    func loadConditions(_ series: Series, forced: Bool = false) async -> Bool {
+        await once("conditions/\(series.rawValue)", forced: forced) {
+            await self.fetchConditions(series, watchAfter: forced ? 0 : 3 * 3600)
+        }
     }
 
-    private func fetchConditions(_ series: Series) async -> Bool {
+    private func fetchConditions(_ series: Series, watchAfter: TimeInterval) async -> Bool {
         guard let server else { return false }
-        let (next, failure) = await RaceServer.conditions(series, after: conditions[series] ?? TrackConditions()) {
+        let (next, failure) = await RaceServer.conditions(series, after: conditions[series] ?? TrackConditions(),
+                                                          watchAfter: watchAfter) {
             try await server.fetch($0)
         }
         guard server == self.server else { return false }
@@ -609,7 +620,7 @@ final class RaceStore {
         defer { awake.end() }
         do {
             try await Retry.run { guard await refresh() else { throw URLError(.cannotConnectToHost) } }
-            try await Retry.run { guard await loadConditions(.imsa) else { throw URLError(.networkConnectionLost) } }
+            try await Retry.run { guard await loadConditions(.imsa, forced: true) else { throw URLError(.networkConnectionLost) } }
             await pollLive()
             if try await GuideDownload.save(
                 for: weekend.id, from: server,

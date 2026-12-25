@@ -91,7 +91,7 @@ struct WeatherScreen: View {
                 EmptyPanel(title: "No weather yet", symbol: "cloud.sun")
             }
         }
-        .refreshable { await store.loadConditions(store.series) }
+        .refreshable { await store.loadConditions(store.series, forced: true) }
     }
 
     @ViewBuilder private func forecast(_ weather: WeatherReport, held: TrackConditions, at now: Date) -> some View {
@@ -245,7 +245,7 @@ struct WatchScreen: View {
                 EmptyPanel(title: "No coverage listed yet", symbol: "tv")
             }
         }
-        .refreshable { await store.loadConditions(store.series) }
+        .refreshable { await store.loadConditions(store.series, forced: true) }
     }
 
     /// The server lists the whole IMSA season; finished weekends are left out.

@@ -158,16 +158,22 @@ extension RaceServer {
 
     /// Reads weather and coverage over what is already held. Only a lost connection is returned
     /// as a failure: an older server, or a forecast it can't get, mustn't stop Save weekend.
-    static func conditions(_ series: Series, after held: TrackConditions,
-                           get: RaceGet) async -> (conditions: TrackConditions, failure: Error?) {
+    static func conditions(_ series: Series, after held: TrackConditions, watchAfter: TimeInterval = 0,
+                           get: @escaping RaceGet) async -> (conditions: TrackConditions, failure: Error?) {
         var next = held
         var failure: Error?
         let path = "series/\(series.rawValue)/"
         // An older server's 404 has no code and may only mean it lost NASCAR, so a copy still
         // to come is kept. A server that says why is believed.
         func unsure(_ data: Data) -> Bool { refusal(data)?.code == nil }
+        // Coverage changes rarely. A copy that failed, or was read back from the phone, is always due.
+        let watchDue = held.watchFailed
+            || Date.now.timeIntervalSince(held.watchChecked ?? .distantPast) >= watchAfter
+        // Asked together, so a slow link costs one wait.
+        async let forecast = get(path + "weather")
+        async let coverage = watchDue ? get(path + "watch") : nil
         do {
-            let (data, status) = try await get(path + "weather")
+            let (data, status) = try await forecast
             if status == 200, let report = try? JSONDecoder().decode(WeatherReport.self, from: data) {
                 next.weather = report
                 next.weatherChecked = .now
@@ -188,7 +194,8 @@ extension RaceServer {
             failure = error
         }
         do {
-            let (data, status) = try await get(path + "watch")
+            // Nothing when it wasn't due.
+            guard let (data, status) = try await coverage else { return (next, failure) }
             if status == 200, let guide = try? JSONDecoder().decode(WatchGuide.self, from: data) {
                 next.watch = guide
                 next.watchChecked = .now
