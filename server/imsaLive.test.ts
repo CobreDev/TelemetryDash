@@ -198,6 +198,68 @@ describe('IMSA live timing', () => {
     expect(collector.current()?.cars).toEqual([]);
   });
 
+  it('rejects an older answer for either file before it is shown or recorded, also after a restart', async () => {
+    const { feed, fetcher } = fakeFeed();
+    let clock = START + 1_000;
+    const collector = imsaCollector(fetcher, () => clock);
+    const answer = async (to: typeof collector, at: number, flag: string, laps: number) => {
+      feed.results = board([car(1, '023', { L: laps })]);
+      feed.session = { R: 1, F: flag, TR: '00:30:00' };
+      feed.modified = START + at;
+      clock = Math.max(clock, START + at) + 1_000;
+      await to.poll();
+    };
+    await answer(collector, 20_000, 'Red', 301);
+    await answer(collector, 10_000, 'Green', 300);
+    expect(collector.current()).toMatchObject({ flag: 'Red', updatedAt: START + 20_000 });
+    expect(collector.current()?.cars[0]?.laps).toBe(301);
+    expect(collector.flags().map((p) => p.flag)).toEqual(['red']);
+    expect(await recorded()).toHaveLength(1);
+
+    const restarted = imsaCollector(fetcher, () => clock);
+    await answer(restarted, 10_000, 'Green', 300);
+    expect(restarted.current()).toMatchObject({ flag: 'Red', updatedAt: START + 20_000 });
+    expect(restarted.flags().map((p) => p.flag)).toEqual(['red']);
+  });
+
+  it('follows the flag while only the leaderboard fails, keeping the last board', async () => {
+    const { feed, fetcher } = fakeFeed();
+    let failBoard = false;
+    const flaky = ((url: string, init: RequestInit) =>
+      failBoard && url.includes('RaceResults') ? Promise.reject(new Error('timeout')) : fetcher(url, init)) as typeof fetch;
+    let clock = START + 1_000;
+    const collector = imsaCollector(flaky, () => clock);
+    await collector.poll();
+    failBoard = true;
+    feed.session = { R: 1, F: 'Red', TR: '00:59:00' };
+    feed.modified = clock = START + 20_000;
+    await collector.poll();
+    expect(collector.current()).toMatchObject({ flag: 'Red', updatedAt: START, flagHeardAt: clock });
+    expect(collector.current()?.cars.map((c) => c.number)).toEqual(['023']);
+    expect(collector.flags().map((p) => p.flag)).toEqual(['green', 'red']);
+    expect((await recorded()).at(-1).session.F).toBe('Red');
+
+    // The same after a restart, from the recorded board.
+    feed.session = { R: 1, F: 'Green', TR: '00:58:00' };
+    feed.modified = clock = START + 40_000;
+    const restarted = imsaCollector(flaky, () => clock);
+    await restarted.poll();
+    expect(restarted.current()).toMatchObject({ flag: 'Green', updatedAt: START });
+    expect(restarted.flags().map((p) => p.flag)).toEqual(['green', 'red', 'green']);
+
+    // Another session's flag says nothing about this board.
+    feed.session = { R: 2, F: 'Red', TR: '02:00:00' };
+    feed.modified = clock = START + 60_000;
+    await restarted.poll();
+    expect(restarted.current()?.flag).toBe('Green');
+
+    // A board that has stood for hours doesn't take a flag that is still moving off the screen.
+    feed.session = { R: 1, F: 'Red', TR: '00:57:00' };
+    feed.modified = clock = START + GONE_AFTER + 60_000;
+    await restarted.poll();
+    expect(restarted.current()?.flag).toBe('Red');
+  });
+
   it('calls a session with the chequered flag finished, not stale', () => {
     expect(liveState('Checker', 3_600_000)).toBe('finished');
     expect(liveState('Green', 5_000)).toBe('live');

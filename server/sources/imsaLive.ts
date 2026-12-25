@@ -30,28 +30,45 @@ export function parseJsonp(text: string): unknown {
   return JSON.parse(body);
 }
 
-/** One feed file, re-downloaded only when IMSA has changed it. */
-function feedFile<T>(name: string) {
+/**
+ * One feed file, re-downloaded only when IMSA has changed it. An answer older than one already
+ * taken counts as a failed request: IMSA's servers don't all change at once.
+ */
+function feedFile<T>(name: string, now: () => number) {
   let etag: string | null = null;
   let last: { data: T; modified: number } | null = null;
-  return async (fetcher: typeof fetch) => {
-    const res = await fetcher(`${config.imsaFeedUrl}${name}_JSONP.json?callback=cb`, {
-      headers: { 'User-Agent': 'TelemetryDash', ...(etag ? { 'If-None-Match': etag } : {}) },
-      signal: AbortSignal.timeout(8_000),
-    });
-    if (res.status === 304 && last) return { ...last, changed: false };
-    if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
-    const data = parseJsonp(await res.text()) as T;
-    const modified = Date.parse(res.headers.get('last-modified') ?? '') || Date.now();
-    etag = res.headers.get('etag');
-    last = { data, modified };
-    return { ...last, changed: true };
+  /** The newest Last-Modified taken, by this run or the one before. */
+  let newest = 0;
+  return {
+    /** The last answer taken. */
+    kept: () => last,
+    /** Carries on from a recording: its data, and the file's own date where that was kept. */
+    restore(data: T, modified: number, dated = 0) {
+      last = { data, modified };
+      newest = dated;
+    },
+    async read(fetcher: typeof fetch) {
+      const res = await fetcher(`${config.imsaFeedUrl}${name}_JSONP.json?callback=cb`, {
+        headers: { 'User-Agent': 'TelemetryDash', ...(etag ? { 'If-None-Match': etag } : {}) },
+        signal: AbortSignal.timeout(8_000),
+      });
+      if (res.status === 304 && last) return { ...last, changed: false };
+      if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
+      const data = parseJsonp(await res.text()) as T;
+      const dated = Date.parse(res.headers.get('last-modified') ?? '');
+      // A date well ahead of our clock is a mistake, and mustn't shut out everything after it.
+      if (dated < newest && newest <= now() + 60_000) throw new Error(`${name}: older than the last answer`);
+      if (dated) newest = dated;
+      etag = res.headers.get('etag');
+      last = { data, modified: dated || Date.now() };
+      return { ...last, changed: true };
+    },
   };
 }
 
 export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
-  const results = feedFile<FeedResults>('RaceResults');
-  const session = feedFile<FeedSession>('SessionInfo');
+  const results = feedFile<FeedResults>('RaceResults', now);
+  const session = feedFile<FeedSession>('SessionInfo', now);
   let snapshot: ImsaLive | null = null;
   /** The recording name of the session in the snapshot. */
   let shown = '';
@@ -67,7 +84,7 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
   // A recording per server run: a write cut off by a restart can't spoil what comes after.
   const run = new Date(now()).toISOString().replace(/[^0-9]/g, '').slice(0, 14);
 
-  async function record(at: number, raw: { boardAt: number; results: FeedResults; session: FeedSession | null }) {
+  async function record(at: number, raw: { boardAt: number; sessionAt?: number; results: FeedResults; session: FeedSession | null }) {
     const name = recordingName(raw.results);
     const dir = join(config.dataDir, 'imsa');
     await mkdir(dir, { recursive: true });
@@ -101,18 +118,26 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
   async function restore() {
     const latest = await latestSession();
     if (!latest || now() - latest.frame.at >= GONE_AFTER) return;
-    const { at, boardAt = at, results, session } = latest.frame;
+    const { at, boardAt = at, sessionAt, results: board, session: info } = latest.frame;
     stints = latest.stints;
     flags = latest.flags;
     tracking = latest.name;
-    if (session) lastSession = { data: session, modified: at, heardAt: at };
+    results.restore(board, boardAt, latest.frame.boardAt);
+    if (info) {
+      session.restore(info, sessionAt ?? at, sessionAt);
+      lastSession = { data: info, modified: at, heardAt: at };
+    }
     changedAt = at;
-    show(results, session, boardAt);
+    show(board, info, boardAt);
   }
+
+  /** A board standing still under a flag file that isn't is still on track. */
+  const gone = ({ flag, updatedAt, feedChangedAt = 0 }: ImsaLive) =>
+    now() - (isFinished(flag) ? updatedAt : Math.max(updatedAt, feedChangedAt)) >= GONE_AFTER;
 
   return {
     /** The current or just-finished session; null when nothing has run lately. */
-    current: () => (snapshot && now() - snapshot.updatedAt < GONE_AFTER ? snapshot : null),
+    current: () => (snapshot && !gone(snapshot) ? snapshot : null),
     changedAt: () => changedAt,
     /** The flags seen in the current session. */
     flags: () => flags.periods(),
@@ -122,8 +147,33 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
         restored = true;
         await restore().catch((e: Error) => console.warn(`IMSA restore failed: ${e.message}`));
       }
+      // Retry quickly while a session is in progress, however long IMSA has been out of reach.
+      const retry = () => (snapshot && !isFinished(snapshot.flag) && !gone(snapshot) ? ACTIVE_POLL : IDLE_POLL);
       try {
-        const board = await results(fetcher);
+        // Each file on its own: a flag mustn't wait for the leaderboard, nor the other way round.
+        let lost: Error | undefined;
+        const [board, info] = await Promise.all([
+          results.read(fetcher).catch((e: Error) => {
+            const kept = results.kept();
+            if (!kept) throw e;
+            lost = e;
+            return { ...kept, changed: false };
+          }),
+          // A failed request keeps the last flag and clock, but not for long: an old flag
+          // would look like the current one.
+          session.read(fetcher).then(
+            (next) => {
+              lastSession = { ...next, heardAt: now() };
+              return { ...lastSession, answered: true, changed: next.changed };
+            },
+            () => lastSession && { ...lastSession, changed: false, answered: false },
+          ),
+        ]);
+        // Without positions, only a flag just heard for the same session is news.
+        if (lost) {
+          if (!info?.answered || info.data.R !== board.data.R) throw lost;
+          console.warn(`IMSA live timing: ${lost.message}`);
+        }
         // The feed also carries the support series that share the weekend. Keep polling
         // quickly through them so the switch back is caught.
         const series = board.data.S ?? '';
@@ -132,12 +182,6 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
           skipped = series;
           return now() - board.modified < ACTIVE_FOR ? ACTIVE_POLL : IDLE_POLL;
         }
-        // The leaderboard is useful even without the flag and clock. A failed request for
-        // those keeps the last ones, but not for long: an old flag would look like the current one.
-        const info = await session(fetcher).then(
-          (next) => (lastSession = { ...next, heardAt: now() }),
-          () => lastSession && { ...lastSession, changed: false },
-        );
         const usable = info && (now() - info.heardAt <= STALE_AFTER || isFinished(info.data.F)) ? info : null;
         // The table is as old as the leaderboard, however recently the clock ticked.
         const newest = Math.max(board.modified, usable?.modified ?? 0);
@@ -147,8 +191,8 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
         if (name !== tracking) await catchUp(name, newest);
         const empty = !toLive(board.data, null, board.modified).cars.length;
         if (usable && info) flags.observe(board.data, usable.data, usable.modified, info.heardAt);
-        // An empty table doesn't replace a session's cars: keep them, as old as they are.
-        if (empty && snapshot?.cars.length && shown === name) {
+        // An empty or missing table doesn't replace a session's cars: keep them, as old as they are.
+        if ((empty || lost) && snapshot?.cars.length && shown === name) {
           const { flag, elapsed, remaining } = toLive(board.data, usable?.data ?? null, board.modified);
           snapshot = { ...snapshot, flag, elapsed, remaining, flagHeardAt: usable?.heardAt, feedChangedAt: newest };
         } else {
@@ -157,15 +201,14 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
         }
         const active = now() - newest < ACTIVE_FOR;
         if (active && !empty && (board.changed || usable?.changed)) {
-          await record(newest, { boardAt: board.modified, results: board.data, session: usable?.data ?? null })
+          const raw = { boardAt: board.modified, sessionAt: usable?.modified, results: board.data, session: usable?.data ?? null };
+          await record(newest, raw)
             .catch((e: Error) => console.warn(`IMSA recording failed: ${e.message}`));
         }
-        return active ? ACTIVE_POLL : IDLE_POLL;
+        return active ? ACTIVE_POLL : lost ? retry() : IDLE_POLL;
       } catch (e) {
         console.warn(`IMSA live timing: ${(e as Error).message}`);
-        // Retry quickly while a session is in progress, however long IMSA has been out of reach.
-        const running = snapshot && !isFinished(snapshot.flag) && now() - snapshot.updatedAt < GONE_AFTER;
-        return running ? ACTIVE_POLL : IDLE_POLL;
+        return retry();
       }
     },
   };

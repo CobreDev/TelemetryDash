@@ -9,9 +9,9 @@ Severity: **Race** (could mislead or miss something during the race), **Fix**, *
 
 | # | Sev | Where | What goes wrong | Fix wanted | Status |
 | --- | --- | --- | --- | --- | --- |
-| S1 | Race | server/sources/imsaLive.ts | An older response (lap 300 green after lap 301 red) replaces the newer one: shown live as green, flag history overwritten, wrong board after restart | Reject older data per feed before cache, recording or display | Open |
-| S2 | Race | src/app/ImsaLive.tsx | A response held 75 s replaces a newer one and says "Updated 0s ago"; requests pile up | Time limit per request, drop superseded answers, count transit time in the age (big screen too) | Open |
-| S3 | Race | server/sources/imsaLive.ts | While only the leaderboard fails, the flag file isn't asked for: red missed, green shown | Poll both on their own; keep the last board; act on new flags without positions | Open |
+| S1 | Race | server/sources/imsaLive.ts | An older response (lap 300 green after lap 301 red) replaces the newer one: shown live as green, flag history overwritten, wrong board after restart | Reject older data per feed before cache, recording or display | Fixed: an answer with an older Last-Modified than one taken is refused, also after a restart (imsaLive.test.ts) |
+| S2 | Race | src/app/ImsaLive.tsx | A response held 75 s replaces a newer one and says "Updated 0s ago"; requests pile up | Time limit per request, drop superseded answers, count transit time in the age (big screen too) | Fixed: 10 s limit, late answers dropped, time on the way counted in the age (ImsaLive.test.ts) |
+| S3 | Race | server/sources/imsaLive.ts | While only the leaderboard fails, the flag file isn't asked for: red missed, green shown | Poll both on their own; keep the last board; act on new flags without positions | Fixed: both files are asked together; a fresh flag for the same session applies to the last board (imsaLive.test.ts) |
 | S4 | Fix | imsaLive.ts | Flag changes on an empty board aren't recorded: lost on restart, checkered too | Record flag-only updates with the previous board and its time | Open |
 | S5 | Fix | imsaLive.ts, routes/replay.ts | A blank flag after the checkered turns Final back to Live | Keep a seen finish until a different session | Open |
 | S6 | Fix | imsaLive.ts, imsaRecordings.ts | After a restart an expired flag looks recent | Record and restore the flag's own modified and read times | Open |
@@ -36,7 +36,7 @@ Severity: **Race** (could mislead or miss something during the race), **Fix**, *
 
 | # | Sev | Where | What goes wrong | Fix wanted | Status |
 | --- | --- | --- | --- | --- | --- |
-| P1 | Race | Overnight.swift, server imsaLive.ts | A second red during a signal gap stays silent; a server restart during a red rings again | No session means unknown, not cleared; track session and red period, using the server's flag history after a gap | Open |
+| P1 | Race | Overnight.swift, server imsaLive.ts | A second red during a signal gap stays silent; a server restart during a red rings again | No session means unknown, not cleared; track session and red period, using the server's flag history after a gap | Fixed for IMSA: no session is unknown; after a break a red rings again only if the server’s flag history shows another flag since. A second red the server also missed stays quiet (OvernightTests.swift) |
 | P2 | Fix | TelemetryDashApp.swift, WeekendFixtures.swift | Download time isn't counted, so old IMSA timing looks current and can trigger the alarm | Age from the request's start; drop very late answers | Open |
 | P3 | Fix | Overnight.swift, Nascar.swift, paceRankings.model.ts | NASCAR alarm rings on stopped timing and misses a red at a stage break | Raw flag from `/live`, same race and series, fresh and active only | Open |
 | P4 | Fix | WeakSignal.swift, TelemetryDashApp.swift | A slow Save weekend installs older timing over newer, ringing twice | Compare timestamps before installing each part | Open |

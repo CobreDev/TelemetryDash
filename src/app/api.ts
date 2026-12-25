@@ -70,8 +70,8 @@ export class ApiError extends Error {
   }
 }
 
-async function get<T>(path: string): Promise<T> {
-  const res = await fetch(`/api/v1${path}`);
+async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(`/api/v1${path}`, { signal });
   if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null));
   return res.json() as Promise<T>;
 }
@@ -91,7 +91,8 @@ const seriesGet =
     get<T>(`/series/${seriesId}${path}`);
 
 export const api = {
-  imsaLive: () => get<{ live: ImsaLive | null; now: number }>('/series/weathertech/live'),
+  // Asked every few seconds, so a request stuck on a weak signal is given up on.
+  imsaLive: () => get<{ live: ImsaLive | null; now: number }>('/series/weathertech/live', AbortSignal.timeout(10_000)),
   imsaCarHistory: (number: string) => get<ImsaCarHistory>(`/series/weathertech/live/cars/${encodeURIComponent(number)}`),
   imsaRecordings: () => get<ImsaRecordedRace[]>('/series/weathertech/recordings'),
   imsaRecording: (id: string) => get<ImsaLive>(`/series/weathertech/recordings/${encodeURIComponent(id)}`),
