@@ -189,7 +189,7 @@ contents line up with the centered page under it.
 - **During a race:** Running order on the left; on the right, a 420 px column with Race control,
   Penalties and Live Chase standings. The column sits in the same spot live and off-week, and the
   cards are centered.
-- **Running order:** a [timing tower](#pit-wall-timing-views): Pos, Car, Driver (make and first
+- **Running order:** a [timing tower](#pit-wall-timing-views): a ☆ to [pin](#pinned-cars), Pos, Car, Driver (make and first
   name over the last name), To leader, To next, Last lap, Since pit, Est. fuel, 10-lap avg. Gap
   sits beside the driver so a phone shows it without scrolling; the rest scroll in the card. Live tags: **Pit** on pit road, **DVP** (red) on the damaged vehicle clock. In
   practice and qualifying it becomes **Practice timing**, ranked by best lap. A finished race's is
@@ -259,6 +259,35 @@ or car as the row header.
   columns are in the car's details; pinned cars also show ahead, behind and time in car.
 - **Wide screens (IMSA, 1500 px and up):** track weather sits beside the timing table.
 - **Radio bar:** fixed at the foot: play, the IMSA Radio link and the frequency at the track.
+
+## Pinned cars
+
+☆ on a row of the NASCAR running order (and its practice and results forms) or IMSA's timing pins
+the car in this browser; NASCAR pins are kept per series. Pinned cars come first under a **★
+Pinned** heading, in running order. Big screen keeps the order and marks them ★ with an outline; a
+pinned car below the cut takes the last place that isn't pinned. Phone alerts keep their own pins.
+
+## Catch me up (web)
+
+A card above the NASCAR tabs and IMSA views, shown after this browser hasn't been looking for over
+2 minutes (page closed or hidden, or the server unreachable). It compares the session as last seen
+with now and stays until **Got it**. Watching on the big screen counts as looking. **Last looked**
+is how long ago the older of the two was seen.
+
+- **Pinned cars** first, by position now: position (in class for IMSA) and the change, pit stops,
+  in the pits or out, and driver changes.
+- **Flags:** NASCAR lists the race control flag and stage entries added since (the last 8). IMSA
+  keeps no flag history, so only the flag then and now.
+- **Lead:** each class leader (NASCAR: the leader) that differs from then. Changes that reverted
+  aren't known.
+- **Field:** pit stops and IMSA driver changes by the unpinned cars.
+- **Pit stops:** NASCAR: its stops since the lap last seen, with their laps. IMSA: how far its stop
+  count rose, and the total.
+- **Driver changes (IMSA):** the rise in the server's [count](#imsa-stints-and-battles), "At least"
+  when stints went unseen, and who is in now. A count that fell is never reported.
+- **A different session** (or IMSA's same name over 36 hours apart) says so and compares nothing.
+  With no timing there's no card.
+- **Practice and qualifying:** positions in the best-lap order only.
 
 ## Big-screen mode (web)
 

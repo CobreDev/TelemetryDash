@@ -4,12 +4,12 @@ import { imsaFlag, liveState, type LiveState } from '../data/imsa/live';
 import type { ImsaLive, ImsaLiveCar } from '../data/imsa/types';
 import { weathertech } from '../series/profiles';
 import { api } from './api';
+import { IMSA_PINS, usePins } from './pins';
 import { load, store } from './storage';
 import { ago } from './time';
 import { usePositionChanges } from './usePositionChanges';
 
 const REFRESH = 5_000;
-const FAVORITES = 'td.imsa.favorites';
 const ORDER = 'td.imsa.order';
 type Order = 'class' | 'overall';
 
@@ -43,15 +43,6 @@ export function useImsaLive() {
   // Age by the server's clock plus time since we heard from it, so a wrong device clock doesn't matter.
   const age = last && data ? last.serverNow - data.updatedAt + Math.max(0, now - last.receivedAt) : 0;
   return { loaded: !!last, failed, data, now, age, state: liveState(data?.flag ?? null, age) };
-}
-
-export function loadFavorites(): string[] {
-  try {
-    const saved: unknown = JSON.parse(load(FAVORITES) ?? '[]');
-    return Array.isArray(saved) ? saved.filter((n) => typeof n === 'string') : [];
-  } catch {
-    return [];
-  }
 }
 
 export const classNameOf = (id: string) => weathertech.classes.find((c) => c.id === id)?.name ?? id;
@@ -108,12 +99,7 @@ export function ImsaTimingStatus({ data, age, state, title, track }: Pick<Return
 export function ImsaLiveBoard({ data, classFilter, onOpen, recorded = false }: {
   data: ImsaLive; classFilter: string; onOpen: (number: string) => void; recorded?: boolean;
 }) {
-  const [favorites, setFavorites] = useState(loadFavorites);
-  function toggle(number: string) {
-    const next = favorites.includes(number) ? favorites.filter((n) => n !== number) : [...favorites, number];
-    store(FAVORITES, JSON.stringify(next));
-    setFavorites(next);
-  }
+  const [favorites, toggle] = usePins(IMSA_PINS);
 
   const [order, setOrder] = useState<Order>(() => load(ORDER) === 'overall' ? 'overall' : 'class');
   function chooseOrder(next: Order) {

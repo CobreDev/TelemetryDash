@@ -8,6 +8,7 @@ import type { ImsaEntry, ImsaGuide, ImsaLive, ImsaLiveCar, ImsaRecordedRace, Ims
 import { weathertech } from '../series/profiles';
 import { themeVars } from '../tokens/tokens';
 import { api, calendarFile } from './api';
+import { useImsaCatchUp } from './CatchUp';
 import { CarPicture, guideFor, guideLink, pictureGuide, useImsaGuides } from './ImsaGuides';
 import { CarStatus, ClassBattle, Stints, trackClock, type HistorySession } from './ImsaStints';
 import { CarNumber, ClassFilters, classNameOf, classStyle, ImsaLiveBoard, ImsaTimingStatus, sectorText, useImsaLive } from './ImsaLive';
@@ -76,6 +77,7 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
   };
   const live = useImsaLive();
   const guides = useImsaGuides();
+  const catchUpCard = useImsaCatchUp(live.data);
   const [weekend, setWeekend] = useState<ImsaWeekend>();
   const [archiveFailed, setArchiveFailed] = useState(false);
   const [view, setView] = useState<View>('Timing');
@@ -177,6 +179,7 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
 
     <main className="imsa-main">
       <div hidden={!!car}>
+        {catchUpCard}
         {view === 'Timing' && <div className={liveBoard ? 'imsa-split' : 'imsa-split is-off'}>
           <div className="imsa-split-main">
             {liveBoard ? <>

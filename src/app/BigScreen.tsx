@@ -8,10 +8,12 @@ import type { SeriesProfile } from '../series/types';
 import { weathertech } from '../series/profiles';
 import { themeVars } from '../tokens/tokens';
 import { api, isNoLive } from './api';
+import { useImsaCatchUp } from './CatchUp';
 import { CarNumber } from './CarNumber';
 import { LastRecordedRace, NextEvent } from './ImsaDashboard';
-import { CarNumber as Plate, classNameOf, classStyle, ImsaTimingStatus, loadFavorites, useImsaLive } from './ImsaLive';
+import { CarNumber as Plate, classNameOf, classStyle, ImsaTimingStatus, useImsaLive } from './ImsaLive';
 import { NascarNextUp } from './NoLive';
+import { IMSA_PINS, nascarPins, usePins } from './pins';
 import { RaceHeader } from './RaceHeader';
 import { SeriesStripes } from './SeriesStripes';
 import { useSeriesApi } from './useApi';
@@ -121,19 +123,21 @@ interface NascarLine {
 }
 
 /** A NASCAR field in three columns, read downwards. */
-function NascarField({ title, note, lines }: { title: string; note?: string; lines: NascarLine[] }) {
+function NascarField({ seriesId, title, note, lines }: { seriesId: string; title: string; note?: string; lines: NascarLine[] }) {
+  const [pins] = usePins(nascarPins(seriesId));
+  const pinned = (line: NascarLine) => pins.includes(line.carNumber);
   const [area, height] = useHeight();
   const room = Math.max(1, Math.floor(height / ROW));
   const perColumn = Math.max(1, Math.min(room, Math.ceil(lines.length / NASCAR_COLUMNS)));
-  const shown = lines.slice(0, perColumn * NASCAR_COLUMNS);
+  const shown = carsToShow(lines, perColumn * NASCAR_COLUMNS, pinned);
   const columns = Array.from({ length: NASCAR_COLUMNS }, (_, at): Column => ({
     key: String(at),
     more: at === NASCAR_COLUMNS - 1 ? lines.length - shown.length : 0,
     rows: shown.slice(at * perColumn, (at + 1) * perColumn).map((line) => (
-      <li key={line.carNumber} className={[line.highlight && 'is-highlight', line.className].filter(Boolean).join(' ') || undefined}>
+      <li key={line.carNumber} className={[line.highlight && 'is-highlight', pinned(line) && 'is-pinned', line.className].filter(Boolean).join(' ') || undefined}>
         <b className="big-pos">{line.position}</b>
         <CarNumber number={line.carNumber} badge={line.carBadge} />
-        <span className="big-name">{line.lastName}</span>
+        <span className="big-name">{pinned(line) && <span aria-label="Pinned">★ </span>}{line.lastName}</span>
         {line.tag}
         <span className="big-value">{line.value}</span>
       </li>
@@ -154,7 +158,7 @@ function RunningOrder({ seriesId, final }: { seriesId: string; final?: boolean }
   const moved = usePositionChanges((view?.rows ?? []).map((r) => [r.carNumber, r.position] as const), `${seriesId}|${view?.mode}`);
   if (!view) return null;
   const title = view.mode === 'practice' ? 'Practice timing' : final ? 'Results' : 'Running order';
-  return <NascarField title={title} note={view.columns.gap} lines={view.rows.map((r) => ({
+  return <NascarField seriesId={seriesId} title={title} note={view.columns.gap} lines={view.rows.map((r) => ({
     ...r,
     value: r.gapToLeader,
     className: [r.out && 'is-excluded', moved.has(r.carNumber) && 'is-moved'].filter(Boolean).join(' '),
@@ -170,10 +174,10 @@ function BetweenRaces({ seriesId }: { seriesId: string }) {
     <>
       <NascarNextUp seriesId={seriesId} />
       {qualifying ? (
-        <NascarField title={qualifying.title} note={qualifying.label}
+        <NascarField seriesId={seriesId} title={qualifying.title} note={qualifying.label}
           lines={qualifying.rows.map((r) => ({ ...r, value: qualifying.timed ? r.time : '' }))} />
       ) : results && (
-        <NascarField title="Last race" note={`${results.raceName} · ${results.date}`}
+        <NascarField seriesId={seriesId} title="Last race" note={`${results.raceName} · ${results.date}`}
           lines={results.rows.map((r) => ({ ...r, value: r.status === 'Running' ? '' : r.status }))} />
       )}
     </>
@@ -217,7 +221,7 @@ export const surname = (name: string | null) => name && (name.slice(name.indexOf
 /** A column per class; with one or two classes on track, a long class takes a second column. */
 function ImsaField({ cars }: { cars: ImsaLiveCar[] }) {
   const [area, height] = useHeight();
-  const [favorites] = useState(loadFavorites);
+  const [favorites] = usePins(IMSA_PINS);
   const moved = usePositionChanges(cars.map((car) => [car.number, car.classPosition] as const), 'big');
   // The class heading and the "more cars" line take about two rows.
   const room = Math.max(1, Math.floor(height / ROW) - 2);
@@ -236,7 +240,7 @@ function ImsaField({ cars }: { cars: ImsaLiveCar[] }) {
       head: <h2 className="big-class">{classNameOf(id)}</h2>,
       more: part === parts - 1 ? inClass.length - shown.length : 0,
       rows: shown.slice(part * each, (part + 1) * each).map((car) => (
-        <li key={car.number} className={moved.has(car.number) ? 'is-moved' : undefined}>
+        <li key={car.number} className={[pinned(car) && 'is-pinned', moved.has(car.number) && 'is-moved'].filter(Boolean).join(' ') || undefined}>
           <b className="big-pos">{car.classPosition ?? '—'}</b>
           <Plate number={car.number} classId={car.classId} />
           <span className="big-name">{pinned(car) && <span aria-label="Pinned">★ </span>}{surname(car.driver) ?? car.team ?? car.vehicle ?? `Car ${car.number}`}</span>
@@ -256,6 +260,8 @@ function ImsaField({ cars }: { cars: ImsaLiveCar[] }) {
 
 export function BigImsa({ onExit }: { onExit: () => void }) {
   const live = useImsaLive();
+  // Watching here counts as having looked; the card itself would need scrolling.
+  useImsaCatchUp(live.data);
   const style = {
     ...themeVars('dark', weathertech.accent.dark),
     '--font-sans': 'Paralucent, system-ui, sans-serif',

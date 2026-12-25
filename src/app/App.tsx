@@ -5,6 +5,7 @@ import { neutrals, themeVars } from '../tokens/tokens';
 import { api } from './api';
 import { BigImsa, BigNascar } from './BigScreen';
 import { CalendarTab } from './CalendarTab';
+import { NascarCatchUp } from './CatchUp';
 import { ChaseTab } from './ChaseTab';
 import { CompareTab } from './CompareTab';
 import { FuelTab } from './FuelTab';
@@ -130,7 +131,16 @@ function Dashboard({ status, bodySwitch, exitBig }: { status: LiveState; bodySwi
   const barColors = brand && ({ '--bar-bg': brand.barBg, '--bar-fg': brand.barFg, '--bar-muted': brand.barMuted, '--bar-highlight': brand.highlight } as CSSProperties);
 
   if (!homeReady) return <div className="dash" style={theme} aria-busy />;
-  if (exitBig) return <BigNascar seriesId={seriesId} profile={profile} barColors={barColors} card={card} cardError={cardError} status={status} onExit={exitBig} />;
+  // Keyed by series, so one series' data is never remembered as another's.
+  const catchUp = <NascarCatchUp key={seriesId} seriesId={seriesId} card={card} quiet={!!exitBig} />;
+  if (exitBig) {
+    return (
+      <>
+        {catchUp}
+        <BigNascar seriesId={seriesId} profile={profile} barColors={barColors} card={card} cardError={cardError} status={status} onExit={exitBig} />
+      </>
+    );
+  }
   return (
     <div className="dash" style={theme}>
       <header className="topbar" style={barColors}>
@@ -149,6 +159,7 @@ function Dashboard({ status, bodySwitch, exitBig }: { status: LiveState; bodySwi
       </header>
       {profile && <SeriesStripes colors={profile.brand.stripes} className="topbar-stripes" />}
       <main>
+        {catchUp}
         {tab === 'overview' && <OverviewTab seriesId={seriesId} showNextRace={card?.showNextRace} final={card?.final} />}
         {tab === 'pace' && card && <PaceView card={card} />}
         {tab === 'pace' && !card && cardError != null && <DataError error={cardError} seriesId={seriesId} />}

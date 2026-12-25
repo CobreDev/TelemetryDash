@@ -227,6 +227,23 @@ button { font: inherit; color: inherit; }
 .dash-table td.change-down { color: var(--danger); }
 .dash-table td.change-same { color: var(--text-muted); }
 
+/* Pinned cars: a star on each row, and those rows first, lifted onto their own surface. */
+.dash-table td.pin-cell { width: 1%; padding: 0; text-align: center; }
+.pin-star { width: 34px; min-height: 42px; padding: 0; border: 0; background: transparent; cursor: pointer; color: var(--text-primary); font-size: 21px; }
+.pin-star[aria-pressed="true"] { color: var(--accent); }
+.dash-table tbody.pinned { background: var(--surface-1); }
+.dash-table.tower tbody tr.pinned-head th { height: auto; padding-block: 5px; text-align: left; font-size: 13px; font-weight: 900; border-top: 3px solid var(--text-primary); }
+.dash-table.tower tbody.pinned tr:last-child > * { border-bottom: 3px solid var(--text-primary); }
+@media (max-width: 480px) { .pin-star { width: 28px; } }
+
+/* Catch me up: above whichever tab is open. */
+.catch-up { margin-bottom: 8px; }
+.catch-up h3 { margin: 10px 0 2px; font-size: 13px; font-weight: 700; color: var(--text-secondary); }
+.catch-up ul { margin: 0; padding: 0; list-style: none; }
+.catch-up li, .catch-up p { margin: 0; padding-block: 2px; }
+.catch-up .catch-up-note { margin-top: 10px; font-size: 13px; color: var(--text-muted); }
+.catch-up-done { min-height: 32px; padding: 0 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-1); cursor: pointer; font-size: 13px; }
+
 /* Timing towers: two-line rows, large position and figures. */
 .dash-table.tower { font-family: var(--font-tower); }
 .dash-table.tower td, .dash-table.tower tbody th { height: 52px; }
