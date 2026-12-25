@@ -8,6 +8,7 @@ import { stintTracker } from '../../src/data/imsa/stints';
 import { SAME_SESSION, type ImsaLive } from '../../src/data/imsa/types';
 import { config } from '../config';
 import { alkamel } from './alkamel';
+import { flagTracker } from './imsaFlags';
 import { latestSession, observeFrame, recordingName, replaySession } from './imsaRecordings';
 
 const ACTIVE_POLL = 10_000;
@@ -60,6 +61,7 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
   let lastSession: { data: FeedSession; modified: number; heardAt: number } | null = null;
   let skipped = '';
   let stints = stintTracker();
+  let flags = flagTracker();
   let tracking = '';
   let restored = false;
   // A recording per server run: a write cut off by a restart can't spoil what comes after.
@@ -76,10 +78,15 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
   /** Catches up on a session from what was recorded of it. */
   async function catchUp(name: string, newest: number) {
     const rebuilt = stintTracker();
+    const seen = flagTracker();
     await replaySession(name, (frame) => {
-      if (frame.at <= newest && newest - frame.at < SAME_SESSION) observeFrame(rebuilt, frame);
+      if (frame.at <= newest && newest - frame.at < SAME_SESSION) {
+        observeFrame(rebuilt, frame);
+        seen.observe(frame.results, frame.session, frame.at);
+      }
     }).catch((e: Error) => console.warn(`IMSA stint replay failed: ${e.message}`));
     stints = rebuilt;
+    flags = seen;
     tracking = name;
   }
 
@@ -96,6 +103,7 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
     if (!latest || now() - latest.frame.at >= GONE_AFTER) return;
     const { at, boardAt = at, results, session } = latest.frame;
     stints = latest.stints;
+    flags = latest.flags;
     tracking = latest.name;
     if (session) lastSession = { data: session, modified: at, heardAt: at };
     changedAt = at;
@@ -106,6 +114,8 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
     /** The current or just-finished session; null when nothing has run lately. */
     current: () => (snapshot && now() - snapshot.updatedAt < GONE_AFTER ? snapshot : null),
     changedAt: () => changedAt,
+    /** The flags seen in the current session. */
+    flags: () => flags.periods(),
     /** Returns how long to wait before the next poll. Failures keep the last snapshot. */
     async poll(): Promise<number> {
       if (!restored) {
@@ -136,6 +146,7 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
         // A new session, or a restarted server.
         if (name !== tracking) await catchUp(name, newest);
         const empty = !toLive(board.data, null, board.modified).cars.length;
+        if (usable && info) flags.observe(board.data, usable.data, usable.modified, info.heardAt);
         // An empty table doesn't replace a session's cars: keep them, as old as they are.
         if (empty && snapshot?.cars.length && shown === name) {
           const { flag, elapsed, remaining } = toLive(board.data, usable?.data ?? null, board.modified);
