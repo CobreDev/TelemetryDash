@@ -1,4 +1,5 @@
 import type { CalendarView } from '../data/calendar';
+import type { RankingsView } from '../cards/rankings.model';
 import type { ChaseView } from '../cards/chase.model';
 import type { OverviewView } from '../cards/overview.model';
 import type { PaceRankingsCard } from '../cards/paceRankings.model';
@@ -83,6 +84,7 @@ export const api = {
   series: () => get<SeriesProfile[]>('/series'),
   /** One series' season, or every series' for 'all'. */
   calendar: (series: string) => get<CalendarView>(`/calendar${series === 'all' ? '' : `?series=${series}`}`),
+  rankings: seriesGet<RankingsView>('/rankings'),
   weather: seriesGet<WeatherView>('/weather'),
   live: () => get<{ live: LiveStatus | null; now: number }>('/live'),
   upcoming: (seriesId: string) => get<UpcomingRace>(`/series/${seriesId}/upcoming`),

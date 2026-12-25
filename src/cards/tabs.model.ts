@@ -13,14 +13,14 @@ import type { SeriesProfile } from '../series/types';
 
 const KIND_LABEL: Record<StopKind, string> = { four: '4 tires', two: '2 tires', fuel: 'Fuel only' };
 
-interface Who {
+export interface Who {
   carNumber: string;
   carBadge: string;
   firstName: string;
   lastName: string;
   highlight: boolean;
 }
-const who = (profile: SeriesProfile, carNumber: string, fullName: string): Who => {
+export const who = (profile: SeriesProfile, carNumber: string, fullName: string): Who => {
   const n = parseDriverName(fullName);
   return {
     carNumber,

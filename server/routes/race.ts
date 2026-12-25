@@ -7,6 +7,7 @@ import { buildOverviewView, buildPracticeView } from '../../src/cards/overview.m
 import { buildPaceRankings } from '../../src/cards/paceRankings.model';
 import { buildPenaltiesView } from '../../src/cards/penalties.model';
 import { buildRaceControlView } from '../../src/cards/raceControl.model';
+import { buildRankingsView } from '../../src/cards/rankings.model';
 import { buildFuelView, buildLapsView, buildPitRoadView, buildStrategyView, buildTopSpeedView, type Inputs } from '../../src/cards/tabs.model';
 import { flagFromFeed } from '../../src/data/nascar/feed';
 import { chaseStandings, finishPointsTable } from '../../src/data/nascar/points';
@@ -103,6 +104,25 @@ export function raceRoutes(api: Hono) {
       ),
     );
   }
+
+  /** Restart and pit crew rankings for the race. Races only. */
+  api.get(
+    '/series/:id/rankings',
+    withBundle((c, profile, b) => {
+      if (isLive(b) && !b.isRace) return c.json({ error: 'not a race' }, 404);
+      return c.json(
+        buildRankingsView({
+          profile,
+          lapTimes: b.lapTimes,
+          pits: b.pits,
+          atLap: b.atLap,
+          totalLaps: raceLength(b),
+          stageEnds: stageEndsOf(b),
+          order: orderOf(b),
+        }),
+      );
+    }),
+  );
 
   /** Race notes and flag changes, newest first. Races only. */
   api.get(
