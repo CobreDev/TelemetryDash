@@ -228,8 +228,10 @@ function stoppedEarly(lapTimes: FeedLapTimes): Set<string> {
     let total = 0;
     // A lap missing from the car's file took about as long as it did the others.
     for (let lap = 1; lap <= (car.Laps.at(-1)?.Lap ?? 0); lap++) total += own.get(lap) || usual.get(lap) || typical;
-    return { number: car.Number, total };
+    return { number: car.Number, total, last: car.Laps.at(-1)?.Lap ?? 0 };
   });
   const end = Math.max(0, ...ended.map((c) => c.total));
-  return new Set(ended.filter((c) => end - c.total > OUT_LAPS * typical).map((c) => c.number));
+  // Red-flag time is recorded unevenly, so a car that reached the closing laps is never called out.
+  const distance = Math.max(0, ...ended.map((c) => c.last));
+  return new Set(ended.filter((c) => c.last < distance - OUT_LAPS && end - c.total > OUT_LAPS * typical).map((c) => c.number));
 }

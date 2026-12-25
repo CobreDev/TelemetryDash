@@ -9,8 +9,9 @@ struct OvernightTests {
     private let store = RaceStore(defaults: UserDefaults(suiteName: UUID().uuidString)!)
     private let start = Date(timeIntervalSince1970: 1_800_000_000)
 
-    private func answer(flag: String?, age: Double = 5, heard: Double? = nil) -> Data {
-        let heardAt = heard.map { "\"flagHeardAt\":\(5_000_000 - $0 * 1000)," } ?? ""
+    private func answer(flag: String?, age: Double = 5, heard: Double? = nil, changed: Double? = nil) -> Data {
+        let heardAt = (heard.map { "\"flagHeardAt\":\(5_000_000 - $0 * 1000)," } ?? "")
+            + (changed.map { "\"feedChangedAt\":\(5_000_000 - $0 * 1000)," } ?? "")
         return Data(#"""
         {"now":5000000,"live":{"event":"E","session":"Race","updatedAt":\#(5_000_000 - age * 1000),\#(heardAt)
         "flag":\#(flag.map { "\"\($0)\"" } ?? "null"),"remaining":"09:42:16","cars":[
@@ -49,6 +50,11 @@ struct OvernightTests {
         // The server answers, but IMSA hasn't changed anything for five minutes.
         try store.showLive(answer(flag: "Green", age: 300), at: start)
         #expect(store.redFlag(at: start) == nil)
+    }
+
+    @Test func aStillLeaderboardAfterARedIsNotUnknownWhileTheClockRuns() throws {
+        try store.showLive(answer(flag: "Green", age: 1200, heard: 5, changed: 5), at: start)
+        #expect(store.redFlag(at: start) == false)
     }
 
     @Test func theServersWordOnTheFlagOutranksTheFilesAge() throws {

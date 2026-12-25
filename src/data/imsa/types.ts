@@ -132,6 +132,8 @@ export interface ImsaLive {
   flag: string | null;
   /** When IMSA last answered for `flag` (epoch ms); absent with no flag. */
   flagHeardAt?: number;
+  /** When IMSA last changed the leaderboard or the flag and clock, whichever is newer. */
+  feedChangedAt?: number;
   elapsed: string | null;
   remaining: string | null;
   cars: ImsaLiveCar[];

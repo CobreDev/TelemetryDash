@@ -41,10 +41,11 @@ extension RaceStore {
             guard flag != TowerFlag.none else { return nil }
             // The server asks IMSA each minute at least, so longer unheard means IMSA is out of reach.
             if let heard = session.heard, now.timeIntervalSince(heard) > 150 { return nil }
-            let unchanged = now.timeIntervalSince(session.updated)
+            // The leaderboard can lag behind a change of flag, so the flag and clock file counts too.
+            let unchanged = now.timeIntervalSince(max(session.updated, session.changed ?? session.updated))
             // IMSA's file can stand still under a red. An older server can't say it still hears it.
             if flag == .red { return session.heard == nil && unchanged > 600 ? nil : true }
-            // Under any other flag cars keep crossing the line, so a still file is an old one.
+            // Under any other flag cars keep crossing the line or the clock runs, so a still feed is an old one.
             return unchanged > 180 ? nil : false
         }
         guard let timing = nascarTiming[series], timing.feedAge + now.timeIntervalSince(timing.checked) < 90 else {
