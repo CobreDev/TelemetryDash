@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -13,6 +13,8 @@ beforeAll(async () => {
   config.dataDir = dir;
   await mkdir(join(dir, 'imsa', 'guides', 'test-2027'), { recursive: true });
   await writeFile(join(dir, 'imsa', 'guides', 'test-2027', 'guide.pdf'), pdf);
+  await mkdir(join(dir, 'imsa', 'guides', 'test-2027', 'cars'));
+  await writeFile(join(dir, 'imsa', 'guides', 'test-2027', 'cars', '5.jpg'), 'old art');
 });
 afterAll(async () => { config.dataDir = realDir; await rm(dir, { recursive: true, force: true }); });
 
@@ -62,6 +64,27 @@ describe('guide PDF', () => {
     const changed = await get({ Range: 'bytes=10-', 'If-Range': '"other"' });
     expect(changed.status).toBe(200);
     expect(await bytes(changed)).toEqual(pdf);
+  });
+
+  it('answers 304 only while the file is the one the caller has', async () => {
+    const car = '/api/v1/series/weathertech/guides/test-2027/cars/5.jpg';
+    const file = join(dir, 'imsa', 'guides', 'test-2027', 'cars', '5.jpg');
+    const first = await app.request(car);
+    const tag = first.headers.get('etag')!;
+    expect(await first.text()).toBe('old art');
+    const same = await app.request(car, { headers: { 'If-None-Match': tag } });
+    expect(same.status).toBe(304);
+    expect((await bytes(same)).length).toBe(0);
+    // The same size and date, as a copy that preserves times would leave it.
+    const { atime, mtime } = await stat(file);
+    await new Promise((done) => setTimeout(done, 20));
+    await writeFile(file, 'new art');
+    await utimes(file, atime, mtime);
+    const changed = await app.request(car, { headers: { 'If-None-Match': tag } });
+    expect(changed.status).toBe(200);
+    expect(await changed.text()).toBe('new art');
+    // A date alone never earns a 304.
+    expect((await app.request(car, { headers: { 'If-Modified-Since': new Date().toUTCString() } })).status).toBe(200);
   });
 
   it('404s a guide that is not there', async () => {

@@ -15,14 +15,20 @@ function byteRange(header: string | undefined, size: number): { start: number; e
   return { start, end: to ? Math.min(Number(to), size - 1) : size - 1 };
 }
 
-/** Sends an open file, and closes it. */
-export async function sendFile(c: Context, file: FileHandle, type: string) {
+/** Whether the caller's If-None-Match names this version. Dates aren't trusted: a file can be replaced by an older one. */
+const holds = (header: string | undefined, etag: string) =>
+  !!header && header.split(',').some((tag) => tag.trim().replace(/^W\//, '') === etag);
+
+/** Sends an open file, or 304 when the caller already has it, and closes it. */
+export async function sendFile(c: Context, file: FileHandle, type: string, extra: Record<string, string> = {}) {
   let streaming = false;
   try {
-    const { size, mtime, mtimeMs } = await file.stat();
-    const etag = `"${size.toString(16)}-${Math.floor(mtimeMs).toString(16)}"`;
+    const { size, mtime, mtimeMs, ctimeMs } = await file.stat();
+    // The change time too: a copy that keeps the old date and size is still another file.
+    const etag = `"${[size, mtimeMs, ctimeMs].map((n) => Math.floor(n).toString(16)).join('-')}"`;
     const modified = mtime.toUTCString();
-    const headers: Record<string, string> = { 'Content-Type': type, 'Accept-Ranges': 'bytes', ETag: etag, 'Last-Modified': modified };
+    const headers: Record<string, string> = { 'Content-Type': type, 'Accept-Ranges': 'bytes', ETag: etag, 'Last-Modified': modified, ...extra };
+    if (holds(c.req.header('If-None-Match'), etag)) return c.body(null, 304, headers);
     // If-Range: a part of a file that has since changed would be useless, so send it all.
     const since = c.req.header('If-Range');
     const range = !since || since === etag || since === modified ? byteRange(c.req.header('Range'), size) : null;

@@ -9,7 +9,7 @@ import timing from '../data/imsa/daytona-timing.json';
 import weekend from '../data/imsa/daytona-weekend.json';
 import { alkamel, withAlKamel } from '../sources/alkamel';
 import { sendFile } from '../sendFile';
-import { guideCar, listGuides, openGuidePdf } from '../sources/guides';
+import { listGuides, openGuideCar, openGuidePdf } from '../sources/guides';
 import { imsaLive } from '../sources/imsaLive';
 import { recordedRaces } from '../sources/imsaRecordings';
 
@@ -81,8 +81,8 @@ export function imsaRoutes(api: Hono) {
     return pdf ? sendFile(c, pdf, 'application/pdf') : c.json({ error: 'no guide' }, 404);
   });
   api.get('/series/weathertech/guides/:id/cars/:file', async (c) => {
-    const jpg = await guideCar(c.req.param('id'), c.req.param('file').replace(/\.jpg$/, ''));
-    return jpg ? c.body(new Uint8Array(jpg), 200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=3600' }) : c.json({ error: 'no picture' }, 404);
+    const jpg = await openGuideCar(c.req.param('id'), c.req.param('file').replace(/\.jpg$/, ''));
+    return jpg ? sendFile(c, jpg, 'image/jpeg', { 'Cache-Control': 'private, max-age=3600' }) : c.json({ error: 'no picture' }, 404);
   });
   api.get('/series/weathertech/weekend', (c) => c.json(weekend satisfies ImsaWeekend));
   api.get('/series/weathertech/timing/:snapshot', (c) => {

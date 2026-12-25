@@ -38,10 +38,9 @@ export async function listGuides(): Promise<ImsaGuide[]> {
   }));
 }
 
-const read = (id: string, ...path: string[]) =>
-  GUIDE_ID.test(id) ? readFile(join(root(), id, ...path)).catch(() => null) : Promise.resolve(null);
+/** Opened rather than read: a PDF can be many megabytes. */
+const openIn = (id: string, ...path: string[]) =>
+  GUIDE_ID.test(id) ? open(join(root(), id, ...path)).catch(() => null) : Promise.resolve(null);
 
-/** Opened rather than read: it can be many megabytes. */
-export const openGuidePdf = (id: string) =>
-  GUIDE_ID.test(id) ? open(join(root(), id, 'guide.pdf')).catch(() => null) : Promise.resolve(null);
-export const guideCar = (id: string, number: string) => (CAR.test(number) ? read(id, 'cars', `${number}.jpg`) : Promise.resolve(null));
+export const openGuidePdf = (id: string) => openIn(id, 'guide.pdf');
+export const openGuideCar = (id: string, number: string) => (CAR.test(number) ? openIn(id, 'cars', `${number}.jpg`) : Promise.resolve(null));
