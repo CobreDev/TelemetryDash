@@ -84,7 +84,7 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
   }
 
   function show(results: FeedResults, session: FeedSession | null, updatedAt: number) {
-    const live = toLive(results, session, updatedAt);
+    const live = { ...toLive(results, session, updatedAt), flagHeardAt: session ? lastSession?.heardAt : undefined };
     shown = recordingName(results);
     const finished = isFinished(live.flag);
     snapshot = { ...live, cars: live.cars.map((car) => ({ ...car, pit: stints.info(car.number, finished) })) };
@@ -139,7 +139,7 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
         // An empty table doesn't replace a session's cars: keep them, as old as they are.
         if (empty && snapshot?.cars.length && shown === name) {
           const { flag, elapsed, remaining } = toLive(board.data, usable?.data ?? null, board.modified);
-          snapshot = { ...snapshot, flag, elapsed, remaining };
+          snapshot = { ...snapshot, flag, elapsed, remaining, flagHeardAt: usable?.heardAt };
         } else {
           stints.observe(board.data, usable?.data ?? null, board.modified, usable?.modified);
           show(board.data, usable?.data ?? null, board.modified);

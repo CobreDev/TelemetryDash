@@ -25,16 +25,27 @@ extension RaceStore {
         return timing.checked
     }
 
+    /// A session that hasn't finished is on screen, so a red flag could come.
+    var overnightSession: Bool {
+        if series == .imsa { return live?.live.map { !$0.isFinished } ?? false }
+        return nascarTiming[series]?.status.map { !$0.final } ?? false
+    }
+
     /// Whether a red flag is out, or nil if nothing recent enough can say.
     func redFlag(at now: Date) -> Bool? {
         guard let answered = overnightAnswered, now.timeIntervalSince(answered) < 30 else { return nil }
         if series == .imsa {
             guard let session = live?.live else { return false }
             if session.isFinished { return false }
-            guard session.flag != nil else { return nil }
-            let red = TowerFlag(session.flag) == .red
-            // IMSA's file can stand still under a red, so a red gets longer than other news.
-            return red && now.timeIntervalSince(session.updated) > 600 ? nil : red
+            let flag = TowerFlag(session.flag)
+            guard flag != TowerFlag.none else { return nil }
+            // The server asks IMSA each minute at least, so longer unheard means IMSA is out of reach.
+            if let heard = session.heard, now.timeIntervalSince(heard) > 150 { return nil }
+            let unchanged = now.timeIntervalSince(session.updated)
+            // IMSA's file can stand still under a red. An older server can't say it still hears it.
+            if flag == .red { return session.heard == nil && unchanged > 600 ? nil : true }
+            // Under any other flag cars keep crossing the line, so a still file is an old one.
+            return unchanged > 180 ? nil : false
         }
         guard let timing = nascarTiming[series], timing.feedAge + now.timeIntervalSince(timing.checked) < 90 else {
             return nil
@@ -59,11 +70,11 @@ enum ScreenDim {
             UserDefaults.standard.set(Double(screen.brightness), forKey: key)
         }
         screen.brightness = level
-        UIApplication.shared.isIdleTimerDisabled = true
+        StayAwake.set(true, for: key)
     }
 
     static func restore() {
-        UIApplication.shared.isIdleTimerDisabled = false
+        StayAwake.set(false, for: key)
         guard let screen, let level = UserDefaults.standard.object(forKey: key) as? Double else { return }
         screen.brightness = level
         UserDefaults.standard.removeObject(forKey: key)
@@ -201,8 +212,6 @@ struct OvernightScreen: View {
         guard state != .background else { return }
         if watch.saw(red: store.redFlag(at: now)) { ring("Red flag") }
         if ringing != nil { alarm.keepRinging() }
-        // Something else may have switched this back since, such as a save finishing.
-        if state == .active { UIApplication.shared.isIdleTimerDisabled = true }
         flashing.toggle()
         var found: [String] = []
         if UIDevice.current.batteryState == .unplugged { found.append("Not charging. Plug the phone in.") }
@@ -265,6 +274,8 @@ struct OvernightScreen: View {
         let connecting = store.server != nil && lost && now.timeIntervalSince(opened) < 15
         // The app's own rules for old timing.
         let old = snapshot.map { !$0.finished && ($0.stale || now.timeIntervalSince($0.asOf) > 90) } ?? false
+        let red = store.redFlag(at: now)
+        let unknown = !lost && store.overnightSession && red == nil
         return ScrollView {
             VStack(spacing: 14) {
                 HStack {
@@ -288,9 +299,19 @@ struct OvernightScreen: View {
                     .foregroundStyle(.red)
                     .multilineTextAlignment(.center)
                     .accessibilityElement(children: .combine)
+                } else if unknown {
+                    VStack(spacing: 4) {
+                        Label("FLAG UNKNOWN", systemImage: "questionmark.circle.fill").font(.tower(.title2, .black))
+                        Text("A red flag would not wake you. No recent word on the flag.")
+                            .font(.footnote)
+                    }
+                    .foregroundStyle(.red)
+                    .multilineTextAlignment(.center)
+                    .accessibilityElement(children: .combine)
                 }
                 if let snapshot {
-                    let faded = lost || old
+                    // A red the server still hears is current however long the timing has stood.
+                    let faded = lost || unknown || (old && red != true)
                     Text(snapshot.series + " · " + snapshot.event)
                         .font(.footnote)
                         .multilineTextAlignment(.center)

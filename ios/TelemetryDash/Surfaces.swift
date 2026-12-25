@@ -16,9 +16,13 @@ extension RaceSnapshot {
                             + (RaceClass(rawValue: car.classId)?.title ?? car.classId),
                         gap: car.classGap ?? "")
                 }
+            // "WeatherTech Championship - Race" is the race.
+            let name = session.session.components(separatedBy: " - ").last ?? session.session
             self.init(series: "IMSA", event: session.event, flag: flag, flagText: flag.title,
                       left: session.isFinished ? nil : session.remaining.flatMap(Self.left),
-                      cars: cars, asOf: session.updated, finished: session.isFinished, stale: store.liveKept)
+                      cars: cars, asOf: session.updated, finished: session.isFinished,
+                      finalOf: session.isFinished ? "\(name) · \(Self.day(session.updated))" : nil,
+                      stale: store.liveKept)
         } else {
             guard let timing = store.nascarTiming[store.series] else { return nil }
             let pins = store.nascarPins[store.series] ?? []
@@ -30,17 +34,29 @@ extension RaceSnapshot {
                           cars: order.rows.filter { pins.contains($0.carNumber) }
                               .map { Car(number: $0.carNumber, place: "P\($0.position)", gap: $0.gapToLeader) },
                           asOf: timing.asOf, finished: status.final,
+                          finalOf: status.final ? Self.finalLabel(status, order.mode) : nil,
                           stale: timing.cached == true || timing.problem != nil || !timing.running)
             } else if let results = timing.results {
                 self.init(series: series, event: results.raceName, flag: .checkered, flagText: "Final",
-                          left: results.date,
+                          left: nil,
                           cars: results.rows.filter { pins.contains($0.carNumber) }
                               .map { Car(number: $0.carNumber, place: "P\($0.position)", gap: "") },
-                          asOf: timing.asOf, finished: true, stale: false)
+                          asOf: timing.asOf, finished: true, finalOf: "Race · \(results.date)", stale: false)
             } else {
                 return nil
             }
         }
+    }
+
+    static func day(_ date: Date) -> String { date.formatted(.dateTime.month(.abbreviated).day()) }
+
+    /// The server's own name for a practice or qualifying, and the race's day. An older server
+    /// sends no day, and today's must not stand in for it.
+    static func finalLabel(_ status: NascarStatus, _ mode: String?) -> String {
+        let name = mode == "practice" ? status.statusLines.first?.label ?? "Practice" : "Race"
+        let date = status.raceDate.flatMap { try? Date($0, strategy: .iso8601.year().month().day()) }
+        let style = Date.FormatStyle(timeZone: .gmt).month(.abbreviated).day()
+        return "\(name) · \(date.map { $0.formatted(style) } ?? "date unknown")"
     }
 
     /// "09:42:16" as "9h 42m left".
@@ -79,6 +95,12 @@ extension RaceSnapshot.Flag {
 /// while it is on screen, and in the background while IMSA Radio plays.
 @MainActor
 final class Surfaces {
+    /// iOS ends an activity after eight hours and clears it away later. Only one that goes before
+    /// then, without having been seen to end, was swiped away.
+    static func swiped(_ state: ActivityState, started: Date?, at now: Date) -> Bool {
+        state == .dismissed && started.map { now.timeIntervalSince($0) < 8 * 3600 } ?? false
+    }
+
     private var written: RaceSnapshot?
     private var sent: (id: String, snapshot: RaceSnapshot)?
     private var polled = Date.distantPast
@@ -121,10 +143,14 @@ final class Surfaces {
 
     private func updateActivity(_ store: RaceStore, _ snapshot: RaceSnapshot?) {
         typealias Running = Activity<RaceActivityAttributes>
-        // Swiped away by hand: that switches it off rather than bringing it straight back.
-        if let sent, Running.activities.contains(where: { $0.id == sent.id && $0.activityState == .dismissed }) {
+        if let sent, let activity = Running.activities.first(where: { $0.id == sent.id }),
+           activity.activityState == .ended || activity.activityState == .dismissed {
+            // Forgotten once ended, so being cleared away afterwards isn't taken for a swipe.
             self.sent = nil
-            store.activityOn = false
+            // Swiped away by hand: that switches it off rather than bringing it straight back.
+            if Self.swiped(activity.activityState, started: activity.attributes.started, at: .now) {
+                store.activityOn = false
+            }
         }
         let running = Running.activities.filter { $0.activityState == .active || $0.activityState == .stale }
         guard store.activityOn else {
@@ -148,7 +174,8 @@ final class Surfaces {
         } else if UIApplication.shared.applicationState == .active, !snapshot.isOld(at: .now) {
             // iOS starts one only from the screen, and ends it after eight hours; this starts another.
             do {
-                let activity = try Running.request(attributes: RaceActivityAttributes(), content: content)
+                let activity = try Running.request(attributes: RaceActivityAttributes(started: .now),
+                                                   content: content)
                 sent = (activity.id, snapshot)
                 store.activityProblem = nil
             } catch {

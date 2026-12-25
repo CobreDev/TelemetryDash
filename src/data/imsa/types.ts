@@ -130,6 +130,8 @@ export interface ImsaLive {
   /** When IMSA last changed its file (epoch ms). */
   updatedAt: number;
   flag: string | null;
+  /** When IMSA last answered for `flag` (epoch ms); absent with no flag. */
+  flagHeardAt?: number;
   elapsed: string | null;
   remaining: string | null;
   cars: ImsaLiveCar[];

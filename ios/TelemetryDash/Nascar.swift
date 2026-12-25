@@ -107,6 +107,8 @@ struct NascarStatus: Codable {
     /// Epoch milliseconds, only while the session is running.
     let updatedAt: Double?
     let final: Bool
+    /// "2026-11-08"; older servers don't send it.
+    let raceDate: String?
 
     var flagTitle: String {
         switch flag {

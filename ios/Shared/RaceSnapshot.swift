@@ -16,12 +16,14 @@ nonisolated struct RaceSnapshot: Codable, Hashable, Sendable {
     var event: String
     var flag: Flag
     var flagText: String
-    /// "9h 42m left" or "23 laps to go"; a finished NASCAR race has its date.
+    /// "9h 42m left" or "23 laps to go".
     var left: String?
     var cars: [Car]
     /// When the server's data was current.
     var asOf: Date
     var finished: Bool
+    /// Which session and day a final result is from, "Race · Nov 8".
+    var finalOf: String?
     /// The app already counts it as old, whatever its age.
     var stale: Bool
 
@@ -41,7 +43,7 @@ nonisolated struct RaceSnapshot: Codable, Hashable, Sendable {
 
     /// "as of 2:14 AM", or "Last seen 2:14 AM" once it is old.
     func age(at now: Date, old: Bool) -> String {
-        if finished { return "Final" }
+        if finished { return ["Final", finalOf].compactMap { $0 }.joined(separator: " · ") }
         return "\(old ? "Last seen" : "as of") \(time(at: now))"
     }
 
@@ -55,4 +57,7 @@ nonisolated struct RaceSnapshot: Codable, Hashable, Sendable {
 
 nonisolated struct RaceActivityAttributes: ActivityAttributes {
     typealias ContentState = RaceSnapshot
+
+    /// When the app asked iOS for it; missing from ones started by earlier builds.
+    var started: Date?
 }
