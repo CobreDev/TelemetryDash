@@ -4,7 +4,7 @@ import { calendar, trackDate } from '../../src/data/imsa/calendar';
 import { easternToEpoch } from '../../src/data/nascar/feed';
 import { venueByName, venueByNascarId, type Venue } from '../../src/data/venues';
 import { buildWeather } from '../../src/data/weather';
-import { raceIsOver, seriesOf } from '../bundle';
+import { noRace, raceIsOver, scheduleDown, seriesOf } from '../bundle';
 import { nextRace } from '../sources/nascarReplay';
 import { forecast } from '../sources/weather';
 
@@ -19,15 +19,16 @@ async function answer(c: Context, venue: Venue | undefined, eventName: string, s
 export function weatherRoutes(api: Hono) {
   api.get('/series/weathertech/weather', (c) => {
     const event = calendar.find((e) => e.ends >= trackDate(Date.now(), e.zone));
-    if (!event) return c.json({ error: 'no upcoming event on the calendar' }, 404);
+    if (!event) return noRace(c, 'no upcoming event on the calendar');
     return answer(c, venueByName(event.track), event.name, Date.parse(`${event.starts}T12:00:00Z`));
   });
 
   api.get('/series/:id/weather', async (c) => {
     const s = seriesOf(c);
     if (!s) return c.json({ error: 'unknown series' }, 404);
-    const race = await nextRace(s.feedSeries, new Date(), raceIsOver).catch(() => undefined);
-    if (!race) return c.json({ error: 'no upcoming race on the schedule' }, 404);
+    const race = await nextRace(s.feedSeries, new Date(), raceIsOver).catch(() => null);
+    if (race === null) return scheduleDown(c);
+    if (!race) return noRace(c);
     const venue = (race.track_id === undefined ? undefined : venueByNascarId(race.track_id)) ?? venueByName(race.track_name);
     return answer(c, venue, race.race_name, easternToEpoch(race.race_date));
   });

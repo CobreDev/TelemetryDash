@@ -102,5 +102,8 @@ export const api = {
   laps: seriesGet<LapsView>('/laps'),
 };
 
+/** The server's "nothing scheduled", as opposed to a schedule it couldn't read. */
+export const isNoRace = (e: unknown) => e instanceof ApiError && (e.body as { code?: string } | null)?.code === 'no-race';
+
 export const isNoLive = (e: unknown): e is ApiError & { body: NoLiveSession } =>
   e instanceof ApiError && e.status === 409 && (e.body as NoLiveSession | null)?.error === 'no-live-session';

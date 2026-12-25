@@ -1,4 +1,4 @@
-import { api } from './api';
+import { api, isNoRace } from './api';
 import { etParts } from './NoLive';
 import { TrackLogo } from './TrackLogo';
 import { TvLogo } from './TvLogo';
@@ -9,9 +9,9 @@ import { useOnce } from './useOnce';
  * (logo, name, location) with start time, length and stages where the lap counter goes.
  */
 export function UpcomingHeader({ seriesId }: { seriesId: string }) {
-  const { data: race, failed } = useOnce(api.upcoming, seriesId);
+  const { data: race, failed, error } = useOnce(api.upcoming, seriesId);
 
-  if (failed) return <span className="race-location">No upcoming race on the schedule</span>;
+  if (failed) return <span className="race-location">{isNoRace(error) ? 'No upcoming race on the schedule' : 'Schedule unavailable'}</span>;
   if (!race) return null;
   const { day, time } = etParts(race.startsET);
   const length = [`${race.laps} laps`, race.miles ? `${race.miles} mi` : '', race.stageLaps.length ? `Stages ${race.stageLaps.join(' | ')}` : ''];

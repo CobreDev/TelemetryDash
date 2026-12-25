@@ -1,5 +1,5 @@
 import { easternToEpoch } from '../data/nascar/feed';
-import { api, isNoLive, type NoLiveSession } from './api';
+import { api, isNoLive, isNoRace, type NoLiveSession } from './api';
 import { CarNumber } from './CarNumber';
 import { countdown, NextUp, useNow } from './NextUp';
 import { clockET } from './time';
@@ -27,9 +27,9 @@ export function formatET(s: string): string {
 
 /** The series' next race with a countdown, from the schedule. */
 export function NascarNextUp({ seriesId, children }: { seriesId: string; children?: React.ReactNode }) {
-  const { data: race, failed } = useOnce(api.upcoming, seriesId);
+  const { data: race, failed, error } = useOnce(api.upcoming, seriesId);
   const now = useNow();
-  if (failed) return <NextUp kicker="Next race" title="No upcoming race on the schedule">{children}</NextUp>;
+  if (failed) return <NextUp kicker="Next race" title={isNoRace(error) ? 'No upcoming race on the schedule' : 'Schedule unavailable'}>{children}</NextUp>;
   if (!race) return <div className="next-up is-pending" aria-busy />;
   const at = noTime(race.startsET) ? null : easternToEpoch(race.startsET);
   return (

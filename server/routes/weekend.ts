@@ -7,12 +7,13 @@ import { buildResultsView, buildScheduleView } from '../../src/cards/weekend.mod
 import { tvNetwork } from '../../src/data/nascar/networks';
 import { trackLocation } from '../../src/data/nascar/tracks';
 import { etDateKey, homeSeries } from '../../src/data/nascar/weekend';
-import { getProfile, raceIsOver, seriesOf } from '../bundle';
+import { getProfile, noRace, raceIsOver, scheduleDown, seriesOf } from '../bundle';
 import { liveBundle, liveStatus } from '../sources/nascarLive';
 import { carBadge, lastRaceResults, nextRace, nextStarts, trackInfo, weekendRuns } from '../sources/nascarReplay';
 
 type Followed = NonNullable<ReturnType<typeof seriesOf>>;
-const upcomingRace = (s: Followed) => nextRace(s.feedSeries, new Date(), raceIsOver).catch(() => undefined);
+/** Null when the schedule couldn't be read; undefined when it has no race. */
+const upcomingRace = (s: Followed) => nextRace(s.feedSeries, new Date(), raceIsOver).catch(() => null);
 
 async function scheduleFor(s: Followed, race: NonNullable<Awaited<ReturnType<typeof nextRace>>>) {
   const runs = await weekendRuns(s.feedSeries, race).catch(() => undefined);
@@ -34,7 +35,8 @@ export function weekendRoutes(api: Hono) {
     const s = seriesOf(c);
     if (!s) return c.json({ error: 'unknown series' }, 404);
     const race = await upcomingRace(s);
-    if (!race) return c.json({ error: 'no upcoming race on the schedule' }, 404);
+    if (race === null) return scheduleDown(c);
+    if (!race) return noRace(c);
     const track = await trackInfo(race.track_id);
     const stageLaps = [race.stage_1_laps, race.stage_2_laps, race.stage_3_laps, race.stage_4_laps].filter((n): n is number => !!n && n > 0);
     return c.json({
@@ -56,7 +58,8 @@ export function weekendRoutes(api: Hono) {
     const s = seriesOf(c);
     if (!s) return c.json({ error: 'unknown series' }, 404);
     const race = await upcomingRace(s);
-    if (!race) return c.json({ error: 'no upcoming race on the schedule' }, 404);
+    if (race === null) return scheduleDown(c);
+    if (!race) return noRace(c);
     return c.json(await scheduleFor(s, race));
   });
 
@@ -65,7 +68,8 @@ export function weekendRoutes(api: Hono) {
     const s = seriesOf(c);
     if (!s) return c.json({ error: 'unknown series' }, 404);
     const race = await upcomingRace(s);
-    if (!race) return c.json({ error: 'no upcoming race on the schedule' }, 404);
+    if (race === null) return scheduleDown(c);
+    if (!race) return noRace(c);
     const view = await scheduleFor(s, race);
     // With no start time, give the date alone.
     const sessions = view.sessions.map(({ name, kind, startsAt, timed, watch }) => {
@@ -89,6 +93,7 @@ export function weekendRoutes(api: Hono) {
     const s = seriesOf(c);
     if (!s) return c.json({ error: 'unknown series' }, 404);
     const race = await upcomingRace(s);
+    if (race === null) return scheduleDown(c);
     if (!race) return c.json({ error: 'no-qualifying' }, 404);
     const chaseCars = await lastRaceResults(s.profile.id)
       .then(({ livePoints }) => new Set((livePoints ?? []).filter((d) => d.is_in_chase).map((d) => d.car_number)))

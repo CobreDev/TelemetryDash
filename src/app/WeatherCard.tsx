@@ -1,7 +1,7 @@
 // Weather at the track of the series' next event.
 import { Fragment, useEffect, useState } from 'react';
 import { weatherAge, type WeatherView } from '../data/weather';
-import { api, ApiError } from './api';
+import { api, isNoRace } from './api';
 import { useNow } from './NextUp';
 
 const REFRESH = 5 * 60_000;
@@ -15,8 +15,7 @@ export function WeatherCard({ seriesId }: { seriesId: string }) {
       (view) => { if (active) setState({ seriesId, view, receivedAt: Date.now(), failed: false }); },
       // Keep the last forecast on screen; its age says how old it is.
       (error) => {
-        // A 404 is the server saying there's no race to forecast for.
-        const missing = error instanceof ApiError && error.status === 404 ? 'No track weather yet.' : undefined;
+        const missing = isNoRace(error) ? 'No track weather yet.' : undefined;
         if (active) setState((last) => ({ ...(last.seriesId === seriesId ? last : {}), seriesId, failed: true, missing }));
       },
     );

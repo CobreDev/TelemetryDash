@@ -53,6 +53,10 @@ async function bundleFor(c: Context, profile: SeriesProfile): Promise<Bundle | R
   );
 }
 
+/** A real "nothing scheduled", which clients act on; the code tells it from a failure. */
+export const noRace = (c: Context, error = 'no upcoming race on the schedule') => c.json({ error, code: 'no-race' }, 404);
+export const scheduleDown = (c: Context) => c.json({ error: "couldn't reach NASCAR for the schedule", code: 'schedule-unavailable' }, 503);
+
 /** Wraps a series route: resolves the profile and its data, and maps failures to 503. */
 export const withBundle =
   (build: (c: Context, profile: SeriesProfile, b: Bundle) => Response | Promise<Response>) => async (c: Context) => {
