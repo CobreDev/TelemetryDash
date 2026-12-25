@@ -73,6 +73,7 @@ struct AlertSettingsSection: View {
         if store.alertsOn {
             if let topic = store.alertTopic {
                 VStack(alignment: .leading, spacing: 10) {
+                    if store.alertTopicChanged { TopicChangedNotice(store: store) }
                     Text("Alerts arrive in the free ntfy app, even with this app closed. In ntfy, tap + and subscribe to this topic. Keep it private.")
                         .font(.footnote)
                     Text(topic)
@@ -98,6 +99,19 @@ struct AlertSettingsSection: View {
         Binding { store.alertKinds.contains(kind) } set: { on in
             if on { store.alertKinds.insert(kind) } else { store.alertKinds.remove(kind) }
         }
+    }
+}
+
+/// Stays until it has been scrolled into view and then left.
+private struct TopicChangedNotice: View {
+    let store: RaceStore
+    @State private var seen = false
+
+    var body: some View {
+        Label("The ntfy topic has changed. Subscribe to the new one in ntfy.", systemImage: "exclamationmark.triangle.fill")
+            .font(.footnote.bold())
+            .onScrollVisibilityChange { if $0 { seen = true } }
+            .onDisappear { if seen { store.sawTopicChange() } }
     }
 }
 

@@ -54,6 +54,19 @@ struct NascarTests {
         #expect(store.alertsUnsent)
     }
 
+    @Test @MainActor func aNewTopicIsShownUntilSeen() throws {
+        let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        let store = RaceStore(defaults: defaults)
+        store.alertsOn = true
+        store.noteTopic("one")
+        #expect(!store.alertTopicChanged)
+        store.noteTopic("two")
+        store.noteTopic("two")
+        #expect(store.alertTopicChanged && RaceStore(defaults: defaults).alertTopicChanged)
+        store.sawTopicChange()
+        #expect(!RaceStore(defaults: defaults).alertTopicChanged)
+    }
+
     @Test @MainActor func theChosenSeriesSurvivesARelaunch() throws {
         let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
         let store = RaceStore(defaults: defaults)
@@ -189,6 +202,15 @@ struct NascarSaveWeekendTests {
                                                              get: FakeServer(missing: ["schedule"]).get)
         #expect(failure == nil && next.problem != nil)
         #expect(next.schedule?.raceName == "Daytona 500" && next.checked == held.checked)
+    }
+
+    @Test @MainActor func aServerThatSaysThereIsNoRaceIsBelieved() async {
+        let held = await RaceServer.nascarWeekend(.cup, after: NascarWeekend(), get: FakeServer().get).weekend
+        let (next, failure) = await RaceServer.nascarWeekend(.cup, after: held) { path in
+            guard path.hasSuffix("schedule") else { return try await FakeServer().get(path) }
+            return (Data(#"{"error":"none","code":"no-race"}"#.utf8), 404)
+        }
+        #expect(failure == nil && next.schedule == nil && next.problem == RaceServer.noRace && !next.unreachable)
     }
 
     @Test @MainActor func keptLiveQualifyingSaysSo() async {

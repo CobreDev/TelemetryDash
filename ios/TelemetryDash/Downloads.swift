@@ -201,23 +201,35 @@ extension RaceServer {
 /// Holds the screen on, and asks for a little time if the app is left, while a save runs.
 @MainActor
 final class SaveAwake {
-    private var background = UIBackgroundTaskIdentifier.invalid
+    private let background = BackgroundTime()
 
     init() {
         UIApplication.shared.isIdleTimerDisabled = true
-        background = UIApplication.shared.beginBackgroundTask(withName: "save") { [weak self] in
-            self?.endBackgroundTime()
-        }
+        background.begin("save")
     }
 
     func end() {
         UIApplication.shared.isIdleTimerDisabled = false
-        endBackgroundTime()
+        background.end()
+    }
+}
+
+/// A little time to finish if the app is left, given back when iOS says it has run out.
+@MainActor
+final class BackgroundTime {
+    private var task = UIBackgroundTaskIdentifier.invalid
+
+    /// Does nothing while time is already held.
+    func begin(_ name: String) {
+        guard task == .invalid else { return }
+        task = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
+            self?.end()
+        }
     }
 
-    private func endBackgroundTime() {
-        guard background != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(background)
-        background = .invalid
+    func end() {
+        guard task != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(task)
+        task = .invalid
     }
 }

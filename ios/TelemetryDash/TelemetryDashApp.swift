@@ -145,6 +145,10 @@ final class RaceStore {
     /// The ntfy topic the server publishes to.
     private(set) var alertTopic: String?
     private(set) var alertStatus: String?
+    /// Kept until the notice has been on screen, so a later send can't clear it unread.
+    private(set) var alertTopicChanged: Bool {
+        didSet { defaults.set(alertTopicChanged, forKey: Self.alertTopicChangedKey) }
+    }
     @ObservationIgnored private var alertSync: Task<Void, Never>?
     var timingConnected = true
     // Held here so the guide stays open when folding swaps the layout.
@@ -160,6 +164,7 @@ final class RaceStore {
     private static let alertKindsKey = "alertKinds"
     private static let alertsUnsentKey = "alertsUnsent"
     private static let alertTopicKey = "alertTopic"
+    private static let alertTopicChangedKey = "alertTopicChanged"
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard, bundled: [RaceWeekend] = [], radioStream: URL? = nil) {
@@ -171,6 +176,7 @@ final class RaceStore {
         self.radioStream = radioStream
         favorites = Set(defaults.stringArray(forKey: Self.favoritesKey) ?? [])
         alertsOn = defaults.bool(forKey: Self.alertsKey)
+        alertTopicChanged = defaults.bool(forKey: Self.alertTopicChangedKey)
         alertKinds = defaults.stringArray(forKey: Self.alertKindsKey)
             .map { Set($0.compactMap(AlertKind.init)) } ?? Set(AlertKind.allCases)
         for series in Series.allCases {
@@ -526,8 +532,9 @@ final class RaceStore {
             await previous?.value
             guard let server, defaults.object(forKey: Self.alertsKey) != nil else { return }
             // Keeps going if the phone is locked straight after a change.
-            let background = UIApplication.shared.beginBackgroundTask()
-            defer { UIApplication.shared.endBackgroundTask(background) }
+            let background = BackgroundTime()
+            background.begin("alerts")
+            defer { background.end() }
             let choices = alertsOn || alertsUnsent ? alertChoices : nil
             do {
                 let answer = try await server.alerts(choices)
@@ -544,13 +551,15 @@ final class RaceStore {
     }
 
     /// Another server has its own topic, which ntfy has to be told about.
-    private func noteTopic(_ topic: String) {
+    func noteTopic(_ topic: String) {
         let before = defaults.string(forKey: Self.alertTopicKey)
         defaults.set(topic, forKey: Self.alertTopicKey)
         alertTopic = topic
-        alertStatus = alertsOn && before != nil && before != topic
-            ? "The ntfy topic has changed. Subscribe to the new one in ntfy." : nil
+        if alertsOn, before != nil, before != topic { alertTopicChanged = true }
+        alertStatus = nil
     }
+
+    func sawTopicChange() { alertTopicChanged = false }
 
     func sendTestAlert() async {
         guard let server else { return }

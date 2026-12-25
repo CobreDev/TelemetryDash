@@ -46,7 +46,7 @@ final class Radio {
     /// Off in tests, which call `tick` themselves and leave the phone's audio alone.
     @ObservationIgnored private let live: Bool
     @ObservationIgnored private var observing = false
-    @ObservationIgnored private var background = UIBackgroundTaskIdentifier.invalid
+    @ObservationIgnored private let background = BackgroundTime()
 
     init(live: Bool = true, open: @escaping @MainActor (URL) -> (any RadioLink)? = { StreamLink($0) }) {
         self.live = live
@@ -131,7 +131,7 @@ final class Radio {
                 steady += 1
                 // Only a stream that holds for a while earns short waits again.
                 if steady >= 30 { attempts = 0 }
-                endBackgroundTime()
+                background.end()
                 if phase != .playing {
                     phase = .playing
                     publish()
@@ -187,7 +187,7 @@ final class Radio {
         link = nil
         attempts = 0
         phase = next
-        endBackgroundTime()
+        background.end()
         publish()
         if next == .stopped {
             clock?.cancel()
@@ -207,16 +207,8 @@ final class Radio {
 
     /// With the screen locked and no sound, iOS would suspend the app before the next try.
     private func holdBackgroundTime() {
-        guard live, background == .invalid else { return }
-        background = UIApplication.shared.beginBackgroundTask(withName: "radio") { [weak self] in
-            self?.endBackgroundTime()
-        }
-    }
-
-    private func endBackgroundTime() {
-        guard background != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(background)
-        background = .invalid
+        guard live else { return }
+        background.begin("radio")
     }
 
     // MARK: - Lock Screen, Control Center and the system's events
