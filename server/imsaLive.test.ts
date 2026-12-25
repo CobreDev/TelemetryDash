@@ -222,6 +222,32 @@ describe('IMSA live timing', () => {
     expect(restarted.flags().map((p) => p.flag)).toEqual(['red']);
   });
 
+  it('still refuses an older flag after a restart when the flag file had been out of reach', async () => {
+    const { feed, fetcher } = fakeFeed();
+    let failFlag = false;
+    const flaky = ((url: string, init: RequestInit) =>
+      failFlag && url.includes('SessionInfo') ? Promise.reject(new Error('timeout')) : fetcher(url, init)) as typeof fetch;
+    let clock = START + 1_000;
+    const collector = imsaCollector(flaky, () => clock);
+    feed.session = { R: 1, F: 'Red', TR: '00:30:00' };
+    feed.modified = clock = START + 20_000;
+    await collector.poll();
+    // The leaderboard carries on for longer than a flag is trusted.
+    failFlag = true;
+    feed.results = board([car(1, '023', { L: 302 })]);
+    feed.modified = clock = START + 120_000;
+    await collector.poll();
+    expect((await recorded()).at(-1).session).toBeNull();
+
+    failFlag = false;
+    feed.session = { R: 1, F: 'Green', TR: '00:31:00' };
+    feed.modified = START + 10_000;
+    const restarted = imsaCollector(flaky, () => clock);
+    await restarted.poll();
+    expect(restarted.current()?.flag).not.toBe('Green');
+    expect(restarted.flags().map((p) => p.flag)).toEqual(['red']);
+  });
+
   it('follows the flag while only the leaderboard fails, keeping the last board', async () => {
     const { feed, fetcher } = fakeFeed();
     let failBoard = false;

@@ -4,7 +4,8 @@ import SwiftUI
 import UIKit
 
 /// Rings once for each red flag. No reading (lost, old or unknown) isn't a cleared flag, and a
-/// red still out after a break may be a second one, which only the server's flag history can say.
+/// red still out at a later answer may be a second one, however soon that answer came: only the
+/// server's flag history can say.
 struct RedFlagWatch {
     struct Reading: Equatable {
         var red: Bool
@@ -16,8 +17,7 @@ struct RedFlagWatch {
     /// The red flag last known to be out; nil once another flag is seen.
     private var red: Reading?
     private var latest: Reading?
-    private var lapsed = false
-    /// A break in the readings during a red, not yet settled by the history.
+    /// A later answer under a red, not yet settled by the history.
     private(set) var unsure = false
 
     /// A red flag already out when the screen opens has been seen.
@@ -26,11 +26,7 @@ struct RedFlagWatch {
     }
 
     mutating func saw(_ reading: Reading?) -> Bool {
-        guard let reading else {
-            lapsed = true
-            return false
-        }
-        defer { lapsed = false }
+        guard let reading else { return false }
         guard reading.red else {
             red = nil
             unsure = false
@@ -42,9 +38,7 @@ struct RedFlagWatch {
             unsure = false
             return true
         }
-        // The server asks IMSA at least each minute, so a longer step is a break too.
-        if !reading.session.isEmpty, lapsed || reading.heard - held.heard > 90_000 { unsure = true }
-        if !unsure { red = reading }
+        if !reading.session.isEmpty, reading.heard > held.heard { unsure = true }
         return false
     }
 
@@ -56,7 +50,9 @@ struct RedFlagWatch {
               session.periods.last?.flag == "red" else { return false }
         red = latest
         unsure = false
-        return session.periods.contains { $0.flag != "red" && ($0.to ?? .infinity) > held.heard }
+        // One that began since this red was last heard. Its start, not its end: the end is this red's
+        // own start, which IMSA's clock may put a little after the server first heard it.
+        return session.periods.contains { $0.flag != "red" && $0.from >= held.heard }
     }
 }
 
@@ -287,7 +283,7 @@ struct OvernightScreen: View {
         warnings = found
     }
 
-    /// Right after a poll: a red still out after a break is checked against the flag history.
+    /// Right after a poll: a red still out is checked against the flag history.
     private func checkRed() async {
         if watch.saw(store.redReading(at: .now)) { ring("Red flag") }
         guard watch.unsure, let history = await store.flagHistory() else { return }

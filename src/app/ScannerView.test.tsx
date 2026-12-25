@@ -2,7 +2,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { parseCsv, type ScannerChannel } from '../data/scanner';
-import { ImportPanel, matches } from './ScannerView';
+import { followRow, ImportPanel, matches, openForm } from './ScannerView';
 import { VenueMapList } from './VenueMaps';
 
 const channel = (index: number, tag: string, car: string | null = null): ScannerChannel => ({
@@ -22,6 +22,14 @@ describe('the scanner screen', () => {
     expect(found('example')).toEqual([54]);
     expect(found('460.1')).toHaveLength(4);
     expect(found(' ')).toHaveLength(4);
+  });
+
+  it('keeps a switch turned while the form was open, unless the form changed it too', () => {
+    const was = { ...channel(1, 'Control'), priority: true };
+    const form = openForm(was, { ...was, index: '1' });
+    const row = { ...was, priority: false, lockout: true };
+    expect(followRow(form, row)).toMatchObject({ priority: false, lockout: true });
+    expect(followRow({ ...form, frequency: '461', lockout: true }, { ...row, lockout: false })).toMatchObject({ priority: false, lockout: true, frequency: '461' });
   });
 
   it('lists the lines an import would leave out before anything changes', () => {

@@ -64,10 +64,26 @@ interface Form {
 }
 const typed = ({ index, frequency, modulation, tag, delay, tone, lockout, priority }: Omit<Form, 'opened' | 'errors'>) =>
   JSON.stringify([index, frequency, modulation, tag, delay, tone, lockout, priority]);
-const openForm = (original: ScannerChannel | null, fields: Omit<Form, 'original' | 'opened' | 'errors'>): Form => {
+export const openForm = (original: ScannerChannel | null, fields: Omit<Form, 'original' | 'opened' | 'errors'>): Form => {
   const form = { original, ...fields };
   return { ...form, opened: typed(form), errors: {} };
 };
+
+/**
+ * The list's switches work while a form is open: a switch the form hasn't changed follows its row,
+ * so applying the form doesn't put the old setting back.
+ */
+export function followRow(form: Form, row: ScannerChannel): Form {
+  const was = form.original;
+  if (!was) return form;
+  const next = {
+    ...form,
+    original: row,
+    priority: form.priority === was.priority ? row.priority : form.priority,
+    lockout: form.lockout === was.lockout ? row.lockout : form.lockout,
+  };
+  return { ...next, opened: typed(form) === form.opened ? typed(next) : form.opened };
+}
 
 /** What the page is telling the owner beside Save. */
 type Message =
@@ -199,10 +215,16 @@ export function ScannerView({ entryList }: { entryList?: EntryList }) {
     focus('[data-undo]');
   }
 
+  function followList(list: ScannerChannel[]) {
+    const row = list.find(({ index }) => index === form?.original?.index);
+    if (form && row) setForm(followRow(form, row));
+  }
+
   function toggle(channel: ScannerChannel, field: 'priority' | 'lockout') {
     const on = !channel[field];
     const next = withChannel(draft, { ...channel, [field]: on });
     const before = field === 'priority' && on && draft.find((c) => c.priority && bankOf(c.index) === bankOf(channel.index));
+    followList(next);
     change(next, `${field === 'priority' ? 'Priority' : 'Lockout'} ${on ? 'on' : 'off'} for ${called(channel)}.${
       before ? ` ${called(before)} loses it.` : lostPriority(next, channel) ?? ''}`);
   }
@@ -211,6 +233,7 @@ export function ScannerView({ entryList }: { entryList?: EntryList }) {
     setDraft(before);
     // What's being typed stays, unless its channel has just gone.
     if (form?.original && !before.some(({ index }) => index === form.original?.index)) setForm(undefined);
+    else followList(before);
     setMessage(undefined);
     focus('[data-add]');
   }
@@ -321,9 +344,11 @@ export function ScannerView({ entryList }: { entryList?: EntryList }) {
 
   const withCars = new Set(draft.map(({ car }) => car));
   const missing = draft.length ? entryList?.entries.filter(({ number }) => !withCars.has(number)) ?? [] : [];
-  // The channel being edited stays in view whatever is searched for.
-  const shown = draft.filter((c) => c.index === form?.original?.index || (!bank || bankOf(c.index) === bank) && matches(c, query, entryOf(c)));
   const used = banks.filter((n) => draft.some((c) => bankOf(c.index) === n));
+  // With its button gone, an emptied bank would hide the rest with no way back.
+  const picked = used.length > 1 && used.includes(bank) ? bank : 0;
+  // The channel being edited stays in view whatever is searched for.
+  const shown = draft.filter((c) => c.index === form?.original?.index || (!picked || bankOf(c.index) === picked) && matches(c, query, entryOf(c)));
   const formProps = form && { form, setForm, list: draft, onDone: () => { if (applyForm()) closeForm(); }, onCancel: () => closeForm() };
 
   return <div className="scanner" ref={page}>
@@ -332,7 +357,7 @@ export function ScannerView({ entryList }: { entryList?: EntryList }) {
       <label>Find a channel
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Car number or name" />
       </label>
-      <button type="button" data-add onClick={() => add(bank)}>Add channel</button>
+      <button type="button" data-add onClick={() => add(picked)}>Add channel</button>
       <button type="button" onClick={() => picker.current?.click()}>Import CSV</button>
       <button type="button" disabled={busy || !draft.length} onClick={() => void download()}>{unsaved ? 'Save and download CSV' : 'Download CSV'}</button>
       <input ref={picker} type="file" accept=".csv,text/csv" hidden aria-label="Channel file"
@@ -354,8 +379,8 @@ export function ScannerView({ entryList }: { entryList?: EntryList }) {
     </section>}
 
     {used.length > 1 && <div className="imsa-class-filters" role="group" aria-label="Bank">
-      <button type="button" aria-pressed={!bank} onClick={() => setBank(0)}>All</button>
-      {used.map((n) => <button type="button" key={n} aria-pressed={bank === n} onClick={() => setBank(n)}>Bank {n}</button>)}
+      <button type="button" aria-pressed={!picked} onClick={() => setBank(0)}>All</button>
+      {used.map((n) => <button type="button" key={n} aria-pressed={picked === n} onClick={() => setBank(n)}>Bank {n}</button>)}
     </div>}
 
     {formProps && !formProps.form.original && <section className="scanner-box" aria-label="New channel"><ChannelForm {...formProps} /></section>}

@@ -36,7 +36,7 @@ Severity: **Race** (could mislead or miss something during the race), **Fix**, *
 
 | # | Sev | Where | What goes wrong | Fix wanted | Status |
 | --- | --- | --- | --- | --- | --- |
-| P1 | Race | Overnight.swift, server imsaLive.ts | A second red during a signal gap stays silent; a server restart during a red rings again | No session means unknown, not cleared; track session and red period, using the server's flag history after a gap | Fixed for IMSA: no session is unknown; after a break a red rings again only if the server’s flag history shows another flag since. A second red the server also missed stays quiet (OvernightTests.swift) |
+| P1 | Race | Overnight.swift, server imsaLive.ts | A second red during a signal gap stays silent; a server restart during a red rings again | No session means unknown, not cleared; track session and red period, using the server's flag history after a gap | Fixed for IMSA: no session is unknown; a red still out at a later answer, after a gap or not, rings again only if the server’s flag history shows another flag since. A second red the server also missed stays quiet (OvernightTests.swift) |
 | P2 | Fix | TelemetryDashApp.swift, WeekendFixtures.swift | Download time isn't counted, so old IMSA timing looks current and can trigger the alarm | Age from the request's start; drop very late answers | Open |
 | P3 | Fix | Overnight.swift, Nascar.swift, paceRankings.model.ts | NASCAR alarm rings on stopped timing and misses a red at a stage break | Raw flag from `/live`, same race and series, fresh and active only | Open |
 | P4 | Fix | WeakSignal.swift, TelemetryDashApp.swift | A slow Save weekend installs older timing over newer, ringing twice | Compare timestamps before installing each part | Open |

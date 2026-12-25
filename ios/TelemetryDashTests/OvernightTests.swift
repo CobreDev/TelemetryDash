@@ -58,6 +58,26 @@ struct OvernightTests {
         #expect(!watch.unsure && !saw(reading(true, heard: 920)))
     }
 
+    @Test func aSecondRedBetweenTwoCloseAnswersRings() throws {
+        var watch = RedFlagWatch(reading(false, heard: 10))
+        func saw(_ next: RedFlagWatch.Reading?) -> Bool { watch.saw(next) }
+        #expect(saw(reading(true, heard: 100)))
+        // One poll missed: the green and the second red both fall within thirty seconds.
+        #expect(!saw(reading(true, heard: 125)) && watch.unsure)
+        let rang = watch.confirm(try history([("red", 90, 105), ("green", 105, 115), ("red", 115, nil)]))
+        #expect(rang && !watch.unsure)
+    }
+
+    @Test func theSameRedStaysQuietWhenIMSAsClockRunsAhead() throws {
+        var watch = RedFlagWatch(reading(false, heard: 10))
+        func saw(_ next: RedFlagWatch.Reading?) -> Bool { watch.saw(next) }
+        #expect(saw(reading(true, heard: 100)))
+        #expect(!saw(reading(true, heard: 110)))
+        // The red's own start reads later than when the server first heard it.
+        let rang = watch.confirm(try history([("green", 0, 120), ("red", 120, nil)]))
+        #expect(!rang)
+    }
+
     @Test func theSameRedStaysQuietAfterABreak() throws {
         var watch = RedFlagWatch(reading(false, heard: 10))
         func saw(_ next: RedFlagWatch.Reading?) -> Bool { watch.saw(next) }

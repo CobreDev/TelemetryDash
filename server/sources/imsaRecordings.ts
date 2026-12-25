@@ -15,8 +15,11 @@ type Recording = ImsaRecordedRace & {
   source: { paths: string[]; from: number };
 };
 
-/** `at` is the newest file change; `boardAt` and `sessionAt` each file's, absent from older recordings. */
-export type Frame = { at: number; boardAt?: number; sessionAt?: number; results: FeedResults; session: FeedSession | null };
+/**
+ * `at` is the newest file change; `boardAt` and `sessionAt` each file's, absent from older recordings.
+ * `flagDated` is the newest flag file taken, kept while that file is out of reach and `session` null.
+ */
+export type Frame = { at: number; boardAt?: number; sessionAt?: number; flagDated?: number; results: FeedResults; session: FeedSession | null };
 
 /** A session's recordings share this name; each server run adds its own timestamp. */
 export const recordingName = (results: FeedResults) =>

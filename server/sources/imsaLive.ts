@@ -42,6 +42,10 @@ function feedFile<T>(name: string, now: () => number) {
   return {
     /** The last answer taken. */
     kept: () => last,
+    /** The newest Last-Modified taken, 0 if none. */
+    dated: () => newest,
+    /** Refuses answers older than this, from a recording that no longer holds the data. */
+    since(dated: number) { newest = Math.max(newest, dated); },
     /** Carries on from a recording: its data, and the file's own date where that was kept. */
     restore(data: T, modified: number, dated = 0) {
       last = { data, modified };
@@ -84,7 +88,7 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
   // A recording per server run: a write cut off by a restart can't spoil what comes after.
   const run = new Date(now()).toISOString().replace(/[^0-9]/g, '').slice(0, 14);
 
-  async function record(at: number, raw: { boardAt: number; sessionAt?: number; results: FeedResults; session: FeedSession | null }) {
+  async function record(at: number, raw: { boardAt: number; sessionAt?: number; flagDated?: number; results: FeedResults; session: FeedSession | null }) {
     const name = recordingName(raw.results);
     const dir = join(config.dataDir, 'imsa');
     await mkdir(dir, { recursive: true });
@@ -127,6 +131,7 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
       session.restore(info, sessionAt ?? at, sessionAt);
       lastSession = { data: info, modified: at, heardAt: at };
     }
+    session.since(latest.frame.flagDated ?? 0);
     changedAt = at;
     show(board, info, boardAt);
   }
@@ -201,7 +206,7 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
         }
         const active = now() - newest < ACTIVE_FOR;
         if (active && !empty && (board.changed || usable?.changed)) {
-          const raw = { boardAt: board.modified, sessionAt: usable?.modified, results: board.data, session: usable?.data ?? null };
+          const raw = { boardAt: board.modified, sessionAt: usable?.modified, flagDated: session.dated() || undefined, results: board.data, session: usable?.data ?? null };
           await record(newest, raw)
             .catch((e: Error) => console.warn(`IMSA recording failed: ${e.message}`));
         }
