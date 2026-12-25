@@ -14,8 +14,9 @@ Phase 2.
 The app is signed for the phone with a FlareStore distribution certificate (profile expires
 2027-11-03). The Apple account is free.
 
-- The profile covers one explicit app ID, so the app is re-signed under that ID. Widgets and Lock
-  Screen updates need a second signed piece (an extension), which may not work under it. Test first.
+- The profile covers one explicit app ID, so the app is re-signed as `app.ruby9664.cassava5788` and
+  the widget extension as `app.ruby9664.cassava5788.widget`, both with that profile. Tested on the
+  phone 2026-12-24: widgets, Lock Screen activity and an app group all work.
 - No push key is available, so the server can't send Apple notifications to a closed app. While IMSA
   Radio is playing the app stays running and can alert and update by itself. Alerts with the app
   closed go through the free ntfy app, via ntfy.sh.
@@ -50,7 +51,7 @@ A feature with no reliable source is reported and dropped or reduced, never fill
 | NASCAR 2027 schedule | Available from NASCAR's `cacher/2027/race_list_basic.json` |
 | IndyCar timing | Only unofficial and undocumented. Fragile |
 | IMSA recordings for stint checks | None on the Mac |
-| Widgets with FlareStore | Test app signs and installs; on-screen result pending |
+| Widgets with FlareStore | Work on the phone: Home Screen widget, Lock Screen activity, shared data |
 
 ## Phase 1: before the Roar (Sonnet 5.6 Medium)
 
