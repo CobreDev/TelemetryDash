@@ -52,6 +52,18 @@ Severity: **Race** (could mislead or miss something during the race), **Fix**, *
 | P14 | Minor | CatchUp.swift, TelemetryDashApp.swift | "Start over from now" can bring back the old comparison | Clear the departure snapshot and old flag history | Open |
 | P15 | Minor | RaceBrowser.swift, TimingTower.swift | A narrow Duo pane squeezes out driver names | Stacked row by available width | Open |
 
+## Still open after the re-check (December 25)
+
+Found in the fixes for S1 and P1 and not fixed yet.
+
+- **P1:** the alarm compares a flag's start by IMSA's clock with when the server heard the red by its
+  own. If IMSA's time reads earlier (clock behind, or a lagging IMSA server), a short green is missed
+  and the second red stays quiet (Overnight.swift). Fix wanted: compare server times only.
+- **S1:** on the first restart after upgrading, if the old version's last recorded frame had no flag,
+  an older green is still accepted (imsaLive.ts). Fix wanted: take the flag date from earlier frames.
+- **Scanner, minor:** after a switch is turned with a form open, Done can replace that switch's Undo
+  with one that changes nothing (ScannerView.tsx).
+
 ## Checked and fine
 
 A synthetic 24-hour race (60 cars, 8,640 updates) restored and replayed with no memory problem. No
