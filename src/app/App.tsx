@@ -10,6 +10,7 @@ import { ChaseTab } from './ChaseTab';
 import { CompareTab } from './CompareTab';
 import { FuelTab } from './FuelTab';
 import { ImsaDashboard } from './ImsaDashboard';
+import { mayLeave } from './leave';
 import { DataError } from './NoLive';
 import { OverviewTab } from './OverviewTab';
 import { PaceView } from './PaceView';
@@ -58,13 +59,14 @@ export function App() {
   const [body, setBody] = useState<BodyId>(() => bodyFromUrl() ?? (load(KEYS.body) === 'imsa' ? 'imsa' : 'nascar'));
   const [big, setBig] = useBigScreen(body);
   const chooseBody = (next: BodyId) => {
+    if (!mayLeave()) return;
     store(KEYS.body, next);
     setBody(next);
   };
 
   const controls = (
     <div className="bar-controls">
-      <button type="button" className="big-button" onClick={() => setBig(true)}>Big screen</button>
+      <button type="button" className="big-button" onClick={() => { if (mayLeave()) setBig(true); }}>Big screen</button>
       <BodySwitch body={body} onChange={chooseBody} />
     </div>
   );
