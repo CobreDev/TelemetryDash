@@ -9,9 +9,11 @@ struct NascarTimingScreen: View {
     var body: some View {
         RaceBrowser(title: "Timing", series: $store.series, path: $store.nascarTimingPath,
                     openSettings: openSettings) { mode, select in
-            RaceScroll {
+            // Redrawn each second so an old feed is marked old even when nothing new arrives.
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+            RaceScroll(spacing: 0, margin: 10) {
                 if let status = timing?.status, let order = timing?.order {
-                    live(status, order, mode: mode, select: select)
+                    live(status, order, at: context.date, mode: mode, select: select)
                 } else if let results = timing?.results {
                     finished(results, mode: mode, select: select)
                 } else if store.server == nil {
@@ -24,6 +26,7 @@ struct NascarTimingScreen: View {
                 }
             }
             .refreshable { await store.loadNascarTiming(store.series) }
+            }
         } detail: { number in
             if let row = timing?.order?.rows.first(where: { $0.carNumber == number }) {
                 DriverStats(row: row, title: "P\(row.position)", stats: stats(row), store: store)
@@ -45,82 +48,131 @@ struct NascarTimingScreen: View {
                ("Laps since pit", row.lapsSincePit), ("10-lap average", row.avgLap)]
     }
 
-    @ViewBuilder private func live(_ status: NascarStatus, _ order: NascarOrder, mode: RacePaneLayout.Mode,
-                                   select: @escaping (String) -> Void) -> some View {
-        // Redrawn each second so an old feed is marked old even when nothing new arrives.
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            let stale = timing?.problem != nil || (!status.final && timing?.isStale(at: context.date) == true)
-            EventHeader(label: stale ? "Last standings" : status.final ? "Final" : "Live",
-                        title: status.header.raceName) {
-                // A stopped race is old news but not a lost connection, so its flag still shows.
-                let lost = stale && timing?.running != false
-                Label(lost ? "Offline or stale" : status.flagTitle, systemImage: lost ? "wifi.slash" : "flag.fill")
-                    .font(.subheadline.bold())
-                Text(status.lapTitle).font(.headline.monospacedDigit())
-                if !status.final, let checked = timing?.checked {
-                    // A kept copy can be days old, so it carries its date.
-                    Text("Updated \((timing?.asOf ?? checked).formatted(date: stale ? .abbreviated : .omitted, time: .standard))")
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(RacePalette.quiet)
-                }
-            }
+    @ViewBuilder private func live(_ status: NascarStatus, _ order: NascarOrder, at now: Date,
+                                   mode: RacePaneLayout.Mode, select: @escaping (String) -> Void) -> some View {
+        let stale = timing?.problem != nil || (!status.final && timing?.isStale(at: now) == true)
+        // A stopped race is old news but not a lost connection, so its flag still shows.
+        let lost = stale && timing?.running != false
+        let practice = order.mode == "practice"
+        let figure = status.figure
+        // A kept copy can be days old, so it carries its date.
+        let updated = status.final ? nil : (timing?.checked).map { checked in
+            "Updated \((timing?.asOf ?? checked).formatted(date: stale ? .abbreviated : .omitted, time: .standard))"
         }
-        pinnedFirst(order.rows, rest: "Running order") { row in
-            driverRow(row, position: row.position, detail: "\(row.gapToLeader) · \(row.lastLap)",
-                      mode: mode, select: select)
+        let details = (figure == nil ? [status.lapTitle] : status.details) + [updated].compactMap { $0 }
+        ScoreHeader(label: stale ? "Last standings" : status.final ? "Final" : "Live", title: status.header.raceName,
+                    flag: TowerFlag(status.flag), band: lost ? "Offline or stale" : status.flagTitle, stale: stale,
+                    figure: figure?.value,
+                    figureLabel: figure.map { stale ? "\($0.label) · last seen" : $0.label },
+                    details: details)
+        let value = practice ? "To fastest" : "To leader"
+        tower(order.rows, list: "live", value: value, rest: "Running order", stale: stale) { line in
+            driverRow(line, position: line.row.position, stale: stale, mode: mode, select: select,
+                      detail: "\(practice ? "Best" : "Last") \(line.row.lastLap)",
+                      value: line.row.gapToLeader, caption: "",
+                      spoken: "\(line.row.gapToLeader == "Leader" ? "leader" : "\(value.lowercased()) \(line.row.gapToLeader)"), \(practice ? "best" : "last") lap \(line.row.lastLap)")
         }
     }
 
     @ViewBuilder private func finished(_ results: NascarResults, mode: RacePaneLayout.Mode,
                                        select: @escaping (String) -> Void) -> some View {
-        EventHeader(label: "Last race · \(results.date)", title: results.raceName) {
-            Text(results.venue).foregroundStyle(RacePalette.quiet)
-            Text(results.summary).font(.subheadline)
-        }
+        let old = timing?.problem != nil
+        ScoreHeader(label: "Last race · \(results.date)", title: results.raceName,
+                    flag: .checkered, band: old ? "Not updated" : "Final", stale: old,
+                    details: [results.venue, results.summary])
         if let problem = timing?.problem {
-            Label(problem, systemImage: "wifi.slash").font(.subheadline)
+            Label(problem, systemImage: "wifi.slash").font(.subheadline).padding(.top, 8)
         }
         if let timing {
-            AgeNote(what: "Results", date: timing.asOf, failed: timing.problem != nil)
+            AgeNote(what: "Results", date: timing.asOf, failed: timing.problem != nil).padding(.top, 8)
         }
-        pinnedFirst(results.rows, rest: "Results") { row in
-            driverRow(row, position: row.position, detail: "\(row.status) · \(row.points) pts",
-                      mode: mode, select: select)
+        tower(results.rows, list: "results", value: "Points", rest: "Results", stale: old) { line in
+            driverRow(line, position: line.row.position, stale: old, mode: mode, select: select,
+                      detail: line.row.status, value: line.row.points, caption: "pts",
+                      spoken: "\(line.row.status), \(line.row.points) points")
         }
     }
 
-    @ViewBuilder private func pinnedFirst<Row: NascarDriver>(
-        _ rows: [Row], rest: String, @ViewBuilder row: @escaping (Row) -> some View) -> some View {
-        let pins = store.nascarPins[store.series] ?? []
-        let pinned = rows.filter { pins.contains($0.carNumber) }
-        if !pinned.isEmpty {
-            Text("Pinned drivers").font(.headline).accessibilityAddTraits(.isHeader)
-            ForEach(pinned, id: \.carNumber, content: row)
-            Text(rest).font(.headline).accessibilityAddTraits(.isHeader)
+    @ViewBuilder private func tower<Row: NascarDriver>(
+        _ rows: [Row], list: String, value: String, rest: String, stale: Bool,
+        @ViewBuilder row: @escaping (NascarLine<Row>) -> some View) -> some View {
+        let lines = NascarLine.lines(rows, pins: store.nascarPins[store.series] ?? [], series: store.series, list: list)
+        if !lines.pinned.isEmpty {
+            TowerHeading(title: stale ? "Pinned drivers · last seen" : "Pinned drivers", value: value, symbol: "star.fill")
+            ForEach(lines.pinned, content: row)
         }
-        ForEach(rows.filter { !pins.contains($0.carNumber) }, id: \.carNumber, content: row)
+        TowerHeading(title: stale ? "\(rest) · last seen" : rest, value: value)
+        ForEach(lines.rest, content: row)
     }
 
-    @ViewBuilder private func driverRow(_ row: some NascarDriver & ChaseMarked, position: Int, detail: String,
-                                        mode: RacePaneLayout.Mode,
-                                        select: @escaping (String) -> Void) -> some View {
-        HStack(spacing: 4) {
-            Button {
-                select(row.carNumber)
-            } label: {
-                RaceRow {
-                    Text("\(position). #\(row.carNumber) \(row.name)").font(.headline)
-                    Text(detail)
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(RacePalette.quiet)
-                    if row.highlight { ChaseBadge() }
-                }
-            }
-            .buttonStyle(.plain)
-            .openRow(store.nascarTimingPath.last == row.carNumber, in: mode)
+    private func driverRow<Row: NascarDriver & ChaseMarked>(
+        _ line: NascarLine<Row>, position: Int, stale: Bool, mode: RacePaneLayout.Mode,
+        select: @escaping (String) -> Void, detail: String, value: String, caption: String,
+        spoken: String) -> some View {
+        let row = line.row
+        let label = [stale ? "Last seen" : nil, "Position \(position)", "car \(row.carNumber)", row.name, spoken,
+                     row.highlight ? "in the Chase" : nil].compactMap { $0 }.joined(separator: ", ")
+        return TowerRow(position: "\(position)", edge: row.highlight ? TowerFlag.amber : RacePalette.line,
+                        leaderFill: position == 1 && !stale ? (TowerFlag.amber, ink: .black) : nil,
+                        name: row.name, detail: detail, tag: row.highlight ? "Chase" : nil,
+                        value: value, caption: caption, stale: stale, pinned: line.pinned,
+                        open: store.nascarTimingPath.last == row.carNumber && mode != .single,
+                        label: label, select: { select(row.carNumber) }) {
+            ArtPlate(number: row.carNumber, store: store)
+        } pin: {
             PinButton(number: row.carNumber, store: store)
         }
-        Divider()
+    }
+}
+
+/// One line of the NASCAR tower. The id names the series and the list as well as the car: the
+/// lazy stack reuses a row view by id, so a bare car number left last results' rows standing,
+/// out of order, among the live ones.
+struct NascarLine<Row: NascarDriver>: Identifiable {
+    let id: String
+    let row: Row
+    let pinned: Bool
+
+    static func lines(_ rows: [Row], pins: Set<String>, series: Series,
+                      list: String) -> (pinned: [NascarLine], rest: [NascarLine]) {
+        let all = rows.map { row in
+            let pinned = pins.contains(row.carNumber)
+            return NascarLine(id: "\(series.rawValue)/\(list)/\(pinned ? "pin" : "row")/\(row.carNumber)",
+                              row: row, pinned: pinned)
+        }
+        return (all.filter(\.pinned), all.filter { !$0.pinned })
+    }
+}
+
+/// NASCAR's number art, with a thin halo so art drawn in the page's own color still reads.
+struct ArtPlate: View {
+    let number: String
+    let store: RaceStore
+    @Environment(\.colorScheme) private var colorScheme
+    @ScaledMetric(relativeTo: .headline) private var height: CGFloat = 28
+
+    var body: some View {
+        let halo = colorScheme == .dark ? Color.white.opacity(0.7) : .black.opacity(0.45)
+        NumberArt(number: number, store: store, height: height)
+            .minimumScaleFactor(0.6)
+            .lineLimit(1)
+            .shadow(color: halo, radius: 1)
+    }
+}
+
+extension NascarStatus {
+    /// The header's large figure: laps to go in a race. Practice and qualifying have none.
+    var figure: (value: String, label: String)? {
+        guard let progress else { return nil }
+        if final { return ("\(progress.lap)", "Laps run") }
+        return ("\(max(0, progress.totalLaps - progress.lap))", "Laps to go")
+    }
+
+    /// Beside the figure: the stage and the lap count.
+    var details: [String] {
+        guard let progress else { return [] }
+        let lap = "Lap \(progress.lap) of \(progress.totalLaps)"
+        return progress.stage.map { ["Stage \($0)", lap] } ?? [lap]
     }
 }
 
