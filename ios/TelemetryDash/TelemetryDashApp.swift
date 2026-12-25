@@ -151,6 +151,9 @@ final class RaceStore {
     }
     @ObservationIgnored private var alertSync: Task<Void, Never>?
     var timingConnected = true
+    /// When the server last answered a live timing poll.
+    private(set) var liveChecked: Date?
+    var showsOvernight = false
     /// The Lock Screen activity, when there is timing to put on it.
     var activityOn: Bool {
         didSet {
@@ -245,6 +248,7 @@ final class RaceStore {
         live = server.flatMap { keptLive($0) }
         liveKept = live != nil
         liveMisses = 0
+        liveChecked = nil
         carHistory = [:]
         seasonDate = nil
         seasonFailed = false
@@ -372,6 +376,7 @@ final class RaceStore {
         live = LiveFeed.following(live, with: feed, at: date)
         liveKept = false
         liveMisses = 0
+        liveChecked = date
         // Only a session with cars replaces the standings kept for no signal.
         if let server, feed.live?.cars.isEmpty == false {
             server.keep(data, at: server.folder().appending(path: "live.json"))
@@ -849,10 +854,13 @@ struct RaceDashboard: View {
             }
         }
         .task { await store.loadReminders() }
+        // A copy closed while dimmed puts the brightness back here.
+        .task { if !store.showsOvernight { ScreenDim.restore() } }
         .task { await surfaces.run(store) }
         // The last word to the widgets before iOS may suspend the app.
         .onChange(of: scenePhase) { surfaces.update(store) }
         .onChange(of: store.activityOn) { surfaces.update(store) }
+        .fullScreenCover(isPresented: $store.showsOvernight) { OvernightScreen(store: store) }
         // An alert change lost to a weak signal is sent again while the app is open.
         .task(id: scenePhase == .active) {
             while scenePhase == .active, !Task.isCancelled {
