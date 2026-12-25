@@ -45,6 +45,15 @@ struct NascarTests {
         #expect(RaceStore(defaults: defaults).alertKinds == [.red, .pit])
     }
 
+    @Test @MainActor func pinningWithAlertsOffSendsNothing() throws {
+        let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        let store = RaceStore(defaults: defaults)
+        store.favorites = ["31"]
+        #expect(!store.alertsUnsent)
+        store.alertsOn = true
+        #expect(store.alertsUnsent)
+    }
+
     @Test @MainActor func theChosenSeriesSurvivesARelaunch() throws {
         let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
         let store = RaceStore(defaults: defaults)

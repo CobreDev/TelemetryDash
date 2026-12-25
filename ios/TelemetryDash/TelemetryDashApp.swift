@@ -133,7 +133,7 @@ final class RaceStore {
         didSet {
             defaults.set(alertsOn, forKey: Self.alertsKey)
             alertStatus = nil
-            alertChoicesChanged()
+            sendAlertChoices()
         }
     }
     var alertKinds: Set<AlertKind> {
@@ -508,7 +508,12 @@ final class RaceStore {
     /// A change the server hasn't taken yet, kept so it can be sent after a lost signal.
     var alertsUnsent: Bool { defaults.bool(forKey: Self.alertsUnsentKey) }
 
+    /// Pins and kinds matter only while alerts are on; a device with them off says nothing.
     private func alertChoicesChanged() {
+        if alertsOn { sendAlertChoices() }
+    }
+
+    private func sendAlertChoices() {
         defaults.set(true, forKey: Self.alertsUnsentKey)
         Task { await syncAlerts() }
     }
