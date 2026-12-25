@@ -151,6 +151,14 @@ final class RaceStore {
     }
     @ObservationIgnored private var alertSync: Task<Void, Never>?
     var timingConnected = true
+    /// The Lock Screen activity, when there is timing to put on it.
+    var activityOn: Bool {
+        didSet {
+            defaults.set(activityOn, forKey: Self.activityKey)
+            activityProblem = nil
+        }
+    }
+    var activityProblem: String?
     // Held here so the guide stays open when folding swaps the layout.
     var showsGuide = false
     var guide: (url: URL, page: Int?)?
@@ -165,6 +173,7 @@ final class RaceStore {
     private static let alertsUnsentKey = "alertsUnsent"
     private static let alertTopicKey = "alertTopic"
     private static let alertTopicChangedKey = "alertTopicChanged"
+    private static let activityKey = "lockScreenActivity"
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard, bundled: [RaceWeekend] = [], radioStream: URL? = nil) {
@@ -176,6 +185,7 @@ final class RaceStore {
         self.radioStream = radioStream
         favorites = Set(defaults.stringArray(forKey: Self.favoritesKey) ?? [])
         alertsOn = defaults.bool(forKey: Self.alertsKey)
+        activityOn = defaults.bool(forKey: Self.activityKey)
         alertTopicChanged = defaults.bool(forKey: Self.alertTopicChangedKey)
         alertKinds = defaults.stringArray(forKey: Self.alertKindsKey)
             .map { Set($0.compactMap(AlertKind.init)) } ?? Set(AlertKind.allCases)
@@ -786,6 +796,7 @@ final class RaceStore {
 struct RaceDashboard: View {
     @State private var store: RaceStore
     @State private var showsSettings = false
+    @State private var surfaces = Surfaces()
     @State private var address = ""
     @Environment(\.scenePhase) private var scenePhase
 
@@ -838,6 +849,10 @@ struct RaceDashboard: View {
             }
         }
         .task { await store.loadReminders() }
+        .task { await surfaces.run(store) }
+        // The last word to the widgets before iOS may suspend the app.
+        .onChange(of: scenePhase) { surfaces.update(store) }
+        .onChange(of: store.activityOn) { surfaces.update(store) }
         // An alert change lost to a weak signal is sent again while the app is open.
         .task(id: scenePhase == .active) {
             while scenePhase == .active, !Task.isCancelled {
@@ -955,6 +970,20 @@ private struct SettingsScreen: View {
                     .font(.footnote)
             }
             if store.server != nil { AlertSettingsSection(store: store) }
+            PageHeading("Lock Screen and widgets")
+            Toggle("Lock Screen activity", isOn: $store.activityOn)
+                .padding(.leading, 17)
+                .padding(.trailing, 12)
+                .padding(.vertical, 10)
+                .panel(edge: RacePalette.line)
+            if let problem = store.activityProblem { Text(problem).font(.footnote) }
+            if AppGroup.container == nil {
+                Label("This install can't share data with its widgets.", systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote)
+            }
+            Text("The activity and the widgets update only while the app is open or IMSA Radio plays. They say when their data is old.")
+                .font(.footnote)
+                .foregroundStyle(RacePalette.quiet)
             if store.server == nil {
                 PageHeading("Timing demo")
                 Toggle("Simulated connection", isOn: $store.timingConnected)

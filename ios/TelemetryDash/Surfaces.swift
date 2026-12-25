@@ -1,0 +1,159 @@
+import ActivityKit
+import UIKit
+import WidgetKit
+
+extension RaceSnapshot {
+    /// What the sport on screen shows, or nil while it has nothing to show.
+    @MainActor init?(_ store: RaceStore) {
+        if store.series == .imsa {
+            guard let session = store.live?.live, !session.cars.isEmpty else { return nil }
+            let flag = Flag(TowerFlag(session.flag))
+            let cars = session.cars.filter { store.favorites.contains($0.number) }
+                .sorted { ($0.position ?? .max, $0.classPosition ?? .max) < ($1.position ?? .max, $1.classPosition ?? .max) }
+                .map { car in
+                    Car(number: car.number,
+                        place: (car.classPosition.map { "P\($0) " } ?? "")
+                            + (RaceClass(rawValue: car.classId)?.title ?? car.classId),
+                        gap: car.classGap ?? "")
+                }
+            self.init(series: "IMSA", event: session.event, flag: flag, flagText: flag.title,
+                      left: session.isFinished ? nil : session.remaining.flatMap(Self.left),
+                      cars: cars, asOf: session.updated, finished: session.isFinished, stale: store.liveKept)
+        } else {
+            guard let timing = store.nascarTiming[store.series] else { return nil }
+            let pins = store.nascarPins[store.series] ?? []
+            let series = "NASCAR \(store.series.title)"
+            if let status = timing.status, let order = timing.order {
+                let flag = Flag(TowerFlag(status.flag))
+                self.init(series: series, event: status.header.raceName, flag: flag, flagText: status.flagTitle,
+                          left: status.final ? nil : status.figure.map { "\($0.value) laps to go" },
+                          cars: order.rows.filter { pins.contains($0.carNumber) }
+                              .map { Car(number: $0.carNumber, place: "P\($0.position)", gap: $0.gapToLeader) },
+                          asOf: timing.asOf, finished: status.final,
+                          stale: timing.cached == true || timing.problem != nil || !timing.running)
+            } else if let results = timing.results {
+                self.init(series: series, event: results.raceName, flag: .checkered, flagText: "Final",
+                          left: results.date,
+                          cars: results.rows.filter { pins.contains($0.carNumber) }
+                              .map { Car(number: $0.carNumber, place: "P\($0.position)", gap: "") },
+                          asOf: timing.asOf, finished: true, stale: false)
+            } else {
+                return nil
+            }
+        }
+    }
+
+    /// "09:42:16" as "9h 42m left".
+    static func left(_ remaining: String) -> String? {
+        let parts = remaining.split(separator: ":").map { Int($0) }
+        guard parts.count == 3, let hours = parts[0], let minutes = parts[1] else { return nil }
+        return hours > 0 ? "\(hours)h \(minutes)m left" : "\(minutes)m left"
+    }
+}
+
+extension RaceSnapshot.Flag {
+    init(_ flag: TowerFlag) {
+        self = switch flag {
+        case .green: .green
+        case .yellow: .yellow
+        case .red: .red
+        case .white: .white
+        case .checkered: .checkered
+        case .none: .none
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .green: "Green flag"
+        case .yellow: "Caution"
+        case .red: "Red flag"
+        case .white: "White flag"
+        case .checkered: "Checkered flag"
+        case .none: "No flag"
+        }
+    }
+}
+
+/// Keeps the widgets and the Lock Screen activity up with the app, for as long as iOS runs it:
+/// while it is on screen, and in the background while IMSA Radio plays.
+@MainActor
+final class Surfaces {
+    private var written: RaceSnapshot?
+    private var sent: (id: String, snapshot: RaceSnapshot)?
+    private var polled = Date.distantPast
+
+    func run(_ store: RaceStore) async {
+        while !Task.isCancelled {
+            // The screens stop asking once they're gone; the radio keeps the app awake to ask here.
+            if UIApplication.shared.applicationState == .background, store.radio.isOn, store.series == .imsa,
+               Date.now.timeIntervalSince(polled) >= 10 {
+                polled = .now
+                await store.pollLive()
+            }
+            update(store)
+            try? await Task.sleep(for: .seconds(2))
+        }
+    }
+
+    func update(_ store: RaceStore) {
+        let snapshot = RaceSnapshot(store)
+        if let snapshot, written.map(snapshot.differs) ?? true {
+            written = snapshot
+            AppGroup.write(snapshot)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+        updateActivity(store, snapshot)
+    }
+
+    // An activity can't be handed to another task, so these find it again by id.
+    nonisolated private static func update(_ id: String, _ content: ActivityContent<RaceSnapshot>) {
+        Task { await Activity<RaceActivityAttributes>.activities.first { $0.id == id }?.update(content) }
+    }
+
+    nonisolated private static func end(_ id: String, _ content: ActivityContent<RaceSnapshot>?,
+                                        _ policy: ActivityUIDismissalPolicy) {
+        Task {
+            await Activity<RaceActivityAttributes>.activities.first { $0.id == id }?
+                .end(content, dismissalPolicy: policy)
+        }
+    }
+
+    private func updateActivity(_ store: RaceStore, _ snapshot: RaceSnapshot?) {
+        typealias Running = Activity<RaceActivityAttributes>
+        // Swiped away by hand: that switches it off rather than bringing it straight back.
+        if let sent, Running.activities.contains(where: { $0.id == sent.id && $0.activityState == .dismissed }) {
+            self.sent = nil
+            store.activityOn = false
+        }
+        let running = Running.activities.filter { $0.activityState == .active || $0.activityState == .stale }
+        guard store.activityOn else {
+            sent = nil
+            for activity in running { Self.end(activity.id, nil, .immediate) }
+            return
+        }
+        guard let snapshot else { return }
+        let content = ActivityContent(state: snapshot,
+                                      staleDate: snapshot.finished ? nil
+                                          : snapshot.asOf.addingTimeInterval(RaceSnapshot.freshFor))
+        if snapshot.finished {
+            sent = nil
+            for activity in running {
+                Self.end(activity.id, content, .after(.now.addingTimeInterval(3600)))
+            }
+        } else if let activity = running.first {
+            guard sent?.id != activity.id || sent.map({ snapshot.differs(from: $0.snapshot) }) ?? true else { return }
+            sent = (activity.id, snapshot)
+            Self.update(activity.id, content)
+        } else if UIApplication.shared.applicationState == .active, !snapshot.isOld(at: .now) {
+            // iOS starts one only from the screen, and ends it after eight hours; this starts another.
+            do {
+                let activity = try Running.request(attributes: RaceActivityAttributes(), content: content)
+                sent = (activity.id, snapshot)
+                store.activityProblem = nil
+            } catch {
+                store.activityProblem = "iOS wouldn't start it. Check that Live Activities are on in Settings."
+            }
+        }
+    }
+}

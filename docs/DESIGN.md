@@ -283,6 +283,21 @@ look the same. A row is never shorter than 29 stage pixels; cars that don't fit 
   else the last race (how a car finished if it wasn't running at the end). IMSA adds the last
   recorded class winners.
 
+## Widgets and Lock Screen activity (iPhone)
+
+Home Screen (small, medium) and Lock Screen (rectangular, inline) widgets, and a Lock Screen
+activity switched on in Settings. All show what the app last saved for the sport on screen: flag,
+time or laps left, up to three pinned cars, and the clock time of the data.
+
+- They change only while the app is open or IMSA Radio is playing. Widgets don't fetch.
+- Data 90 seconds old reads **Last seen** with its time, and the flag turns gray. A finished race
+  reads **Final** and doesn't age.
+- **Time left** is a fixed figure as of that time, not a running countdown.
+- iOS starts an activity only from the open app and ends it after 8 hours; opening the app starts
+  another. Swiping it away switches it off.
+- The app and widgets share an app group read from the signing profile, so a re-signed copy works
+  with whatever group its signer allows (`Shared/AppGroup.swift`).
+
 ## IMSA car pages
 
 Live, entry-list, archive and recorded cars share one layout. From 1060 px it is two columns: the
