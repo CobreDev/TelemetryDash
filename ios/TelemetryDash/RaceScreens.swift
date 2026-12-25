@@ -21,6 +21,9 @@ struct RaceSchedule: View {
                 } else {
                     EmptyPanel(title: "No upcoming race", symbol: "calendar")
                 }
+                if store.server != nil {
+                    RaceWeekStrip(path: store.schedulePath, mode: mode, select: select)
+                }
                 CalendarRow(store: store, path: store.schedulePath, mode: mode, select: select)
                 ConditionsRows(store: store, path: store.schedulePath, mode: mode, select: select)
                 PageHeading("Season")
@@ -47,6 +50,8 @@ struct RaceSchedule: View {
                 WatchScreen(store: store)
             } else if selected == "calendar" {
                 CalendarScreen(store: store)
+            } else if let selected, RaceWeekDetail.handles(selected) {
+                RaceWeekDetail(path: selected, store: store)
             } else if let weekend = weekends.first(where: { $0.id == selected ?? store.upcoming()?.id }) {
                 // With nothing chosen, the second pane shows the next weekend.
                 WeekendDetail(weekend: weekend, store: store) { store.browse(weekend) }

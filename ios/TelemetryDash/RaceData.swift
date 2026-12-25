@@ -112,6 +112,9 @@ extension RaceServer {
                                 race: session?.race ?? race, session: session)
             } else if status == 409, refusal?.error == "no-live-session" {
                 next = RaceCard(checked: .now, none: try JSONDecoder().decode(NoSession.self, from: data).text)
+            } else if status == 404, refusal?.code == "no-race", let error = refusal?.error {
+                // "No upcoming race" and "no recording of the finish" are answers.
+                next = RaceCard(checked: .now, none: error.prefix(1).uppercased() + error.dropFirst() + ".")
             } else if status == 404, refusal?.error == "not a race" {
                 next = RaceCard(checked: .now, race: race, none: "For races only.")
             } else {
@@ -194,9 +197,22 @@ struct RaceDataStrip: View {
     let select: (String) -> Void
 
     var body: some View {
+        StripButtons(items: RaceData.allCases.map { (path: $0.path, title: $0.title) }, open: open,
+                     name: "Race data", select: select)
+    }
+}
+
+/// One scrolling line of buttons that open a screen each.
+struct StripButtons: View {
+    let items: [(path: String, title: String)]
+    let open: String?
+    let name: String
+    let select: (String) -> Void
+
+    var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 6) {
-                ForEach(RaceData.allCases, id: \.self) { screen in
+                ForEach(items, id: \.path) { screen in
                     let chosen = open == screen.path
                     Button { select(screen.path) } label: {
                         Text(screen.title)
@@ -217,7 +233,7 @@ struct RaceDataStrip: View {
         }
         .scrollIndicators(.hidden)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Race data")
+        .accessibilityLabel(name)
     }
 }
 

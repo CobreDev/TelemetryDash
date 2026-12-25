@@ -21,3 +21,33 @@ struct BattleTests {
         #expect(feed.board(for: .imsa, at: received)?.event == nil)
     }
 }
+
+struct RaceDayTests {
+    static let preview = #"""
+        {"seriesId":"weathertech","name":"Rolex 24 at Daytona","venue":"Daytona","location":null,"date":"2027-01-30","startsAt":null,"facts":[{"label":"Length","value":"24 hours"}],"sessions":[{"name":"Race","date":"2027-01-30","startsAt":1801420800000,"watch":null}],"groups":[{"title":"Class winners in 2026","classId":"","rows":[{"label":"2026","number":"7","name":"Penske","value":"GTP"}]}],"notes":[]}
+        """#
+    static let recap = #"""
+        {"seriesId":"cup","name":"A 400","venue":"Phoenix","date":"2026-11-08","official":false,"facts":[],"groups":[{"title":"Order at the last lap","classId":"","rows":[{"label":"1","number":"19","name":"Chase Briscoe","value":""}]}],"notes":["n"]}
+        """#
+
+    @Test func previewAndRecapDecode() throws {
+        #expect(try decode(RacePreview.self, Self.preview).sessions.first?.watch == nil)
+        #expect(try !decode(RaceRecap.self, Self.recap).official)
+        #expect(RaceDayText.start("2027-01-30", nil).hasSuffix("Time TBA"))
+        #expect(RaceDayText.start("2027-01-30", 1_801_420_800_000).hasSuffix("ET"))
+    }
+
+    @Test @MainActor func noRaceIsAnAnswerAndALostServerKeepsTheOldOneMarked() async throws {
+        let read = await RaceServer.card("p", after: RaceCard<RaceRecap>(), race: nil) { _ in
+            (Data(Self.recap.utf8), 200)
+        }
+        #expect(!read.isKept(at: .now))
+        #expect(read.isKept(at: .now + 700))
+        let lost = await RaceServer.card("p", after: read, race: nil) { _ in throw URLError(.timedOut) }
+        #expect(lost.value?.name == "A 400" && lost.isKept(at: .now))
+        let none = await RaceServer.card("p", after: read, race: nil) { _ in
+            (Data(#"{"error":"no finished race yet","code":"no-race"}"#.utf8), 404)
+        }
+        #expect(none.value == nil && none.none == "No finished race yet.")
+    }
+}
