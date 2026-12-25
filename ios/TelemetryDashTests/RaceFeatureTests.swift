@@ -78,3 +78,61 @@ struct ReplayTests {
         #expect(await RaceServer.keptReplay(file)?.replay.frames.count == 1)
     }
 }
+
+struct MyDriverTests {
+    private func series(_ id: String, position: Int) -> String {
+        #"{"seriesId":"\#(id)","label":"\#(id)","number":"5","team":null,"standing":{"position":\#(position),"points":900,"after":"A 400","date":"2026-11-08"},"last":null,"next":null}"#
+    }
+
+    private func answer(_ blocks: [String], unknown: [String] = [], unavailable: [String] = []) throws -> FollowedAnswer {
+        let drivers = blocks.isEmpty ? "[]"
+            : #"[{"id":"kyle-larson","name":"Kyle Larson","series":[\#(blocks.joined(separator: ","))]}]"#
+        let list = { (ids: [String]) in "[" + ids.map { "\"\($0)\"" }.joined(separator: ",") + "]" }
+        return try decode(FollowedAnswer.self,
+                          #"{"drivers":\#(drivers),"unknown":\#(list(unknown)),"unavailable":\#(list(unavailable))}"#)
+    }
+
+    @Test func aSeriesThatCannotBeReadKeepsItsEarlierFiguresAndTheirDate() throws {
+        let first = Date(timeIntervalSince1970: 1_000), later = first + 3_600
+        var book = DriverBook()
+        book.take(try answer([series("cup", position: 1), series("weathertech", position: 2)]), at: first)
+        book.take(try answer([series("weathertech", position: 3)], unavailable: ["cup"]), at: later)
+        let held = try #require(book.held["kyle-larson"])
+        #expect(held.checked == later)
+        #expect(held.driver.series.first { $0.seriesId == "cup" }?.keptFrom == first)
+        #expect(held.driver.series.first { $0.seriesId == "weathertech" }?.standing?.position == 3)
+        // Twice over, it still says when it was first read.
+        book.take(try answer([series("weathertech", position: 3)], unavailable: ["cup"]), at: later + 60)
+        #expect(book.held["kyle-larson"]?.driver.series.first { $0.seriesId == "cup" }?.keptFrom == first)
+    }
+
+    @Test func anUnknownDriverIsForgottenOnlyWhenEverySeriesWasRead() throws {
+        var book = DriverBook()
+        book.take(try answer([series("cup", position: 1)]), at: .now)
+        book.take(try answer([], unknown: ["kyle-larson"], unavailable: ["cup"]), at: .now)
+        #expect(book.held["kyle-larson"] != nil && book.unknown.isEmpty)
+        book.take(try answer([], unknown: ["kyle-larson"]), at: .now)
+        #expect(book.held["kyle-larson"] == nil && book.unknown == ["kyle-larson"])
+    }
+
+    @Test func searchFindsNamesHoweverTheyArePunctuatedAndByNumber() {
+        let driver = DriverSummary(id: "aj", name: "A.J. Allmendinger", series: [.init(seriesId: "cup", number: "16")])
+        #expect(driver.matches("aj all") && driver.matches("#16") && driver.matches("16"))
+        #expect(!driver.matches("1") && !driver.matches("  "))
+    }
+
+    @Test @MainActor func followedDriversSurviveARelaunchAndStopAtTheServersLimit() throws {
+        let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        let store = RaceStore(defaults: defaults)
+        for number in 0..<40 { store.toggleFollowing("d\(number)") }
+        #expect(store.followed.count == 30)
+        store.toggleFollowing("d0")
+        #expect(RaceStore(defaults: defaults).followed.first == "d1")
+    }
+
+    @Test func aQueryStaysAQuery() throws {
+        let server = try #require(RaceServer("example.local:8097"))
+        #expect(server.url("drivers/follow", query: [URLQueryItem(name: "ids", value: "a,b")]).absoluteString
+            .hasSuffix("/api/v1/drivers/follow?ids=a,b"))
+    }
+}

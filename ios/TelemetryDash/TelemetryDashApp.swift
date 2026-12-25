@@ -79,6 +79,13 @@ final class RaceStore {
     var nascarTimingPath: [String] = []
     /// The closest fights, as last read.
     var battles: BattlesFeed?
+    /// Followed driver ids, in the order followed. One list for both sports.
+    var followed: [String] {
+        didSet { defaults.set(followed, forKey: Self.followedKey) }
+    }
+    var driverList: DriverList?
+    var driverBook: DriverBook?
+    var driverProblem: String?
     /// The race data views read so far, each a `RaceCard`.
     var raceCards: [String: Any] = [:]
     /// Track weather and where to watch, for every series.
@@ -121,7 +128,7 @@ final class RaceStore {
     let radio = Radio()
     private let bundled: (weekends: [RaceWeekend], radio: URL?)
     var schedulePath: [String] = []
-    var carsPath: [CarEntry] = []
+    var carsPath: [CarsRoute] = []
     var timingPath: [CarEntry] = []
     var query = ""
     var timingClass: RaceClass?
@@ -188,6 +195,7 @@ final class RaceStore {
     private static let alertTopicKey = "alertTopic"
     private static let alertTopicChangedKey = "alertTopicChanged"
     private static let activityKey = "lockScreenActivity"
+    private static let followedKey = "followedDrivers"
     let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard, bundled: [RaceWeekend] = [], radioStream: URL? = nil) {
@@ -198,6 +206,7 @@ final class RaceStore {
         weekends = bundled
         self.radioStream = radioStream
         favorites = Set(defaults.stringArray(forKey: Self.favoritesKey) ?? [])
+        followed = defaults.stringArray(forKey: Self.followedKey) ?? []
         alertsOn = defaults.bool(forKey: Self.alertsKey)
         activityOn = defaults.bool(forKey: Self.activityKey)
         alertTopicChanged = defaults.bool(forKey: Self.alertTopicChangedKey)
@@ -240,6 +249,9 @@ final class RaceStore {
         nascarDriversPath = []
         raceCards = [:]
         battles = nil
+        driverList = nil
+        driverBook = nil
+        driverProblem = nil
         // What this server last sent for NASCAR, never as live until it answers again.
         for series in Series.allCases where series != .imsa {
             nascar[series] = server?.kept(series, "weekend.json")

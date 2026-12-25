@@ -327,6 +327,12 @@ extension RaceWeekend {
     }
 }
 
+/// What the Cars list opens.
+enum CarsRoute: Hashable {
+    case car(CarEntry)
+    case myDrivers
+}
+
 struct RaceCars: View {
     let weekend: RaceWeekend
     let archive: RaceWeekend?
@@ -340,6 +346,9 @@ struct RaceCars: View {
             if weekend.entries.isEmpty {
                 RaceScroll(spacing: 8, margin: 10) {
                     WeekendHeader(weekend: weekend)
+                    MyDriversRow(store: store, open: store.carsPath.last == .myDrivers && mode != .single) {
+                        select(.myDrivers)
+                    }
                     EmptyPanel(title: "No entry list or spotter guide yet", symbol: "car")
                     SeasonAge(what: "Entry list", store: store)
                     if let archive {
@@ -364,6 +373,11 @@ struct RaceCars: View {
                                 .font(.tower(.title2, .black))
                                 .accessibilityAddTraits(.isHeader)
                             SeasonAge(what: "Entry list", store: store)
+                        }
+                    }
+                    if !compactSearch, store.query.isEmpty {
+                        MyDriversRow(store: store, open: store.carsPath.last == .myDrivers && mode != .single) {
+                            select(.myDrivers)
                         }
                     }
                     SearchField(prompt: "Car number, team, or driver", text: $store.query,
@@ -398,7 +412,10 @@ struct RaceCars: View {
                 }
             }
         } detail: { selected in
-            if let car = selected ?? weekend.entries.first(where: { store.favorites.contains($0.number) }) {
+            let chosen: CarEntry? = if case .car(let car) = selected { car } else { nil }
+            if selected == .myDrivers {
+                MyDriversScreen(store: store)
+            } else if let car = chosen ?? weekend.entries.first(where: { store.favorites.contains($0.number) }) {
                 CarDetail(car: car, weekend: weekend, store: store)
             } else if !weekend.entries.isEmpty {
                 ContentUnavailableView("Choose a car", systemImage: "car")
@@ -409,11 +426,11 @@ struct RaceCars: View {
     }
 
     private func grid(_ cars: [CarEntry], mode: RacePaneLayout.Mode,
-                      select: @escaping (CarEntry) -> Void) -> some View {
+                      select: @escaping (CarsRoute) -> Void) -> some View {
         PictureGrid(minimum: 160) {
             ForEach(cars) { car in
                 CarCard(car: car, weekend: weekend, archive: archive, store: store,
-                        open: store.carsPath.last == car && mode != .single) { select(car) }
+                        open: store.carsPath.last == .car(car) && mode != .single) { select(.car(car)) }
                     .keepsPlace(car.id)
             }
         }

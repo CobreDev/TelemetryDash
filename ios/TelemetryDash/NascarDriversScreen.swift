@@ -5,6 +5,9 @@ struct NascarDriversScreen: View {
     @Bindable var store: RaceStore
     let openSettings: () -> Void
 
+    /// My drivers in the path, apart from car numbers.
+    private static let mine = "my-drivers"
+
     private var drivers: [any NascarDriver] {
         let timing = store.nascarTiming[store.series]
         let rows: [any NascarDriver] = timing?.order?.rows ?? timing?.results?.rows ?? []
@@ -17,6 +20,9 @@ struct NascarDriversScreen: View {
             RaceScroll(spacing: 8, margin: 10, remember: store.scrollMemory("drivers")) {
                 let all = drivers
                 if all.isEmpty {
+                    MyDriversRow(store: store, open: store.nascarDriversPath.last == Self.mine && mode != .single) {
+                        select(Self.mine)
+                    }
                     if store.server == nil {
                         EmptyPanel(title: "No server", symbol: "network.slash",
                                    message: "Add your server in Settings to see NASCAR.")
@@ -28,6 +34,9 @@ struct NascarDriversScreen: View {
                 } else {
                     if let timing = store.nascarTiming[store.series] {
                         AgeNote(what: "Drivers", date: timing.asOf, failed: timing.problem != nil)
+                    }
+                    MyDriversRow(store: store, open: store.nascarDriversPath.last == Self.mine && mode != .single) {
+                        select(Self.mine)
                     }
                     SearchField(prompt: "Car number or driver", text: $store.nascarQuery, identifier: "driver-search")
                     let query = store.nascarQuery.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -48,7 +57,9 @@ struct NascarDriversScreen: View {
         } detail: { selected in
             let pins = store.nascarPins[store.series] ?? []
             let number = selected ?? drivers.first(where: { pins.contains($0.carNumber) })?.carNumber
-            if let driver = drivers.first(where: { $0.carNumber == number }) {
+            if selected == Self.mine {
+                MyDriversScreen(store: store)
+            } else if let driver = drivers.first(where: { $0.carNumber == number }) {
                 DriverStats(row: driver, store: store)
             } else {
                 ContentUnavailableView("Choose a driver", systemImage: "person")
