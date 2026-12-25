@@ -1,0 +1,70 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { app } from './app';
+import { config } from './config';
+
+const pdf = Buffer.from('%PDF-1.7 ' + 'x'.repeat(5000) + ' %%EOF');
+let dir: string;
+const realDir = config.dataDir;
+beforeAll(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'td-guides-'));
+  config.dataDir = dir;
+  await mkdir(join(dir, 'imsa', 'guides', 'test-2027'), { recursive: true });
+  await writeFile(join(dir, 'imsa', 'guides', 'test-2027', 'guide.pdf'), pdf);
+});
+afterAll(async () => { config.dataDir = realDir; await rm(dir, { recursive: true, force: true }); });
+
+const url = '/api/v1/series/weathertech/guides/test-2027/guide.pdf';
+const get = (headers: Record<string, string> = {}, method = 'GET') => app.request(url, { method, headers });
+const bytes = async (res: Response) => Buffer.from(await res.arrayBuffer());
+
+describe('guide PDF', () => {
+  it('sends the whole file, saying it can be resumed', async () => {
+    const res = await get({ 'Accept-Encoding': 'gzip' });
+    expect(res.status).toBe(200);
+    expect(Object.fromEntries(res.headers)).toMatchObject({ 'content-type': 'application/pdf', 'content-length': String(pdf.length), 'accept-ranges': 'bytes' });
+    expect(res.headers.get('etag')).toBeTruthy();
+    expect(res.headers.get('last-modified')).toBeTruthy();
+    expect(await bytes(res)).toEqual(pdf);
+  });
+
+  it('answers HEAD without a body', async () => {
+    const res = await get({}, 'HEAD');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-length')).toBe(String(pdf.length));
+    expect((await bytes(res)).length).toBe(0);
+  });
+
+  it('sends the part asked for', async () => {
+    for (const [range, start, end] of [['bytes=10-19', 10, 19], ['bytes=4000-', 4000, pdf.length - 1], ['bytes=-100', pdf.length - 100, pdf.length - 1], ['bytes=5000-999999', 5000, pdf.length - 1]] as const) {
+      const res = await get({ Range: range });
+      expect(res.status, range).toBe(206);
+      expect(res.headers.get('content-range')).toBe(`bytes ${start}-${end}/${pdf.length}`);
+      expect(res.headers.get('content-length')).toBe(String(end - start + 1));
+      expect(await bytes(res)).toEqual(pdf.subarray(start, end + 1));
+    }
+  });
+
+  it('refuses a range past the end and ignores ones it cannot read', async () => {
+    const past = await get({ Range: `bytes=${pdf.length}-` });
+    expect(past.status).toBe(416);
+    expect(past.headers.get('content-range')).toBe(`bytes */${pdf.length}`);
+    for (const range of ['bytes=20-10', 'bytes=0-1,5-6', 'items=0-1', 'bytes=-']) expect((await get({ Range: range })).status, range).toBe(200);
+  });
+
+  it('resumes only the same file (If-Range)', async () => {
+    const first = await get({}, 'HEAD');
+    for (const validator of [first.headers.get('etag')!, first.headers.get('last-modified')!]) {
+      expect((await get({ Range: 'bytes=10-', 'If-Range': validator })).status).toBe(206);
+    }
+    const changed = await get({ Range: 'bytes=10-', 'If-Range': '"other"' });
+    expect(changed.status).toBe(200);
+    expect(await bytes(changed)).toEqual(pdf);
+  });
+
+  it('404s a guide that is not there', async () => {
+    expect((await app.request('/api/v1/series/weathertech/guides/none/guide.pdf')).status).toBe(404);
+  });
+});
