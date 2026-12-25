@@ -6,10 +6,14 @@ below, which apply until the window closes.
 
 ## Who does the work until Saturday 04:00
 
+The extra spending goes on the **personal Claude account**. Codex is used sparingly, to protect
+its limits.
+
 | Job | Model | Effort |
 | --- | --- | --- |
 | Building (one iPhone builder, one web and server builder) | Claude Opus 5.6 | Extra high |
-| Outside review and bug hunts | Codex Astra (GPT-6.3) | High to extra high |
+| Bug hunts, extra reviews, research and wave designs (several at once, read-only) | Claude Opus 5.6 | Extra high |
+| Required outside review only, one per finished chunk | Codex Sol (GPT-6.2) | Medium |
 | Test and build runs, merging | the main thread | |
 
 After 04:00 the normal routing in `AGENTS.md` returns. Nothing is pushed or merged without a yes.
@@ -56,7 +60,7 @@ B1 and B2 go in alongside wave 8. IndyCar is dropped if its unofficial feed is n
 Position estimates are always labelled as estimates.
 
 ### D. Hardening, with whatever time is left
-1. Bug hunt over the whole branch, split into server, web, iPhone, by Codex Astra.
+1. Bug hunt over the whole branch, split into server, web, iPhone, by Claude.
 2. A made-up and a recorded race run end to end: alerts, widgets, overnight wake, catch me up.
 3. Weak signal and Airplane Mode pass on the saved weekend; server restart in mid-race.
 4. Every screen looked at on iPhone and iPhone Duo, with large text.
