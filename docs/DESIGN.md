@@ -538,7 +538,14 @@ What changed since the last look: pinned cars first, then the flags, then the cl
 The venue's own PDFs, never in git or the image. Put them in
 `DATA_DIR/imsa/maps/<track>-<year>/<name>.pdf` (e.g. `daytona-2026/facility.pdf`), where the year
 is the map's. Save weekend keeps the newest one for that weekend's track, and the screen says which
-year's map it is.
+year's map it is, and that dates printed on it are that year's.
+
+- **Contents:** the pages whose text has a line starting with "»", by page number, read from the PDF
+  itself. Titles in capitals become sentence case, keeping names (`MapPage.names`). Pages with no
+  title aren't listed, and a PDF with none has no list.
+- **Reading a map:** one page at a time, fitted to the screen and again after a rotation; swipe
+  sideways for the next, pinch to zoom. Each page of IMSA's team maps is an 11-megapixel photo
+  (about 40 MB in memory), so pages aren't stacked in one long scroll.
 
 ## IMSA car pages
 
