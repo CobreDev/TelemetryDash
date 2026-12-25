@@ -185,11 +185,19 @@ extension FlagHistory {
         let lines = periods.enumerated().compactMap { index, period -> FlagLine? in
             let from = local(period.from)
             let to = period.to.map(local)
-            if let to, to <= since { return nil }
-            var detail = to.map { "\(time(from)) to \(time($0)) · \(max(1, Int($0.timeIntervalSince(from) / 60))) min" }
+            // Set when nothing was seen after this one until the next.
+            var unseen: Date?
+            if let to, index + 1 < periods.count, periods[index + 1].gapBefore {
+                let next = local(periods[index + 1].from)
+                if next > to { unseen = next }
+            }
+            if let to, (unseen ?? to) <= since { return nil }
+            let atLeast = unseen == nil ? "" : "at least "
+            var detail = to.map { "\(time(from)) to \(time($0)) · \(atLeast)\(max(1, Int($0.timeIntervalSince(from) / 60))) min" }
                 ?? "since \(time(from))"
             if from <= since { detail += " · was already out" }
             if period.gapBefore { detail += " · may have begun earlier" }
+            if let to, let unseen { detail += " · not seen from \(time(to)) to \(time(unseen))" }
             return FlagLine(id: index, title: Self.title(period.flag), detail: detail)
         }
         let first = periods.first.map { local($0.from) }

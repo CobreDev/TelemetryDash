@@ -14,12 +14,70 @@ struct RaceCard<Value: Codable>: Codable {
     var problem: String?
     /// Read back from the phone and not yet replaced by the server.
     var cached: Bool?
+    /// Which session the server built the value from; older servers don't say.
+    var session: CardSession?
 
     /// A finished race doesn't age; a running one does after 90 seconds without an answer.
     func isOld(at now: Date, running: Bool) -> Bool {
         problem != nil || cached == true || (running && now.timeIntervalSince(checked ?? .distantPast) > 90)
     }
+
+    /// The Timing tab has moved on to a race this copy isn't of.
+    func isAnotherRace(_ timing: NascarTiming?) -> Bool {
+        guard let race, let current = timing?.status?.header.raceName else { return false }
+        return race != current
+    }
+
+    /// The one answer for the header and every row.
+    func isStale(at now: Date, timing: NascarTiming?) -> Bool {
+        if problem != nil || cached == true || isAnotherRace(timing) { return true }
+        let unfinished = timing?.status?.final == false
+        switch session?.state {
+        case "final", "ended": return false
+        case "stopped": return true
+        case "live":
+            return (session?.age ?? 0) + now.timeIntervalSince(checked ?? .distantPast) > 90
+                || (unfinished && timing?.isStale(at: now) == true)
+        default:
+            return isOld(at: now, running: unfinished && timing?.running == true)
+                || (unfinished && timing?.isStale(at: now) == true)
+        }
+    }
+
+    /// When the figures were current: by NASCAR's feed, not by when the server last answered.
+    func figuresDate(_ timing: NascarTiming?) -> Date? {
+        if let session { return checked?.addingTimeInterval(-session.age) }
+        guard let checked, let timing, timing.status?.final == false, !isAnotherRace(timing) else { return checked }
+        return min(checked, timing.asOf)
+    }
+
+    /// The header's small label and flag band. A session is only called what something says it is.
+    func heading(at now: Date, timing: NascarTiming?) -> (label: String, band: String) {
+        let status = isAnotherRace(timing) ? nil : timing?.status
+        if isStale(at: now, timing: timing) {
+            return ("", session?.state == "stopped" ? "Feed stopped" : "Out of date")
+        }
+        switch session?.state ?? status.map({ $0.final ? "final" : "live" }) {
+        case "live": return ("Live", status?.flagTitle ?? "Live")
+        case "final": return ("Final", status?.flagTitle ?? "Finished")
+        case "ended": return ("", "Session ended")
+        default: return ("", "Session not confirmed")
+        }
+    }
 }
+
+/// The server's name for the session a view was built from.
+struct CardSession: Codable, Equatable {
+    let race: String
+    /// Practice or qualifying's own name; nil for a race.
+    let run: String?
+    /// "live", "stopped", "ended" or "final".
+    let state: String
+    /// Seconds old the figures were when the server answered.
+    let age: Double
+}
+
+private struct Labelled: Decodable { let session: CardSession? }
 
 /// The server's "nothing on track" answer.
 private struct NoSession: Decodable {
@@ -44,7 +102,9 @@ extension RaceServer {
             let (data, status) = try await get(path)
             let refusal = refusal(data)
             if status == 200 {
-                next = RaceCard(value: try JSONDecoder().decode(Value.self, from: data), checked: .now, race: race)
+                let session = try? JSONDecoder().decode(Labelled.self, from: data).session
+                next = RaceCard(value: try JSONDecoder().decode(Value.self, from: data), checked: .now,
+                                race: session?.race ?? race, session: session)
             } else if status == 409, refusal?.error == "no-live-session" {
                 next = RaceCard(checked: .now, none: try JSONDecoder().decode(NoSession.self, from: data).text)
             } else if status == 404, refusal?.error == "not a race" {
@@ -166,6 +226,8 @@ struct RaceCardScreen<Value: Codable, Top: View, Content: View>: View {
     /// Under `series/{id}/`.
     let endpoint: String
     var every: TimeInterval = 15
+    /// Says so instead of drawing when the server's view is of practice or qualifying.
+    var racesOnly = false
     @ViewBuilder var top: Top
     @ViewBuilder let content: (Value, _ stale: Bool) -> Content
 
@@ -173,31 +235,35 @@ struct RaceCardScreen<Value: Codable, Top: View, Content: View>: View {
 
     private var path: String { "series/\(store.series.rawValue)/\(endpoint)" }
     private var timing: NascarTiming? { store.nascarTiming[store.series] }
-    private var running: Bool { timing?.status?.final == false && timing?.running == true }
+    private var running: Bool {
+        store.card(path, as: Value.self).session?.state == "live"
+            || (timing?.status?.final == false && timing?.running == true)
+    }
 
     var body: some View {
-        RaceScroll(spacing: 8, margin: 10) {
-            PageHeading(title)
-            top
-            if store.server == nil {
-                EmptyPanel(title: "No server", symbol: "network.slash",
-                           message: "Add your server in Settings to see NASCAR.")
-            } else {
-                // Redrawn each second so an old copy is marked old even when nothing new arrives.
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    VStack(alignment: .leading, spacing: 8) {
-                        header(store.card(path, as: Value.self), at: context.date)
-                    }
-                }
-                let card = store.card(path, as: Value.self)
-                if let value = card.value {
-                    content(value, card.isOld(at: .now, running: running) || isAnotherRace(card))
-                } else if let none = card.none {
-                    EmptyPanel(title: "Nothing to show", symbol: "flag.slash", message: none)
-                } else if let problem = card.problem {
-                    EmptyPanel(title: "Not read yet", symbol: "wifi.slash", message: problem)
+        // Redrawn each second so header and rows are marked old together, even when nothing arrives.
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            RaceScroll(spacing: 8, margin: 10) {
+                PageHeading(title)
+                top
+                if store.server == nil {
+                    EmptyPanel(title: "No server", symbol: "network.slash",
+                               message: "Add your server in Settings to see NASCAR.")
                 } else {
-                    ProgressView("Loading…").frame(maxWidth: .infinity)
+                    let card = store.card(path, as: Value.self)
+                    let stale = card.isStale(at: context.date, timing: timing)
+                    if card.value != nil { header(card, at: context.date, stale: stale) }
+                    if racesOnly, card.session?.run != nil {
+                        EmptyPanel(title: "Nothing to show", symbol: "flag.slash", message: "For races only.")
+                    } else if let value = card.value {
+                        content(value, stale)
+                    } else if let none = card.none {
+                        EmptyPanel(title: "Nothing to show", symbol: "flag.slash", message: none)
+                    } else if let problem = card.problem {
+                        EmptyPanel(title: "Not read yet", symbol: "wifi.slash", message: problem)
+                    } else {
+                        ProgressView("Loading…").frame(maxWidth: .infinity)
+                    }
                 }
             }
         }
@@ -215,22 +281,18 @@ struct RaceCardScreen<Value: Codable, Top: View, Content: View>: View {
         await store.loadCard(path, as: Value.self, race: timing?.status?.header.raceName)
     }
 
-    private func isAnotherRace(_ card: RaceCard<Value>) -> Bool {
-        guard let race = card.race, let current = timing?.status?.header.raceName else { return false }
-        return race != current
-    }
-
-    @ViewBuilder private func header(_ card: RaceCard<Value>, at now: Date) -> some View {
-        if card.value != nil {
-            let status = isAnotherRace(card) ? nil : timing?.status
-            let stale = card.isOld(at: now, running: running) || isAnotherRace(card)
-                || (status != nil && status?.final == false && timing?.isStale(at: now) == true)
-            let band = stale ? "Out of date" : status?.flagTitle ?? "Last race"
-            ScoreHeader(label: stale ? "" : status?.final == false ? "Live" : "Final",
+    @ViewBuilder private func header(_ card: RaceCard<Value>, at now: Date, stale: Bool) -> some View {
+        let status = card.isAnotherRace(timing) ? nil : timing?.status
+        let heading = card.heading(at: now, timing: timing)
+        let ended = card.session?.state == "ended"
+        VStack(alignment: .leading, spacing: 8) {
+            ScoreHeader(label: heading.label,
                         title: card.race ?? status?.header.raceName ?? store.series.title,
-                        flag: status.map { TowerFlag($0.flag) } ?? .none, band: band, stale: stale,
-                        details: [status?.lapTitle].compactMap { $0 })
-            AgeNote(what: "Figures", date: card.checked, failed: stale, reason: card.problem, marked: true)
+                        flag: ended ? .none : status.map { TowerFlag($0.flag) } ?? .none,
+                        band: heading.band, stale: stale,
+                        details: [card.session?.run, ended ? nil : status?.lapTitle].compactMap { $0 })
+            AgeNote(what: "Figures", date: card.figuresDate(timing), failed: stale, reason: card.problem,
+                    marked: true)
         }
     }
 }

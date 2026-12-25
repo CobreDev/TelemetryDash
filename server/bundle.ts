@@ -24,6 +24,31 @@ export function seriesOf(c: Context): { profile: SeriesProfile; feedSeries: numb
 }
 
 export const isLive = (b: Bundle): b is LiveBundle => 'live' in b;
+
+/** Which session a data view was built from, so an ended or held one is never taken for another. */
+export interface SessionLabel {
+  race: string;
+  /** Practice or qualifying's own name; null for a race. */
+  run: string | null;
+  /** `stopped`: a race whose feed isn't moving. `ended`: a practice or qualifying that's done. */
+  state: 'live' | 'stopped' | 'ended' | 'final';
+  /**
+   * Seconds old the figures are: since NASCAR last answered, or once it's stopped or ended,
+   * since its feed last moved. An age, so the client's clock doesn't matter.
+   */
+  age: number;
+}
+
+export function sessionLabel(b: Bundle, status = liveStatus(), now = Date.now()): SessionLabel {
+  const race = b.race.race_name;
+  if (!isLive(b)) return { race, run: null, state: 'final', age: 0 };
+  const run = b.isRace ? null : b.runName;
+  if (b.isRace && b.over) return { race, run, state: 'final', age: 0 };
+  const moving = !!status?.active && !b.over;
+  const state = moving ? 'live' : b.isRace ? 'stopped' : 'ended';
+  const at = moving ? status.polledAt || status.dataAt : status?.dataAt || b.updatedAt;
+  return { race, run, state, age: Math.max(0, Math.round((now - at) / 1000)) };
+}
 export const raceLength = (b: Bundle) => b.race.actual_laps ?? b.race.scheduled_laps;
 
 /** The collector saw the finish, or (it wasn't recording that race) 5 hours have passed. */

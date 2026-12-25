@@ -33,11 +33,23 @@ describe('IMSA flag periods', () => {
     expect(flags.periods().map((p) => [p.flag, p.gapBefore])).toEqual([['green', true], ['yellow', true]]);
   });
 
-  it('does not show an outage as one unbroken flag', () => {
+  it('does not show an outage as one unbroken flag, or claim the unseen time', () => {
     const flags = flagTracker();
     flags.observe(results, flag('Green'), 0);
+    flags.observe(results, flag('Green'), 1_000, 10_000);
     flags.observe(results, flag('Green'), 3 * FLAG_GAP);
-    expect(flags.periods().map((p) => [p.flag, p.gapBefore])).toEqual([['green', true], ['green', true]]);
+    expect(flags.periods()).toEqual([
+      { flag: 'green', from: 0, to: 10_000, gapBefore: true },
+      { flag: 'green', from: 3 * FLAG_GAP, to: null, gapBefore: true },
+    ]);
+  });
+
+  it('starts an unchanged flag file again from when it was next heard', () => {
+    const flags = flagTracker();
+    flags.observe(results, flag('Green'), 0);
+    flags.observe(results, flag('Green'), 0, 60_000);
+    flags.observe(results, flag('Green'), 0, 3 * FLAG_GAP);
+    expect(flags.periods().map((p) => [p.from, p.to])).toEqual([[0, 60_000], [3 * FLAG_GAP, null]]);
   });
 
   it('is served before the IMSA catch-all', async () => {

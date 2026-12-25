@@ -52,14 +52,28 @@ struct SeasonCalendar: Codable {
     var events: [Event]
     /// Series whose schedule the server couldn't read.
     let unavailable: [String]
+    /// When the server last gave the races held for those series.
+    var kept: [String: Date]?
 
     /// A series the server couldn't read this time keeps the races already held.
-    func keeping(_ held: SeasonCalendar?) -> SeasonCalendar {
+    func keeping(_ held: SeasonCalendar?, from date: Date?) -> SeasonCalendar {
         guard let held, !unavailable.isEmpty else { return self }
         var next = self
-        next.events += held.events.filter { unavailable.contains($0.seriesId) }
+        let races = held.events.filter { unavailable.contains($0.seriesId) }
+        next.events += races
+        // Races kept twice over keep the date they were first read.
+        next.kept = Dictionary(Set(races.map(\.seriesId)).compactMap { id in
+            (held.kept?[id] ?? date).map { (id, $0) }
+        }, uniquingKeysWith: { first, _ in first })
         next.events.sort { ($0.date, $0.startsAt ?? 0) < ($1.date, $1.startsAt ?? 0) }
         return next
+    }
+
+    /// The series the server couldn't read, each with the age of any races still shown for it.
+    func describe(_ missing: [String], now: Date = .now) -> String {
+        missing.map { id in
+            Self.title(id) + (kept?[id].map { " (list updated \(Stamp.text($0, now: now)))" } ?? "")
+        }.joined(separator: ", ")
     }
 
     static func title(_ series: String) -> String {
@@ -133,7 +147,7 @@ private struct EventEditor: UIViewControllerRepresentable {
 extension RaceServer {
     static func calendar(after held: RaceCard<SeasonCalendar>, get: RaceGet) async -> RaceCard<SeasonCalendar> {
         var next = await card("calendar", after: held, race: nil, get: get)
-        if next.problem == nil { next.value = next.value?.keeping(held.value) }
+        if next.problem == nil { next.value = next.value?.keeping(held.value, from: held.checked) }
         return next
     }
 
@@ -141,6 +155,14 @@ extension RaceServer {
     func calendarFileURL(_ series: String) -> URL {
         let file = base.appending(path: "api/v1/calendar.ics")
         return series == "all" ? file : file.appending(queryItems: [URLQueryItem(name: "series", value: series)])
+    }
+
+    /// Opening the file over http imports it once; webcal is what Calendar subscribes to.
+    func calendarSubscribeURL(_ series: String) -> URL {
+        let file = calendarFileURL(series)
+        var parts = URLComponents(url: file, resolvingAgainstBaseURL: false)
+        parts?.scheme = "webcal"
+        return parts?.url ?? file
     }
 }
 
@@ -210,16 +232,18 @@ struct CalendarScreen: View {
         .frame(minHeight: 44)
         if let value = card.value {
             let old = card.problem != nil || card.cached == true
-            AgeNote(what: "Calendar", date: card.checked, failed: old, reason: card.problem)
             let missing = value.unavailable.filter { series == "all" || $0 == series }
+            // One series shown from a kept list is as old as that list.
+            let held = value.kept?[series]
+            AgeNote(what: "Calendar", date: held ?? card.checked, failed: old || held != nil, reason: card.problem)
             if !missing.isEmpty {
-                NoteLine("Schedule unavailable: \(missing.map(SeasonCalendar.title).joined(separator: ", ")).")
+                NoteLine("Schedule unavailable: \(value.describe(missing)).")
             }
             let events = value.events.filter { series == "all" || $0.seriesId == series }
             if events.isEmpty, missing.isEmpty { NoteLine("No races published yet.") }
             if !events.isEmpty, missing.isEmpty {
                 Button("Subscribe in Calendar", systemImage: "calendar.badge.plus") {
-                    openURL(server.calendarFileURL(series))
+                    openURL(server.calendarSubscribeURL(series))
                 }
                 .font(.tower(.headline, .bold))
                 .frame(minHeight: 44)

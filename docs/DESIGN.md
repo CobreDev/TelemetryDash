@@ -205,6 +205,8 @@ contents line up with the centered page under it.
   - Each finished stage gets a **Stage N winner** entry listing every point scorer.
   - The **Checkered flag** goes on the last lap.
   - No entry is made for a flag change right after a recording gap.
+- **IMSA flag history gaps:** a period before a gap of 5 minutes or more ends when the feed was last
+  heard. Both apps say the time after that wasn't seen.
 - **Penalties:** Car, Driver, Penalty, Punishment, newest first (the lap on hover); see
   [Penalties](#penalties).
 - **Live Chase standings:** Pos, ±, Car, Driver, Pts, Gap, Gain, ordered as they run. ± is the move
@@ -591,7 +593,9 @@ Per race, live or finished (until the weekend ends). No season-long rankings.
   stable, so importing again updates rather than duplicates where the calendar app supports it.
 - **iPhone:** reached from either sport's Schedule. One race opens the system's new-event sheet
   (no permission, works from the kept copy, same title, all-day and end rules as the file);
-  "Subscribe in Calendar" hands the server's file to iOS, which adds it as a subscribed calendar.
+  "Subscribe in Calendar" opens the server's file as a `webcal://` address, which Calendar adds as a
+  subscription (over plain http it may ask to continue without SSL). A series the server couldn't
+  read keeps its races, shown with when they were last read.
 
 ## Race data (iPhone)
 
@@ -600,6 +604,13 @@ rankings are a row of buttons under the NASCAR Timing header, not tabs. They sho
 views as sent; the one rule worked out on the phone is head to head's clean lap (as the web's
 Compare). Each view keeps its last copy per server with its age; practice, qualifying and no
 session say so instead.
+
+- **Which session:** every view carries `session` (race name, practice or qualifying's name, state,
+  and the figures' age). `stopped` (a race whose feed isn't moving) marks header and rows old;
+  figures are dated by the feed, not by when the server answered.
+- **Stints and fuel are for races:** in practice and qualifying they say so.
+- **A race is over** at full distance, the checkered flag, or once NASCAR posts its results (checked
+  after the feed has been quiet for 10 minutes), so a rain-shortened one counts.
 
 ## Live data
 

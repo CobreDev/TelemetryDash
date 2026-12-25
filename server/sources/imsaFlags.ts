@@ -6,7 +6,7 @@ export interface FlagPeriod {
   flag: ImsaFlag;
   /** Epoch ms of the first look that showed it. */
   from: number;
-  /** When the next one was first seen; null while it is the latest. */
+  /** When the next one was first seen, or when it was last heard before a gap; null while latest. */
   to: number | null;
   /** Nothing was seen for a while before this began: it may have started earlier. */
   gapBefore: boolean;
@@ -23,13 +23,16 @@ export function flagTracker() {
     observe(results: FeedResults, session: FeedSession | null, at: number, heard = at) {
       const flag = imsaFlag(toLive(results, session, at).flag);
       if (!flag || heard < heardAt) return;
-      const gap = heard - heardAt > FLAG_GAP;
+      const before = heardAt;
+      const gap = heard - before > FLAG_GAP;
       heardAt = heard;
       const last = periods.at(-1);
       // After a gap the same flag is a new period: another may have come and gone.
       if (last?.flag === flag && !gap) return;
-      const from = last ? Math.max(at, last.from) : at;
-      if (last) last.to = from;
+      // A file unchanged through a gap says nothing about it: that period starts when seen again.
+      const from = !last ? at : gap ? Math.max(at > before ? at : heard, last.from) : Math.max(at, last.from);
+      // Time nobody saw isn't claimed for the old flag.
+      if (last) last.to = gap ? Math.max(before, last.from) : from;
       periods.push({ flag, from, to: null, gapBefore: gap });
     },
     periods: (): FlagPeriod[] => periods.map((period) => ({ ...period })),

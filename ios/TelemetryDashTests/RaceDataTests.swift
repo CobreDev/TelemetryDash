@@ -101,6 +101,69 @@ struct RaceDataTests {
         #expect(!card.isOld(at: now, running: false))
     }
 
+    @Test func anEndedPracticeIsNamedByTheCardNotCalledTheLastRace() async {
+        let now = Date.now
+        let card: RaceCard<Words> = await RaceServer.card("x", after: RaceCard(), race: nil, get: answering(200,
+            #"{"word":"w","session":{"race":"South Point 400","run":"Practice 1","state":"ended","age":1200}}"#))
+        #expect(card.race == "South Point 400" && card.session?.run == "Practice 1")
+        // Between sessions the Timing tab has only the last results, so it has no status.
+        let results = NascarTiming()
+        #expect(!card.isStale(at: now, timing: results))
+        #expect(card.heading(at: now, timing: results) == (label: "", band: "Session ended"))
+        // An older server names nothing: nothing is claimed.
+        let unnamed = RaceCard(value: Words(word: ""), checked: now)
+        #expect(unnamed.heading(at: now, timing: results) == (label: "", band: "Session not confirmed"))
+    }
+
+    @Test func aStoppedFeedMarksHeaderAndRowsOldAndDatesThemByTheFeed() throws {
+        let now = Date(timeIntervalSince1970: 10_000)
+        let stopped = RaceCard(value: Words(word: ""), checked: now,
+                               session: CardSession(race: "R", run: nil, state: "stopped", age: 2400))
+        #expect(stopped.isStale(at: now, timing: nil))
+        #expect(stopped.heading(at: now, timing: nil) == (label: "", band: "Feed stopped"))
+        #expect(stopped.figuresDate(nil) == now.addingTimeInterval(-2400))
+
+        // An older server: the Timing tab's feed age and state decide.
+        let status = #"{"header":{"raceName":"R","venue":"V"},"progress":null,"statusLines":[],"flag":"yellow","updatedAt":null,"final":false}"#
+        let timing = NascarTiming(status: try decode(NascarStatus.self, status), feedAge: 600, checked: now,
+                                  running: false)
+        let old = RaceCard(value: Words(word: ""), checked: now, race: "R")
+        #expect(old.isStale(at: now, timing: timing))
+        #expect(old.figuresDate(timing) == now.addingTimeInterval(-600))
+
+        let live = RaceCard(value: Words(word: ""), checked: now,
+                            session: CardSession(race: "R", run: nil, state: "live", age: 5))
+        #expect(!live.isStale(at: now, timing: nil))
+        #expect(live.isStale(at: now.addingTimeInterval(86), timing: nil))
+    }
+
+    @Test func keptRacesKeepTheirOwnAge() {
+        let first = Date(timeIntervalSince1970: 100)
+        let held = SeasonCalendar(events: [event("cup", date: "2027-03-01")], unavailable: [])
+        let partial = SeasonCalendar(events: [], unavailable: ["cup"])
+        let once = partial.keeping(held, from: first)
+        #expect(once.kept == ["cup": first])
+        #expect(partial.keeping(once, from: Date(timeIntervalSince1970: 900)).kept == ["cup": first])
+        #expect(once.describe(["cup"]).contains("list updated"))
+    }
+
+    @Test func aHoleInTheFlagsIsWordedAsUnseen() {
+        let history = FlagHistory(live: .init(event: "E", session: "S", periods: [
+            .init(flag: "green", from: 0, to: 600_000, gapBefore: true),
+            .init(flag: "green", from: 4_800_000, to: nil, gapBefore: true),
+        ]), now: 6_000_000)
+        let lines = history.lines(since: Date(timeIntervalSince1970: 1200), received: Date(timeIntervalSince1970: 6000)).lines
+        #expect(lines.count == 2)
+        #expect(lines.first?.detail.contains("at least 10 min") == true)
+        #expect(lines.first?.detail.contains("not seen from") == true)
+    }
+
+    @Test func subscribingUsesACalendarAddress() throws {
+        let server = try #require(RaceServer("https://example.invalid:8899"))
+        #expect(server.calendarSubscribeURL("cup").absoluteString
+                == "webcal://example.invalid:8899/api/v1/calendar.ics?series=cup")
+    }
+
     @Test func headToHeadLeavesOutCautionRestartAndSlowLaps() {
         let car = LapsCard.Car(position: 1, carNumber: "5", firstName: "", lastName: "",
                                laps: [40, 30, 55, 31, 30.5, 45, 30.2])
@@ -135,7 +198,7 @@ struct RaceDataTests {
         let held = SeasonCalendar(events: [event("cup", date: "2027-03-01"), event("weathertech", date: "2027-01-30")],
                                   unavailable: [])
         let next = SeasonCalendar(events: [event("weathertech", date: "2027-01-31")], unavailable: ["cup"])
-        #expect(next.keeping(held).events.map(\.id) == ["weathertech-2027-01-31", "cup-2027-03-01"])
+        #expect(next.keeping(held, from: nil).events.map(\.id) == ["weathertech-2027-01-31", "cup-2027-03-01"])
     }
 
     @Test func aRaceWithoutATimeGoesInAsAllDayOnThePrintedDays() throws {

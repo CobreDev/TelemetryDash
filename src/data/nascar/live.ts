@@ -81,6 +81,8 @@ export interface LiveState {
   /** NASCAR's own race counters, as of the last snapshot. */
   lapsToGo?: number;
   cautions?: { count: number; laps: number };
+  /** NASCAR has posted this race's results, so it's over wherever the lap count stands. */
+  resultsPosted?: boolean;
   /** ms epoch of the last snapshot that changed anything. */
   updatedAt: number;
 }

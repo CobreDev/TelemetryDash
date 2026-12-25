@@ -23,6 +23,7 @@ import {
   orderOf,
   raceLength,
   runningOrder,
+  sessionLabel,
   stageEndsOf,
   stageResults,
   stagesComplete,
@@ -65,6 +66,7 @@ export function raceRoutes(api: Hono) {
         // The day a final result is from.
         raceDate: b.race.race_date.slice(0, 10),
         showNextRace,
+        session: sessionLabel(b),
       });
     })(c);
   });
@@ -91,8 +93,8 @@ export function raceRoutes(api: Hono) {
     api.get(
       `/series/:id/${path}`,
       withBundle((c, profile, b) =>
-        c.json(
-          build({
+        c.json({
+          ...build({
             profile,
             lapTimes: b.lapTimes,
             pits: b.pits,
@@ -101,9 +103,10 @@ export function raceRoutes(api: Hono) {
             stageEnds: stageEndsOf(b),
             order: orderOf(b),
             carInfo: b.carInfo,
-            live: isLive(b) && b.isRace,
+            live: isLive(b) && b.isRace && !b.over,
           }),
-        ),
+          session: sessionLabel(b),
+        }),
       ),
     );
   }
@@ -113,17 +116,16 @@ export function raceRoutes(api: Hono) {
     '/series/:id/rankings',
     withBundle((c, profile, b) => {
       if (isLive(b) && !b.isRace) return c.json({ error: 'not a race' }, 404);
-      return c.json(
-        buildRankingsView({
-          profile,
-          lapTimes: b.lapTimes,
-          pits: b.pits,
-          atLap: b.atLap,
-          totalLaps: raceLength(b),
-          stageEnds: stageEndsOf(b),
-          order: orderOf(b),
-        }),
-      );
+      const view = buildRankingsView({
+        profile,
+        lapTimes: b.lapTimes,
+        pits: b.pits,
+        atLap: b.atLap,
+        totalLaps: raceLength(b),
+        stageEnds: stageEndsOf(b),
+        order: orderOf(b),
+      });
+      return c.json({ ...view, session: sessionLabel(b) });
     }),
   );
 
@@ -132,20 +134,19 @@ export function raceRoutes(api: Hono) {
     '/series/:id/cautions',
     withBundle((c, profile, b) => {
       if (isLive(b) && !b.isRace) return c.json({ error: 'not a race' }, 404);
-      return c.json(
-        buildCautionsView({
-          profile,
-          lapTimes: b.lapTimes,
-          pits: b.pits,
-          atLap: b.atLap,
-          totalLaps: raceLength(b),
-          stageEnds: stageEndsOf(b),
-          order: orderOf(b),
-          live: isLive(b),
-          notes: b.lapNotes,
-          currentFlag: isLive(b) ? b.currentFlag : undefined,
-        }),
-      );
+      const view = buildCautionsView({
+        profile,
+        lapTimes: b.lapTimes,
+        pits: b.pits,
+        atLap: b.atLap,
+        totalLaps: raceLength(b),
+        stageEnds: stageEndsOf(b),
+        order: orderOf(b),
+        live: isLive(b) && !b.over,
+        notes: b.lapNotes,
+        currentFlag: isLive(b) ? b.currentFlag : undefined,
+      });
+      return c.json({ ...view, session: sessionLabel(b) });
     }),
   );
 
@@ -158,12 +159,11 @@ export function raceRoutes(api: Hono) {
       const lapFlags = lapFlagsOf(b);
       // Live, the lap in progress counts too, so a caution shows the moment it's thrown.
       if (isLive(b) && !finished) lapFlags.push(flagFromFeed(b.currentFlag));
-      return c.json(
-        buildRaceControlView(b.lapNotes, lapFlags, isLive(b) ? Infinity : b.atLap, finished ? b.atLap : undefined, {
-          cautions: isLive(b) ? b.cautions : undefined,
-          stages: stageResults(b),
-        }),
-      );
+      const view = buildRaceControlView(b.lapNotes, lapFlags, isLive(b) ? Infinity : b.atLap, finished ? b.atLap : undefined, {
+        cautions: isLive(b) ? b.cautions : undefined,
+        stages: stageResults(b),
+      });
+      return c.json({ ...view, session: sessionLabel(b) });
     }),
   );
 
@@ -173,7 +173,8 @@ export function raceRoutes(api: Hono) {
     withBundle((c, profile, b) => {
       if (isLive(b) && !b.isRace) return c.json({ error: 'not a race' }, 404);
       const names = new Map(b.lapTimes.laps.map((car) => [car.Number, car.FullName]));
-      return c.json(buildPenaltiesView(profile.id, b.lapNotes, lapFlagsOf(b, b.atLap + 1), names, isLive(b) ? Infinity : b.atLap));
+      const view = buildPenaltiesView(profile.id, b.lapNotes, lapFlagsOf(b, b.atLap + 1), names, isLive(b) ? Infinity : b.atLap);
+      return c.json({ ...view, session: sessionLabel(b) });
     }),
   );
 

@@ -95,6 +95,18 @@ describe('IMSA flag history', () => {
     ]);
   });
 
+  it('words a hole as unseen, not as the old flag', () => {
+    expect(flags(news([period('yellow', 10, 30), period('green', 80, null, true)]))).toEqual([
+      'Caution: 10 to 30, at least 20 min · was already out · not seen from 30 to 80',
+      'Green flag: since 80 · may have begun earlier',
+    ]);
+    // Last heard before the look, with the hole running past it.
+    expect(flags(news([period('green', 0, 10), period('green', 80, null, true)]))).toEqual([
+      'Green flag: 0 to 10, at least 10 min · was already out · not seen from 10 to 80',
+      'Green flag: since 80 · may have begun earlier',
+    ]);
+  });
+
   it('says when the history starts after the look', () => {
     expect(flags(news([period('green', 50, null, true)]))).toEqual(['Flags weren’t seen before 50.', 'Green flag: since 50 · may have begun earlier']);
   });

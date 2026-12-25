@@ -92,12 +92,20 @@ export function imsaFlagLines(since: Look, { history, received, time }: FlagNews
   const session = history.live;
   if (!session?.periods.length || `${session.event}|${session.session}` !== since.session) return null;
   const local = (server: number) => received - (history.now - server);
-  const lines = session.periods.flatMap((period) => {
+  const lines = session.periods.flatMap((period, index) => {
     const from = local(period.from);
     const to = period.to === null ? null : local(period.to);
-    if (to !== null && to <= since.at) return [];
-    const when = to === null ? `since ${time(from)}` : `${time(from)} to ${time(to)}, ${Math.max(1, Math.floor((to - from) / 60_000))} min`;
-    const notes = [from <= since.at && 'was already out', period.gapBefore && 'may have begun earlier'].filter(Boolean);
+    const next = session.periods[index + 1];
+    // Set when nothing was seen after this one until the next.
+    const unseen = to !== null && next?.gapBefore && local(next.from) > to ? local(next.from) : null;
+    if (to !== null && (unseen ?? to) <= since.at) return [];
+    const length = to === null ? '' : `${unseen === null ? '' : 'at least '}${Math.max(1, Math.floor((to - from) / 60_000))} min`;
+    const when = to === null ? `since ${time(from)}` : `${time(from)} to ${time(to)}, ${length}`;
+    const notes = [
+      from <= since.at && 'was already out',
+      period.gapBefore && 'may have begun earlier',
+      unseen !== null && `not seen from ${time(to!)} to ${time(unseen)}`,
+    ].filter(Boolean);
     return [`${FLAG_NAME[period.flag] ?? capital(period.flag)}: ${[when, ...notes].join(' · ')}`];
   });
   const first = local(session.periods[0]!.from);
