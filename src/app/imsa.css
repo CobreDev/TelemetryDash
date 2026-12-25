@@ -152,16 +152,33 @@
   font-weight: 700;
 }
 
-/* Scoreboard: a flag-colored band over the time left. Stainless, whatever the IMSA view's font. */
-.imsa-scoreboard { margin-bottom: 12px; border-bottom: 3px solid var(--text-primary); font-family: var(--font-tower); font-variant-numeric: tabular-nums; }
-.imsa-scoreboard .flag-band { font-size: 15px; }
-.imsa-scoreboard .score-clock { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 2px 16px; padding: 8px 0; }
+/* Scoreboard, dark in both themes like the iPhone's: a flag-colored band over the race and the
+   time left. Stainless, whatever the IMSA view's font. */
+.imsa-scoreboard {
+  margin: 16px 0 12px;
+  border: 1px solid #363638;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #15171b;
+  color: #fff;
+  font-family: var(--font-tower);
+  font-variant-numeric: tabular-nums;
+}
+.imsa-scoreboard .flag-band { padding-block: 7px; font-size: 16px; }
+.imsa-scoreboard .flag-band:not([data-flag="checkered"]) { padding-inline: 16px; }
+.imsa-scoreboard .score-panel { padding: 12px 16px 14px; }
+.imsa-scoreboard h1 { margin: 0; font-size: clamp(22px, 3.4vw, 32px); font-weight: 900; line-height: 1.1; overflow-wrap: anywhere; }
+.imsa-scoreboard .score-clock { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 6px 24px; }
 .imsa-scoreboard .score-clock p { margin: 0; }
-.imsa-scoreboard .score-clock b { font-size: clamp(56px, 12vw, 96px); font-weight: 900; line-height: .95; letter-spacing: -.02em; }
-.imsa-scoreboard .score-unit { font-size: 17px; font-weight: 700; }
-.imsa-scoreboard .score-meta { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 13px; color: var(--text-secondary); }
-.imsa-scoreboard.stale .score-clock b { color: var(--text-muted); }
-.imsa-scoreboard.stale .score-unit { display: block; }
+.imsa-scoreboard .score-clock b { display: block; margin-top: 6px; font-size: clamp(56px, 16vw, 108px); font-weight: 900; line-height: .95; letter-spacing: -.02em; }
+.imsa-scoreboard .score-unit { font-size: 15px; font-weight: 700; color: #bdbbb2; }
+.imsa-scoreboard .score-meta { display: flex; flex-direction: column; margin-left: auto; text-align: right; font-size: 15px; color: #cbcbcb; }
+.imsa-scoreboard.stale .score-clock b { color: #85837b; }
+
+.imsa-order { display: inline-flex; margin: 0 0 10px; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.imsa-main .imsa-order button { min-height: 36px; border: 0; border-radius: 0; background: var(--surface-1); color: var(--text-secondary); font-size: 13px; }
+.imsa-main .imsa-order button[aria-pressed="true"] { background: var(--text-primary); color: var(--bg); font-weight: 700; }
+.imsa-order button:focus-visible { outline-offset: -3px; }
 
 .imsa-scroll { max-width: 100%; overflow-x: auto; }
 .imsa-timing { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
@@ -230,11 +247,36 @@
 .imsa-weather { max-width: 760px; margin: 0 0 20px; }
 .imsa-weather .panel { margin-top: 16px; }
 .imsa-watch { flex-basis: 100%; }
-.imsa-battle { margin: 12px 0; }
-.imsa-battle div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--border); }
-.imsa-battle dt { color: var(--text-secondary); }
-.imsa-battle dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
-.imsa-car-detail h2 + .imsa-battle { margin-top: 5px; }
+/* Pit and stint figures, as tiles of large numbers. */
+.imsa-figures { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px; margin: 8px 0 12px; }
+.imsa-figures div { padding: 8px 10px; background: var(--surface-1); border-top: 3px solid var(--text-primary); }
+.imsa-figures dt { font-size: 12px; color: var(--text-secondary); }
+.imsa-figures dd { margin: 2px 0 0; font-family: var(--font-tower); font-size: 20px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+
+/* Class battle: ahead, this car, behind. */
+.imsa-battle { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; list-style: none; margin: 8px 0 18px; padding: 0; font-family: var(--font-tower); font-variant-numeric: tabular-nums; }
+.imsa-battle li { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px; background: var(--surface-1); border-top: 3px solid var(--border); }
+.imsa-battle li.imsa-battle-self { background: var(--surface-2); border-top: 6px solid var(--class, var(--text-primary)); }
+.imsa-battle-label { font-size: 13px; font-weight: 900; color: var(--text-secondary); }
+.imsa-battle-who { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.imsa-battle-who .tag { margin-left: 6px; }
+.imsa-battle strong { margin-top: auto; font-size: 30px; font-weight: 900; line-height: 1.1; }
+
+.imsa-timeline { margin: 8px 0 14px; font-variant-numeric: tabular-nums; }
+.imsa-timeline-bar { display: flex; height: 34px; background: var(--surface-2); border-radius: 3px; overflow: hidden; }
+.imsa-timeline-bar > span { flex: 0 0 0; min-width: 2px; container-type: inline-size; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+/* A number only where it fits. */
+@container (max-width: 18px) { .imsa-timeline-bar b { display: none; } }
+.imsa-timeline-bar [data-kind="stint"] { min-width: 3px; background: var(--class, #49494c); color: #fff; font-family: var(--font-tower); font-size: 14px; }
+.imsa-timeline-bar [data-kind="stint"] + [data-kind="stint"] { border-left: 2px solid var(--bg); }
+.imsa-timeline-bar [data-current] { box-shadow: inset -4px 0 0 var(--text-primary); }
+.imsa-timeline-bar [data-kind="unknown"], .imsa-timeline-bar [data-kind="unseen"] {
+  background: repeating-linear-gradient(135deg, var(--text-muted, #85837b) 0 2px, transparent 2px 7px);
+}
+.imsa-timeline-bar [data-kind="unseen"] { flex: 0 0 34px; border-inline: 1px dashed var(--text-secondary); }
+.imsa-timeline-bar [data-kind="unseen"]:only-child { flex: 1; }
+.imsa-timeline-times { display: flex; justify-content: space-between; gap: 8px; margin-top: 3px; font-size: 12px; }
+.imsa-timeline figcaption { font-size: 12px; margin-top: 2px; }
 
 .imsa-attribution { padding-top: 10px; margin-bottom: 10px; font-size: 13px; }
 
@@ -263,24 +305,36 @@
 .imsa-car-card-label { display: flex; align-items: center; gap: 8px; }
 .imsa-car-card-label small, .imsa-past-row small, .imsa-schedule summary small { display: block; font-size: 13px; }
 .imsa-picture { display: block; width: 100%; max-width: 720px; height: auto; }
-.imsa-figure { margin: 14px 0; }
-.imsa-figure figcaption { font-size: 12px; margin-top: 5px; }
 .imsa-back { margin-top: 14px; scroll-margin-block-start: 12px; }
-.imsa-car-detail { max-width: 760px; }
-.imsa-car-heading { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
-.imsa-car-heading h1 { font-size: clamp(24px, 4vw, 36px); }
-.imsa-car-heading .imsa-number { min-width: 64px; height: 44px; font-size: 28px; }
+.imsa-car-detail { max-width: 880px; }
 .imsa-car-detail h2, .imsa-schedule h2 { margin: 0; font-size: 18px; }
+/* Car page hero: the livery on its class color, over the key figures. */
+.imsa-hero {
+  margin: 12px 0 16px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: linear-gradient(115deg, transparent 0 62%, rgba(0, 0, 0, .22) 62% 74%, transparent 74% 77%, rgba(0, 0, 0, .22) 77%), var(--class, #49494c);
+  color: #fff;
+}
+.imsa-car-heading { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+.imsa-car-heading h1 { font-size: clamp(24px, 4vw, 40px); }
+.imsa-car-heading p { font-weight: 700; }
+.imsa-car-heading .imsa-number { min-width: 68px; height: 50px; font-size: 32px; border: 2px solid #fff; }
+.imsa-figure { margin: 0; padding: 0 16px 10px; }
+.imsa-figure .imsa-picture { max-width: 820px; margin-inline: auto; border-radius: 3px; }
+.imsa-figure figcaption { margin-top: 5px; font-size: 12px; color: #fff; }
 .imsa-car-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
-  padding: 8px 0;
-  border-block: 1px solid var(--border);
+  gap: 8px;
+  margin: 0;
+  padding: 10px 16px 12px;
+  background: #15171b;
+  font-family: var(--font-tower);
   font-variant-numeric: tabular-nums;
 }
-.imsa-car-stats dt { font-size: 12px; color: var(--text-secondary); }
-.imsa-car-stats dd { margin: 2px 0 0; font-weight: 700; }
+.imsa-car-stats dt { font-size: 13px; color: #cbcbcb; }
+.imsa-car-stats dd { margin: 2px 0 0; font-size: clamp(22px, 5vw, 40px); font-weight: 900; line-height: 1.1; overflow-wrap: anywhere; }
 .imsa-driver-list, .imsa-sessions { list-style: none; margin: 5px 0 12px; padding: 0; }
 .imsa-driver-list li { border-bottom: 1px solid var(--border); padding: 6px 0; }
 .imsa-guide { display: block; width: 100%; height: 55vh; border: 1px solid var(--border); margin-top: 10px; }
@@ -357,6 +411,12 @@
   .imsa-main .imsa-class-filters button { flex: 1 0 auto; padding-inline: 8px; }
   .imsa-header .topbar-row { min-height: 52px; }
   .imsa-event-details { padding-left: 0; }
+  .imsa-scoreboard .flag-band:not([data-flag="checkered"]), .imsa-scoreboard .score-panel { padding-inline: 12px; }
+  .imsa-scoreboard .score-meta { flex-direction: row; flex-wrap: wrap; column-gap: 12px; margin-left: 0; text-align: left; font-size: 13px; }
+  .imsa-battle { grid-template-columns: minmax(0, 1fr); }
+  .imsa-car-heading { padding-inline: 12px; }
+  .imsa-figure { padding-inline: 8px; }
+  .imsa-car-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 12px; }
   .imsa-event-date { flex-basis: 74px; }
   .imsa-filters label { flex: 1 1 135px; }
   .imsa-filters input, .imsa-filters select { width: 100%; }

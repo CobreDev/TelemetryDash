@@ -9,6 +9,8 @@ import { ago } from './time';
 
 const REFRESH = 5_000;
 const FAVORITES = 'td.imsa.favorites';
+const ORDER = 'td.imsa.order';
+type Order = 'class' | 'overall';
 
 export const liveLabel: Record<LiveState, string> = { live: 'Live', stale: 'Out of date', finished: 'Finished' };
 
@@ -54,7 +56,7 @@ function loadFavorites(): string[] {
 export const classNameOf = (id: string) => weathertech.classes.find((c) => c.id === id)?.name ?? id;
 export const sectorText = (sectors: string[] | undefined) => sectors?.map((time, i) => `S${i + 1} ${time}`).join(' · ');
 
-const classStyle = (id: string) => {
+export const classStyle = (id: string) => {
   const color = weathertech.classes.find((c) => c.id === id)?.color;
   return color ? ({ '--class': color } as CSSProperties) : undefined;
 };
@@ -75,26 +77,32 @@ export function ClassFilters({ value, onChange }: { value: string; onChange: (va
   </div>;
 }
 
-export function ImsaTimingStatus({ data, age, state }: Pick<ReturnType<typeof useImsaLive>, 'age' | 'state'> & { data: ImsaLive }) {
+export function ImsaTimingStatus({ data, age, state, title, track }: Pick<ReturnType<typeof useImsaLive>, 'age' | 'state'> & {
+  data: ImsaLive; title: string; track?: string;
+}) {
   const flag = data.flag?.toLowerCase() ?? '';
   // "Checkered" contains "red", so it is matched first.
   const flagKey = state === 'finished' ? 'checkered'
     : ['check', 'green', 'yellow', 'red', 'white'].find((key) => flag.includes(key)) ?? 'none';
   const flagName = data.flag && (/flag/i.test(data.flag) ? data.flag : `${data.flag} flag`);
   const clock = state === 'finished' ? data.elapsed : data.remaining;
-  return <div className={`imsa-scoreboard ${state}`}>
+  return <header className={`imsa-scoreboard ${state}`}>
     <div className="flag-band" data-flag={state === 'stale' ? 'stale' : flagKey}>
       <strong role="status">{state === 'live' && <i aria-hidden />}{liveLabel[state]}</strong>
       {flagName && state !== 'finished' && <span>{state === 'stale' ? `Last seen: ${flagName}` : flagName}</span>}
     </div>
-    <div className="score-clock">
-      {clock && <p><b>{clock}</b> <span className="score-unit">{state === 'finished' ? 'run' : state === 'stale' ? 'left at last update' : 'left'}</span></p>}
-      <p className="score-meta">
-        {data.elapsed && state !== 'finished' && <span>{data.elapsed} elapsed</span>}
-        <span>Updated {ago(age)}</span>
-      </p>
+    <div className="score-panel">
+      <h1>{title}</h1>
+      <div className="score-clock">
+        {clock && <p><b>{clock}</b> <span className="score-unit">{state === 'finished' ? 'run' : state === 'stale' ? 'left at last update' : 'left'}</span></p>}
+        <p className="score-meta">
+          {[track, data.session].filter((text) => text && text !== title).map((text) => <span key={text}>{text}</span>)}
+          {data.elapsed && state !== 'finished' && <span>{data.elapsed} elapsed</span>}
+          <span>Updated {ago(age)}</span>
+        </p>
+      </div>
     </div>
-  </div>;
+  </header>;
 }
 
 export function ImsaLiveBoard({ data, classFilter, onOpen, recorded = false }: {
@@ -107,7 +115,16 @@ export function ImsaLiveBoard({ data, classFilter, onOpen, recorded = false }: {
     setFavorites(next);
   }
 
+  const [order, setOrder] = useState<Order>(() => load(ORDER) === 'overall' ? 'overall' : 'class');
+  function chooseOrder(next: Order) {
+    store(ORDER, next);
+    setOrder(next);
+  }
+
+  // Overall order applies to "All" only; a class filter is that class's order.
+  const overall = !classFilter && order === 'overall';
   const cars = data.cars.filter((car) => !classFilter || car.classId === classFilter);
+  if (overall) cars.sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity));
   const pinned = recorded ? [] : cars.filter((car) => favorites.includes(car.number));
   const others = cars.filter((car) => !pinned.includes(car));
   const showSectors = data.cars.some((car) => car.sectors);
@@ -119,13 +136,13 @@ export function ImsaLiveBoard({ data, classFilter, onOpen, recorded = false }: {
 
   // "All" splits into class sections, in class order, each headed by its leader (pinned or not).
   const known = weathertech.classes.map(({ id }) => id);
-  const groups = classFilter ? [{ id: '', rows: others }]
+  const groups = classFilter || overall ? [{ id: '', rows: others }]
     : [...new Set([...known, ...others.map((car) => car.classId)])]
       .map((id) => ({ id, rows: others.filter((car) => car.classId === id) }))
       .filter((group) => group.rows.length);
 
   const renderRow = (car: ImsaLiveCar, starred: boolean, sectioned: boolean) =>
-    <Row key={car.number} car={car} starred={starred} sectioned={sectioned} showSectors={showSectors} showBattle={showBattle} showPit={showPit}
+    <Row key={car.number} car={car} starred={starred} sectioned={sectioned} overall={overall} showSectors={showSectors} showBattle={showBattle} showPit={showPit}
       onToggle={recorded ? undefined : toggle} onOpen={onOpen} />;
 
   const classHeader = (id: string) => {
@@ -139,18 +156,23 @@ export function ImsaLiveBoard({ data, classFilter, onOpen, recorded = false }: {
     </tr>;
   };
 
-  return <div className="imsa-scroll" tabIndex={0} role="region" aria-label={recorded ? 'Recorded timing' : 'Live timing'}>
+  return <>
+    {!classFilter && <div className="imsa-order" role="group" aria-label="Order">
+      <button type="button" aria-pressed={!overall} onClick={() => chooseOrder('class')}>Class order</button>
+      <button type="button" aria-pressed={overall} onClick={() => chooseOrder('overall')}>Overall order</button>
+    </div>}
+    <div className="imsa-scroll" tabIndex={0} role="region" aria-label={recorded ? 'Recorded timing' : 'Live timing'}>
     <table className="imsa-timing imsa-live-table">
       <thead><tr>
         {!recorded && <th scope="col" className="imsa-col-favorite"><span className="visually-hidden">Favorite</span></th>}
-        <th scope="col" className="imsa-col-pos"><span className="imsa-wide">Class pos.</span><span className="imsa-narrow">Pos</span></th><th scope="col">Car</th>
-        <th scope="col" className="imsa-col-gap"><span className="imsa-wide">Class </span>Gap<span className="imsa-narrow"> · Last</span></th>
-        <th scope="col" className="imsa-wide">{showBattle ? 'Ahead' : 'Interval'}</th>
-        {showBattle && <th scope="col" className="imsa-wide">Behind</th>}<th scope="col" className="imsa-wide">Last lap</th>
+        <th scope="col" className="imsa-col-pos"><span className="imsa-wide">{overall ? 'Overall' : 'Class pos.'}</span><span className="imsa-narrow">Pos</span></th><th scope="col">Car</th>
+        <th scope="col" className="imsa-col-gap"><span className={overall ? undefined : 'imsa-wide'}>Class </span>{overall ? 'gap' : 'Gap'}<span className="imsa-narrow"> · Last</span></th>
+        <th scope="col" className="imsa-wide">{overall ? (showBattle ? 'Class ahead' : 'Class interval') : showBattle ? 'Ahead' : 'Interval'}</th>
+        {showBattle && <th scope="col" className="imsa-wide">{overall ? 'Class behind' : 'Behind'}</th>}<th scope="col" className="imsa-wide">Last lap</th>
         {showPit && <th scope="col" className="imsa-wide" title="Time the current driver has been in the car">In car</th>}
         {showSectors && <th scope="col" className="imsa-wide">Sectors</th>}
         <th scope="col" className="imsa-wide">Best lap</th><th scope="col" className="imsa-wide">Laps</th>
-        <th scope="col" className="imsa-wide">Pit stops</th><th scope="col" className="imsa-wide">Overall</th>
+        <th scope="col" className="imsa-wide">Pit stops</th><th scope="col" className="imsa-wide">{overall ? 'Class pos.' : 'Overall'}</th>
       </tr></thead>
       {!!pinned.length && <tbody className="imsa-pinned">
         <tr className="imsa-pinned-head"><th scope="rowgroup" colSpan={columns}><span aria-hidden="true">★ </span>Favorites</th></tr>
@@ -162,11 +184,12 @@ export function ImsaLiveBoard({ data, classFilter, onOpen, recorded = false }: {
       </tbody>)}
     </table>
     {showPit && <p className="imsa-footnote secondary">In car is since the driver was seen to get in. “+” means at least that long: the start wasn’t seen.</p>}
-  </div>;
+    </div>
+  </>;
 }
 
-function Row({ car, starred, sectioned, showSectors, showBattle, showPit, onToggle, onOpen }: {
-  car: ImsaLiveCar; starred: boolean; sectioned: boolean; showSectors: boolean; showBattle: boolean; showPit: boolean;
+function Row({ car, starred, sectioned, overall, showSectors, showBattle, showPit, onToggle, onOpen }: {
+  car: ImsaLiveCar; starred: boolean; sectioned: boolean; overall: boolean; showSectors: boolean; showBattle: boolean; showPit: boolean;
   onToggle?: (number: string) => void; onOpen: (number: string) => void;
 }) {
   const name = car.driver ?? car.team ?? car.vehicle ?? `Car ${car.number}`;
@@ -177,7 +200,7 @@ function Row({ car, starred, sectioned, showSectors, showBattle, showPit, onTogg
         {starred ? '★' : '☆'}
       </button>
     </td>}
-    <td className="imsa-pos">{car.classPosition ?? '—'}</td>
+    <td className="imsa-pos">{(overall ? car.position : car.classPosition) ?? '—'}</td>
     <th scope="row" className="imsa-car-cell">
       <button type="button" className="imsa-entry-button imsa-car" onClick={() => onOpen(car.number)}>
         <CarNumber number={car.number} classId={car.classId} />
@@ -185,10 +208,12 @@ function Row({ car, starred, sectioned, showSectors, showBattle, showPit, onTogg
           <strong>{name}</strong>
           <small className="secondary">
             {car.inPit && <span className="tag">In pit</span>}
-            {/* Phones drop the Overall column. */}
-            {car.position !== null && <span className="imsa-narrow">P{car.position} overall · </span>}
-            {/* A class section already names the class. */}
-            {[!sectioned && classNameOf(car.classId), team !== name && team].filter(Boolean).join(' · ')}
+            {/* Phones drop the last column, which has the other position. */}
+            {overall ? <span className="imsa-narrow">{classNameOf(car.classId)}{car.classPosition !== null && ` P${car.classPosition}`} · </span>
+              : car.position !== null && <span className="imsa-narrow">P{car.position} overall · </span>}
+            {/* A class section already names the class, and overall order says it with the position. */}
+            {!sectioned && <span className={overall ? 'imsa-wide' : undefined}>{classNameOf(car.classId)}{team !== name && team && ' · '}</span>}
+            {team !== name && team}
           </small>
           {/* Phones drop the wide columns, so pinned cars carry their battle and stint here. */}
           {starred && (car.battle || car.pit) && <small className="secondary imsa-narrow imsa-pinned-extra">{[
@@ -208,6 +233,6 @@ function Row({ car, starred, sectioned, showSectors, showBattle, showPit, onTogg
     <td className="imsa-wide">{car.bestLap ?? '—'}</td>
     <td className="imsa-wide">{car.laps}</td>
     <td className="imsa-wide">{car.pitStops ?? '—'}</td>
-    <td className="imsa-wide">{car.position ?? '—'}</td>
+    <td className="imsa-wide">{(overall ? car.classPosition : car.position) ?? '—'}</td>
   </tr>;
 }

@@ -214,16 +214,41 @@ or car as the row header.
 - **Rows:** two lines, with a large position and gap.
 - **Number plates:** one size in one slot. IMSA: the number in white on the class color. NASCAR:
   the team's number art.
-- **IMSA header:** a flag band (Live, Out of date or Finished, and the flag's name) over the time
-  left, very large; then elapsed time and data age. Finished shows the time run. Out of date is
-  amber hatched, with the clock muted and "left at last update".
+- **IMSA header:** a scoreboard, dark in both themes like the iPhone's: a flag band (Live, Out of
+  date or Finished, and the flag's name), then in the panel the race name, the time left very large,
+  and the track, session, elapsed time and data age (beside the clock; under it on phones).
+  Finished shows the time run. Out of date is an amber hatched band, with the clock muted and "left
+  at last update".
 - **IMSA class color:** an edge down the left of every row, with the class also named in text.
 - **IMSA "All":** a section per class, in class order (GTP, LMP2, GTD PRO, GTD), headed by the class
   name and its leader. Overall position stays in its column (on phones, "P7 overall" under the
   driver). A class filter shows one list with no section header.
+- **Order toggle (IMSA "All"):** **Class order** (default) or **Overall order**, remembered in the
+  browser. Overall is one list by overall position, with the class edge and plate, overall position
+  in the large column and class position beside it (on phones, "GTP P2" under the driver). The feed
+  has no overall gap, so the gap stays the **Class gap**, and ahead and behind are labelled as
+  class figures. A class filter is always that class's order, with no toggle.
 - **Favorites (IMSA):** lifted above the sections on their own surface, ruled above and below.
 - **Phones (IMSA):** star, position, plate and driver, and the gap over the last lap. The other
   columns are in the car's details; favorites also show ahead, behind and time in car.
+
+## IMSA car pages
+
+Live, entry-list, archive and recorded cars share one layout.
+
+- **Hero:** number plate, team, class and car, then the livery large, on the class color (white
+  text). Class position, class gap, last lap and pit stops are big figures in a dark strip under it,
+  when there's timing.
+- **Class battle:** Ahead, This car, Behind, side by side (stacked on phones).
+- **Stints:** large figures, a timeline bar in the class color, then the history table. The bar
+  draws to scale only times that are known: a stint is solid when its start and length both are,
+  numbered where the number fits. A short blank break is between two stints in a row. Stretches
+  nobody saw are hatched; where the length isn't known either (missed earlier stints, a current
+  stint with no start), a fixed-size hatched piece stands in. The running stint has a dark end and
+  "running now" or "running at last update". The bar's text equivalent lists every stint, and the
+  table stays.
+- **Archive race report:** the same bar from the published stint times; breaks over 5 minutes are
+  hatched.
 
 ## Numbers
 

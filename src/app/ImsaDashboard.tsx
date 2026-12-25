@@ -10,7 +10,8 @@ import { themeVars } from '../tokens/tokens';
 import { api } from './api';
 import { CarPicture, guideFor, guideLink, pictureGuide, useImsaGuides } from './ImsaGuides';
 import { ClassBattle, Stints, type HistorySession } from './ImsaStints';
-import { CarNumber, ClassFilters, classNameOf, ImsaLiveBoard, ImsaTimingStatus, sectorText, useImsaLive } from './ImsaLive';
+import { CarNumber, ClassFilters, classNameOf, classStyle, ImsaLiveBoard, ImsaTimingStatus, sectorText, useImsaLive } from './ImsaLive';
+import { reportTimeline, Timeline } from './ImsaTimeline';
 import { SeriesStripes } from './SeriesStripes';
 import { useTheme } from './useTheme';
 import { WeatherCard } from './WeatherCard';
@@ -161,9 +162,8 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
       <div hidden={!!car}>
         {view === 'Timing' && <>
           {liveBoard ? <>
-            <EventHeader title={liveEvent?.track ?? liveBoard.event ?? 'WeatherTech timing'}
-              subtitle={[liveEvent?.name, liveBoard.session].filter(Boolean).join(' · ')} />
-            <ImsaTimingStatus data={liveBoard} age={live.age} state={live.state} />
+            <ImsaTimingStatus data={liveBoard} age={live.age} state={live.state}
+              title={liveEvent?.name ?? (liveBoard.event || 'WeatherTech timing')} track={liveEvent?.track} />
             <ClassFilters value={classFilter} onChange={setClassFilter} />
             <ImsaLiveBoard data={liveBoard} classFilter={classFilter}
               onOpen={(number) => openCar({ number, source: 'live', eventId: liveEvent?.id })} />
@@ -611,21 +611,23 @@ function CarDetails({ number, entry, timing, stale, session, picture, guideUrl, 
 
   return <article className="imsa-car-detail">
     <button type="button" className="imsa-back" ref={back} onClick={onClose}>‹ Back</button>
-    <header className="imsa-car-heading">
-      <CarNumber number={number} classId={classId} />
-      <div>
-        <h1>{entry?.team || timing?.team || `Car ${number}`}</h1>
-        <p className="secondary">{[classId && classNameOf(classId), vehicle].filter(Boolean).join(' · ')}</p>
-      </div>
-    </header>
-    {picture}
-    {timing && <>
-      <dl className="imsa-car-stats">
+    <div className="imsa-hero" style={classId ? classStyle(classId) : undefined}>
+      <header className="imsa-car-heading">
+        <CarNumber number={number} classId={classId} />
+        <div>
+          <h1>{entry?.team || timing?.team || `Car ${number}`}</h1>
+          <p>{[classId && classNameOf(classId), vehicle].filter(Boolean).join(' · ')}</p>
+        </div>
+      </header>
+      {picture}
+      {timing && <dl className="imsa-car-stats">
         <div><dt>Class pos.</dt><dd>{timing.classPosition ?? '—'}</dd></div>
         <div><dt>Class gap</dt><dd>{timing.classGap ?? '—'}</dd></div>
         <div><dt>Last lap</dt><dd>{timing.lastLap ?? '—'}</dd></div>
         <div><dt>Pit stops</dt><dd>{timing.pitStops ?? '—'}</dd></div>
-      </dl>
+      </dl>}
+    </div>
+    {timing && <>
       {timing.driver && <p>Driver <strong>{timing.driver}</strong>{timing.inPit && ' · In pit'}</p>}
       {timing.sectors && <p>Last lap sectors · {sectorText(timing.sectors)}</p>}
       <ClassBattle car={timing} stale={stale} />
@@ -642,11 +644,11 @@ function CarDetails({ number, entry, timing, stale, session, picture, guideUrl, 
       <ExternalLink href={guidePage}>{entry?.guidePage ? `Open guide on page ${entry.guidePage}` : 'Open spotter guide'}</ExternalLink>
     </div>}
     {showGuide && <iframe className="imsa-guide" title={`Published spotter guide for car ${number}`} src={guidePage} />}
-    {archive && <CarReport number={number} />}
+    {archive && <CarReport number={number} classId={classId} />}
   </article>;
 }
 
-function CarReport({ number }: { number: string }) {
+function CarReport({ number, classId }: { number: string; classId?: string }) {
   const [report, setReport] = useState<ImsaCarReport>();
   const [reportError, setReportError] = useState(false);
 
@@ -661,6 +663,7 @@ function CarReport({ number }: { number: string }) {
     <div className="imsa-scroll">
         {report ? <>
           <p>Best sectors · {report.sectors.map((sector, index) => `S${index + 1} ${sector ?? '—'}`).join(' · ')}</p>
+          {report.stints.length > 0 && <Timeline {...reportTimeline(report.stints)} classId={classId} />}
           {report.stints.length > 0 && <table className="imsa-timing imsa-report">
             <caption>Driver stints · Eastern time</caption>
             <thead><tr><th scope="col">Driver</th><th scope="col">Start</th><th scope="col">End</th><th scope="col">Duration</th></tr></thead>

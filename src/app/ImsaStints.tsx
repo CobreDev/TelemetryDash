@@ -2,6 +2,8 @@
 import { useEffect, useState } from 'react';
 import type { ImsaBattle, ImsaCarHistory, ImsaLiveCar } from '../data/imsa/types';
 import { api } from './api';
+import { CarNumber, classNameOf, classStyle } from './ImsaLive';
+import { liveTimeline, Timeline } from './ImsaTimeline';
 import { load, store } from './storage';
 
 /** Longer than any race: a kept history further from the table than this is another year's. */
@@ -50,16 +52,30 @@ const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-d
 
 export function ClassBattle({ car, stale = false }: { car: ImsaLiveCar; stale?: boolean }) {
   if (!car.battle) return null;
-  const line = (label: string, rival: ImsaBattle | null, none: string) => <div>
-    <dt>{label}</dt>
-    <dd>{rival ? <><strong>{rival.text}</strong> · #{rival.number}{rival.driver && ` ${rival.driver}`}{rival.inPit && ' · In pit'}</> : none}</dd>
-  </div>;
+  const slot = (label: string, rival: ImsaBattle | null, none: string) => <li>
+    <span className="imsa-battle-label">{label}</span>
+    {rival ? <>
+      <span className="imsa-battle-who">
+        <CarNumber number={rival.number} classId={car.classId} />
+        <span>{rival.driver}{rival.inPit && <span className="tag">In pit</span>}</span>
+      </span>
+      <strong>{rival.text}</strong>
+    </> : <span className="secondary">{none}</span>}
+  </li>;
   return <section aria-label="Class battle">
     <h2>{stale ? 'Class battle at last update' : 'Class battle'}</h2>
-    <dl className="imsa-battle">
-      {line('Ahead', car.battle.ahead, 'Leads the class')}
-      {line('Behind', car.battle.behind, 'No car behind')}
-    </dl>
+    <ol className="imsa-battle" style={classStyle(car.classId)}>
+      {slot('Ahead', car.battle.ahead, 'Leads the class')}
+      <li className="imsa-battle-self">
+        <span className="imsa-battle-label">This car</span>
+        <span className="imsa-battle-who">
+          <CarNumber number={car.number} classId={car.classId} />
+          <span>{car.driver}{car.inPit && <span className="tag">In pit</span>}</span>
+        </span>
+        {car.classPosition !== null && <strong>P{car.classPosition} in {classNameOf(car.classId)}</strong>}
+      </li>
+      {slot('Behind', car.battle.behind, 'No car behind')}
+    </ol>
   </section>;
 }
 
@@ -73,7 +89,7 @@ export function Stints({ car, stale = false, session }: { car: ImsaLiveCar; stal
   const partial = !pit.stint.startSeen && pit.stint.seconds !== null || pit.inCar?.startSeen === false && pit.inCar.seconds !== null;
   return <section aria-label="Pit stops and stints">
     <h2>{stale ? 'Stints at last update' : 'Stints'}</h2>
-    <dl className="imsa-battle">
+    <dl className="imsa-figures">
       <div><dt>Pit stops</dt><dd>{pit.stops}</dd></div>
       <div><dt>This stint</dt><dd>{pit.stint.text}</dd></div>
       <div><dt>Driver in car</dt><dd>{pit.inCar ? `${pit.inCar.text}${pit.inCar.driver ? ` · ${pit.inCar.driver}` : ''}` : 'Not confirmed'}</dd></div>
@@ -84,6 +100,7 @@ export function Stints({ car, stale = false, session }: { car: ImsaLiveCar; stal
         : `${pit.nextStop.text} · around ${clock.format(pit.nextStop.estimatedAt)}`}</dd></div>}
     </dl>
     {partial && <p className="imsa-footnote secondary">“+” means at least that long: the server didn’t see it start.</p>}
+    {history.length > 0 && <Timeline {...liveTimeline(history, clock.format)} classId={car.classId} running={stale || asOf !== null ? 'at last update' : 'now'} />}
     {history.length > 0 && <table className="imsa-timing imsa-report">
       <caption>Stint history{asOf !== null && ` as of ${clock.format(asOf)}`}</caption>
       <thead><tr><th scope="col">Stint</th><th scope="col">Driver</th><th scope="col">Started</th><th scope="col">Length</th></tr></thead>

@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { ImsaLiveCar } from '../data/imsa/types';
 import { ClassBattle, Stints } from './ImsaStints';
+import { liveTimeline, reportTimeline } from './ImsaTimeline';
 
 const car: ImsaLiveCar = {
   number: '7', classId: 'GTP', position: 1, classPosition: 1, driver: 'Ann', vehicle: null, classGap: 'Leader',
@@ -29,5 +30,36 @@ describe('IMSA car detail', () => {
 
   it('does not say a driver in doubt was not reported', () => {
     expect(page(false)).toContain('<dt>Driver in car</dt><dd>Not confirmed</dd>');
+  });
+});
+
+describe('IMSA stint timeline', () => {
+  const stint = (number: number, startedAt: number | null, seconds: number | null, current = false) => ({
+    number, driver: 'Ann', startedAt, endedAt: null, seconds, text: seconds === null ? 'Not seen' : `${seconds}s`, current,
+  });
+  const time = (at: number) => `${at / 1000}`;
+
+  it('draws to scale only what was seen', () => {
+    // Stint 1 missed, 2 seen, 3 with no times, 4 seen, 5 running with its start unseen.
+    const { parts, from, to } = liveTimeline([
+      stint(2, 0, 100), stint(3, null, null), stint(4, 300_000, 50), stint(5, null, null, true),
+    ], time);
+    expect(parts.map((part) => [part.kind, part.ms])).toEqual([
+      ['unseen', undefined], ['stint', 100_000], ['unknown', 200_000], ['stint', 50_000], ['unseen', undefined],
+    ]);
+    expect([from, to]).toEqual(['0', '350']);
+    expect(parts.some((part) => part.current)).toBe(false);
+  });
+
+  it('gives no length when nothing was seen', () => {
+    expect(liveTimeline([stint(3, null, null, true)], time).parts).toEqual([{ kind: 'unseen' }]);
+  });
+
+  it('runs a published report past midnight and hatches long breaks', () => {
+    const row = (start: string, end: string) => ({ driver: 'Ann', start, end, duration: '' });
+    const { parts } = reportTimeline([row('23:00:00', '23:59:00'), row('00:01:00', '01:00:00'), row('02:00:00', '03:00:00')]);
+    expect(parts.map((part) => [part.kind, part.ms! / 60_000])).toEqual([
+      ['stint', 59], ['pit', 2], ['stint', 59], ['unknown', 60], ['stint', 60],
+    ]);
   });
 });
