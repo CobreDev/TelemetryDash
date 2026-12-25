@@ -1,6 +1,6 @@
 // The live IMSA timing tower, with pinned cars lifted to the top and class sections in "All".
 import { useEffect, useState, type CSSProperties } from 'react';
-import { liveState, type LiveState } from '../data/imsa/live';
+import { imsaFlag, liveState, type LiveState } from '../data/imsa/live';
 import type { ImsaLive, ImsaLiveCar } from '../data/imsa/types';
 import { weathertech } from '../series/profiles';
 import { api } from './api';
@@ -81,10 +81,9 @@ export function ClassFilters({ value, onChange }: { value: string; onChange: (va
 export function ImsaTimingStatus({ data, age, state, title, track }: Pick<ReturnType<typeof useImsaLive>, 'age' | 'state'> & {
   data: ImsaLive; title: string; track?: string;
 }) {
-  const flag = data.flag?.toLowerCase() ?? '';
   // "Checkered" contains "red", so it is matched first.
   const flagKey = state === 'finished' ? 'checkered'
-    : ['check', 'green', 'yellow', 'red', 'white'].find((key) => flag.includes(key)) ?? 'none';
+    : imsaFlag(data.flag) ?? 'none';
   const flagName = data.flag && (/flag/i.test(data.flag) ? data.flag : `${data.flag} flag`);
   const clock = state === 'finished' ? data.elapsed : data.remaining;
   return <header className={`imsa-scoreboard ${state}`}>

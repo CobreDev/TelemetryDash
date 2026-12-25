@@ -3,7 +3,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { alertDetector, LEAD_HOLD, LOOK_GAP, type AlertCar, type AlertState } from '../src/data/alerts';
+import { alertDetector, LEAD_AGAIN, LEAD_HOLD, LOOK_GAP, type AlertCar, type AlertState } from '../src/data/alerts';
+import { imsaFlag } from '../src/data/imsa/live';
 import { alertSettings, alertWatcher, saveAlertSettings } from './alerts';
 import { app } from './app';
 import { config } from './config';
@@ -52,6 +53,33 @@ describe('what raises an alert', () => {
 
   it('reports a red flag on a first look, after a restart', () => {
     expect(run([race({ flag: 'red' }), race({ flag: 'red' })]).flat()).toEqual(['Red flag']);
+  });
+
+  it('reports a retaken or lost lead once it has held, inside the repeat guard', () => {
+    const swapped = race({ cars: [car('31', 1), car('10', 2)] });
+    const times = (state: AlertState, ms: number) => Array.from({ length: ms / 5_000 + 2 }, () => state);
+    // #10 loses it (said), retakes it (said once it has really held), then loses it briefly and retakes it.
+    const states = [race(), ...times(swapped, LEAD_HOLD), ...times(race(), LEAD_AGAIN), ...times(swapped, LEAD_HOLD), ...times(race(), LEAD_AGAIN)];
+    expect(run(states, ['10']).flat()).toEqual(['#10 lost the GTP lead', '#10 took the GTP lead']);
+    const soon = [race(), ...times(swapped, LEAD_HOLD), ...times(race(), LEAD_AGAIN - 20_000)];
+    expect(run(soon, ['10']).flat()).toEqual(['#10 lost the GTP lead']);
+  });
+
+  it('does not repeat a red flag left over from before a restart, but reports a current one', () => {
+    const at = 24 * 3600_000;
+    const red = (changedAt: number) => race({ flag: 'red', changedAt });
+    const look = alertDetector();
+    expect(look(red(at - 3600_000), new Set(), at)).toEqual([]);
+    expect(look(race({ flag: null }), new Set(), at + 5_000)).toEqual([]);
+    // The feed turns out to be showing it now.
+    expect(look(red(at + 10_000), new Set(), at + 10_000).map((a) => a.text)).toEqual(['Red flag']);
+    // Once seen, an unchanging feed doesn't matter.
+    expect(alertDetector()(red(at - 60_000), new Set(), at)).toHaveLength(1);
+  });
+
+  it('reads IMSA flag words one way', () => {
+    expect(['Checkered', 'Red', 'FCY', 'Caution', 'Full Course Yellow', 'White', 'Green', '', null].map(imsaFlag))
+      .toEqual(['checkered', 'red', 'yellow', 'yellow', 'yellow', 'white', 'green', null, null]);
   });
 
   it('starts over after a new session or a long gap', () => {

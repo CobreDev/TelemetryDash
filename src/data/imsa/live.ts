@@ -21,10 +21,25 @@ export const ACTIVE_FOR = 10 * 60_000;
 /** After this long without an update there's no current session to show. */
 export const GONE_AFTER = 3 * 3600_000;
 
+export type ImsaFlag = 'checkered' | 'red' | 'yellow' | 'white' | 'green';
+
+/**
+ * IMSA's flag words, read one way everywhere (the phone's TowerFlag follows the same rules).
+ * "Checkered" contains "red", so it is tested first.
+ */
+export function imsaFlag(flag: string | null | undefined): ImsaFlag | null {
+  const text = flag?.toLowerCase() ?? '';
+  if (text.includes('check')) return 'checkered';
+  if (text.includes('red')) return 'red';
+  if (/yellow|caution|fcy/.test(text)) return 'yellow';
+  if (text.includes('white')) return 'white';
+  return text.includes('green') ? 'green' : null;
+}
+
 export type LiveState = 'live' | 'stale' | 'finished';
 
 export function liveState(flag: string | null, age: number): LiveState {
-  if (flag && /check/i.test(flag)) return 'finished';
+  if (imsaFlag(flag) === 'checkered') return 'finished';
   return age > STALE_AFTER ? 'stale' : 'live';
 }
 

@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { readFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ALERT_KINDS, alertDetector, type Alert, type AlertKind, type AlertState } from '../src/data/alerts';
-import { isRaceSession } from '../src/data/imsa/live';
+import { imsaFlag, isRaceSession } from '../src/data/imsa/live';
 import { flagFromFeed } from '../src/data/nascar/feed';
 import { config } from './config';
 import { imsaLive } from './sources/imsaLive';
@@ -130,13 +130,15 @@ function onTrack(): AlertState[] {
   const states: AlertState[] = [];
   const imsa = imsaLive.current();
   if (imsa) {
-    const flag = imsa.flag ?? '';
+    const flag = imsaFlag(imsa.flag);
     states.push({
       seriesId: 'weathertech',
       session: `${imsa.event}/${imsa.session}`,
       isRace: isRaceSession(imsa.session),
       asOf: imsa.updatedAt,
-      flag: /check/i.test(flag) ? 'checkered' : /red/i.test(flag) ? 'red' : /yellow|caution|fcy/i.test(flag) ? 'yellow' : /green/i.test(flag) ? 'green' : null,
+      // The last-lap white flag leaves the flag as it was.
+      flag: flag === 'white' ? null : flag,
+      changedAt: imsaLive.changedAt(),
       cars: imsa.cars.map(({ number, classId, classPosition, inPit }) => ({ number, classId, classPosition, inPit })),
     });
   }
@@ -148,6 +150,7 @@ function onTrack(): AlertState[] {
       session: nascar.session,
       isRace: nascar.isRace,
       asOf: nascar.asOf,
+      changedAt: nascar.changedAt,
       flag: flag === 'white' ? 'green' : flag === 'green' || flag === 'yellow' || flag === 'red' || flag === 'checkered' ? flag : null,
       cars: nascar.cars,
     });

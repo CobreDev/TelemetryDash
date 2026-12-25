@@ -17,6 +17,7 @@ import { SeriesStripes } from './SeriesStripes';
 import { ago } from './time';
 import { useTheme } from './useTheme';
 import { WeatherCard } from './WeatherCard';
+import { imsaFlag } from '../data/imsa/live';
 import { imsaWatch, watchSource } from '../data/imsa/watch';
 import './imsa.css';
 import { useOnce } from './useOnce';
@@ -278,7 +279,7 @@ export async function lastRecordedRace(): Promise<LastRace> {
   try {
     const last = [...await api.imsaRecordings()].sort((a, b) => b.updatedAt - a.updatedAt)[0];
     const board = last && await api.imsaRecording(last.id);
-    return board && /check/i.test(board.flag ?? '') ? { race: { ...board, id: last.id, name: last.name } } : { none: true };
+    return board && imsaFlag(board.flag) === 'checkered' ? { race: { ...board, id: last.id, name: last.name } } : { none: true };
   } catch {
     return {};
   }

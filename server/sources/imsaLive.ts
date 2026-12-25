@@ -3,7 +3,7 @@
 import { appendFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { ACTIVE_FOR, GONE_AFTER, isWeatherTechSession, STALE_AFTER, toLive, type FeedResults, type FeedSession } from '../../src/data/imsa/live';
+import { ACTIVE_FOR, GONE_AFTER, imsaFlag, isWeatherTechSession, STALE_AFTER, toLive, type FeedResults, type FeedSession } from '../../src/data/imsa/live';
 import { stintTracker } from '../../src/data/imsa/stints';
 import { SAME_SESSION, type ImsaLive } from '../../src/data/imsa/types';
 import { config } from '../config';
@@ -14,7 +14,7 @@ const ACTIVE_POLL = 10_000;
 const IDLE_POLL = 60_000;
 
 /** The chequered flag, which can't be taken back. */
-const isFinished = (flag: string | null | undefined) => /check/i.test(flag ?? '');
+const isFinished = (flag: string | null | undefined) => imsaFlag(flag) === 'checkered';
 
 /** Unwraps `callback({...});` and undoes the feed's double-encoded accents. */
 export function parseJsonp(text: string): unknown {
@@ -54,6 +54,8 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
   let snapshot: ImsaLive | null = null;
   /** The recording name of the session in the snapshot. */
   let shown = '';
+  /** When IMSA last changed the leaderboard or the flag and clock. */
+  let changedAt = 0;
   /** The flag and clock, and when IMSA last answered for them. */
   let lastSession: { data: FeedSession; modified: number; heardAt: number } | null = null;
   let skipped = '';
@@ -95,12 +97,14 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
     const { at, boardAt = at, results, session } = latest.frame;
     await catchUp(latest.name, at);
     if (session) lastSession = { data: session, modified: at, heardAt: at };
+    changedAt = at;
     show(results, session, boardAt);
   }
 
   return {
     /** The current or just-finished session; null when nothing has run lately. */
     current: () => (snapshot && now() - snapshot.updatedAt < GONE_AFTER ? snapshot : null),
+    changedAt: () => changedAt,
     /** Returns how long to wait before the next poll. Failures keep the last snapshot. */
     async poll(): Promise<number> {
       if (!restored) {
@@ -127,6 +131,7 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
         // The table is as old as the leaderboard, however recently the clock ticked.
         const newest = Math.max(board.modified, usable?.modified ?? 0);
         const name = recordingName(board.data);
+        changedAt = newest;
         // A new session, or a restarted server.
         if (name !== tracking) await catchUp(name, newest);
         const empty = !toLive(board.data, null, board.modified).cars.length;

@@ -23,6 +23,8 @@ export interface AlertState {
   flag: AlertFlag | null;
   /** When the feed last changed the running order. */
   asOf: number;
+  /** When the feed last changed anything, the flag included; absent counts as now. */
+  changedAt?: number;
   cars: AlertCar[];
 }
 
@@ -40,6 +42,10 @@ export const LOOK_GAP = 120_000;
 const REPEAT = 90_000;
 /** Cars drafting can trade the lead every lap, so one car's lead is reported this often at most. */
 const LEAD_REPEAT = 5 * 60_000;
+/** A lead that changed back within that time is news again once it has held this long. */
+export const LEAD_AGAIN = 2 * 60_000;
+/** A red flag first seen in data older than this is left over, not happening now. */
+const RED_CURRENT = 10 * 60_000;
 /**
  * A new class leader has to hold this long, and into a newer feed update: timing lines
  * reorder cars for a few seconds.
@@ -54,6 +60,8 @@ interface Memory {
   leaders: Map<string, string>;
   rising: Map<string, { number: string; since: number; asOf: number }>;
   sent: Map<string, number>;
+  /** The last thing said about each class's lead. */
+  told: Map<string, { text: string; at: number }>;
 }
 
 const leadersOf = (cars: AlertCar[]) =>
@@ -68,7 +76,8 @@ export function alertDetector() {
     const alerts: Alert[] = [];
     const raise = (kind: AlertKind, text: string, car?: string) => {
       const key = `${kind}/${car ?? ''}`;
-      if (now - (before!.sent.get(key) ?? -Infinity) < (kind === 'lead' ? LEAD_REPEAT : REPEAT)) return;
+      // A car's lead has its own guard, below.
+      if (kind !== 'lead' && now - (before!.sent.get(key) ?? -Infinity) < REPEAT) return;
       before!.sent.set(key, now);
       alerts.push({ seriesId: state.seriesId, kind, text, ...(car && { car }) });
     };
@@ -84,12 +93,15 @@ export function alertDetector() {
         leaders: leadersOf(state.cars),
         rising: new Map(),
         sent: newSession ? new Map() : before!.sent,
+        told: newSession ? new Map() : before!.told,
       };
       memory.set(state.seriesId, before);
     }
 
-    const flag = state.flag ?? before!.flag;
-    // A red flag is reported even on a first look, so a restart can't swallow it.
+    // Left unknown, an old red is still reported if the feed turns out to be showing it now.
+    const leftOver = state.flag === 'red' && before!.flag === null && now - (state.changedAt ?? now) > RED_CURRENT;
+    const flag = (leftOver ? null : state.flag) ?? before!.flag;
+    // A current red flag is reported even on a first look, so a restart can't swallow it.
     if (flag === 'red' && before!.flag !== 'red') raise('red', 'Red flag');
     // Green after yellow or red; not the start of a session.
     if (flag === 'green' && (before!.flag === 'yellow' || before!.flag === 'red')) raise('green', 'Green flag');
@@ -118,8 +130,20 @@ export function alertDetector() {
         before!.rising.set(classId, { number, since: now, asOf: state.asOf });
       } else if (now - rising.since >= LEAD_HOLD && state.asOf > rising.asOf) {
         const lead = classId ? `the ${classId} lead` : 'the lead';
-        if (pins.has(number)) raise('lead', `#${number} took ${lead}`, number);
-        else if (held && pins.has(held)) raise('lead', `#${held} lost ${lead}`, held);
+        const car = pins.has(number) ? number : held && pins.has(held) ? held : null;
+        if (car) {
+          const text = `#${car} ${car === number ? 'took' : 'lost'} ${lead}`;
+          const told = before!.told.get(classId);
+          const recent = now - (before!.sent.get(`lead/${car}`) ?? -Infinity) < LEAD_REPEAT;
+          // What was last said is true again: nothing new.
+          const known = told?.text === text && now - told.at < LEAD_REPEAT;
+          if (!known) {
+            // Not yet recorded as the leader, so it is looked at again while it holds.
+            if (recent && now - rising.since < LEAD_AGAIN) continue;
+            raise('lead', text, car);
+            before!.told.set(classId, { text, at: now });
+          }
+        }
         before!.leaders.set(classId, number);
         before!.rising.delete(classId);
       }

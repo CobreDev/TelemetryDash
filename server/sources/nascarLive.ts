@@ -235,6 +235,8 @@ export function nascarOnTrack() {
     isRace: isRaceState(s),
     flag: s.flag,
     asOf: s.updatedAt,
+    // The feed is rewritten while a session runs; a saved session is only as new as its last change.
+    changedAt: Date.parse(lastModified ?? '') || s.updatedAt,
     cars: Object.entries(s.cars).map(([number, car]) => ({
       number, classId: '', classPosition: car.pos ?? null, inPit: car.onTrack === false && (car.status ?? 1) < 3,
     })),
