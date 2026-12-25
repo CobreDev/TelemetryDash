@@ -30,6 +30,8 @@ struct NascarScheduleScreen: View {
                 WeatherScreen(store: store)
             } else if selected == "watch" {
                 WatchScreen(store: store)
+            } else if selected == "calendar" {
+                CalendarScreen(store: store)
             } else if selected == "chase" || (selected == nil && weekend?.qualifying == nil),
                       let chase = weekend?.chase {
                 ChaseList(chase: chase, checked: weekend?.chaseChecked, failed: weekend?.unreachable == true,
@@ -58,6 +60,7 @@ struct NascarScheduleScreen: View {
             AgeNote(what: "Schedule", date: checked, failed: !offSeason)
         }
         chaseRow(mode: mode, select: select)
+        CalendarRow(store: store, path: store.nascarPath, mode: mode, select: select)
         ConditionsRows(store: store, path: store.nascarPath, mode: mode, select: select, hidesMissing: offSeason)
         // Between seasons only a copy already saved is worth a section.
         if !offSeason || store.savedNascar(store.series) != nil {
@@ -124,6 +127,7 @@ struct NascarScheduleScreen: View {
             .padding(.top, 8)
         }
         chaseRow(mode: mode, select: select)
+        CalendarRow(store: store, path: store.nascarPath, mode: mode, select: select)
         ConditionsRows(store: store, path: store.nascarPath, mode: mode, select: select)
         NascarOfflineSection(store: store)
     }

@@ -21,6 +21,7 @@ struct NascarTimingScreen: View {
                                message: "Add your server in Settings to see NASCAR.")
                 } else if let problem = timing?.problem {
                     EmptyPanel(title: "No timing", symbol: "stopwatch", message: problem)
+                    dataStrip(mode: mode, select: select)
                 } else {
                     ProgressView("Loading…").frame(maxWidth: .infinity)
                 }
@@ -28,18 +29,31 @@ struct NascarTimingScreen: View {
             .refreshable { await store.loadNascarTiming(store.series) }
             }
         } detail: { selected in
-            // With nothing chosen, the second pane shows the leader.
-            let number = selected ?? timing?.order?.rows.first(where: { $0.position == 1 })?.carNumber
-                ?? timing?.results?.rows.first(where: { $0.position == 1 })?.carNumber
-            if let row = timing?.order?.rows.first(where: { $0.carNumber == number }) {
-                DriverStats(row: row, position: row.position, stats: stats(row), store: store)
-            } else if let row = timing?.results?.rows.first(where: { $0.carNumber == number }) {
-                DriverStats(row: row, position: row.position, finished: true, stats: [
-                    ("Started", row.start), ("Laps led", row.led), ("Status", row.status), ("Points", row.points)
-                ], store: store)
+            if let screen = selected.flatMap(RaceData.init(path:)) {
+                RaceDataScreen(screen: screen, store: store)
             } else {
-                ContentUnavailableView("Choose a driver", systemImage: "person")
+                driver(selected)
             }
+        }
+    }
+
+    private func dataStrip(mode: RacePaneLayout.Mode, select: @escaping (String) -> Void) -> some View {
+        RaceDataStrip(open: mode == .single ? nil : store.nascarTimingPath.last, select: select)
+            .padding(.vertical, 6)
+    }
+
+    // With nothing chosen, the second pane shows the leader.
+    @ViewBuilder private func driver(_ selected: String?) -> some View {
+        let number = selected ?? timing?.order?.rows.first(where: { $0.position == 1 })?.carNumber
+            ?? timing?.results?.rows.first(where: { $0.position == 1 })?.carNumber
+        if let row = timing?.order?.rows.first(where: { $0.carNumber == number }) {
+            DriverStats(row: row, position: row.position, stats: stats(row), store: store)
+        } else if let row = timing?.results?.rows.first(where: { $0.carNumber == number }) {
+            DriverStats(row: row, position: row.position, finished: true, stats: [
+                ("Started", row.start), ("Laps led", row.led), ("Status", row.status), ("Points", row.points)
+            ], store: store)
+        } else {
+            ContentUnavailableView("Choose a driver", systemImage: "person")
         }
     }
 
@@ -69,6 +83,7 @@ struct NascarTimingScreen: View {
                     figure: figure?.value,
                     figureLabel: figure.map { stale ? "\($0.label) · last seen" : $0.label },
                     details: details)
+        dataStrip(mode: mode, select: select)
         let value = practice ? "To fastest" : "To leader"
         tower(order.rows, list: "live", value: value, rest: "Running order", stale: stale) { line in
             driverRow(line, position: line.row.position, stale: stale, mode: mode, select: select,
@@ -98,6 +113,7 @@ struct NascarTimingScreen: View {
             AgeNote(what: "Results", date: timing.asOf, failed: old, reason: timing.problem, marked: true)
                 .padding(.top, 8)
         }
+        dataStrip(mode: mode, select: select)
         VStack(spacing: 2) {
             nextRace
             LastWinner(store: store)

@@ -77,6 +77,8 @@ final class RaceStore {
     var nascarPath: [String] = []
     private(set) var nascarTiming: [Series: NascarTiming] = [:]
     var nascarTimingPath: [String] = []
+    /// The race data views read so far, each a `RaceCard`.
+    var raceCards: [String: Any] = [:]
     /// Track weather and where to watch, for every series.
     private(set) var conditions: [Series: TrackConditions] = [:]
     var nascarDriversPath: [String] = []
@@ -231,6 +233,7 @@ final class RaceStore {
         nascarPath = []
         nascarTimingPath = []
         nascarDriversPath = []
+        raceCards = [:]
         // What this server last sent for NASCAR, never as live until it answers again.
         for series in Series.allCases where series != .imsa {
             nascar[series] = server?.kept(series, "weekend.json")
