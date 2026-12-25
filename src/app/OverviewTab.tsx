@@ -100,47 +100,47 @@ export function OverviewTab({ seriesId, showNextRace, final }: { seriesId: strin
                           </tr>
                         )}
                         {rows.map((r) => (
-                  <tr
-                    key={r.carNumber}
-                    className={[r.isLeader && 'is-leader', r.out && 'is-excluded', r.highlight && 'is-highlight', moved.has(r.carNumber) && 'is-moved'].filter(Boolean).join(' ') || undefined}
-                  >
-                    <td className="pin-cell">
-                      <button type="button" className="pin-star" aria-pressed={pinned} aria-label={`Pin car ${r.carNumber}`} onClick={() => togglePin(r.carNumber)}>
-                        {pinned ? '★' : '☆'}
-                      </button>
-                    </td>
-                    <td className="num tower-pos">{r.position}</td>
-                    <td className="car">
-                      <CarNumber number={r.carNumber} badge={r.carBadge} />
-                    </td>
-                    <th scope="row" className="left tower-name">
-                      <span className="tower-sub">
-                        {r.make?.logo && <img className="make-logo" src={r.make.logo} alt={r.make.name} title={r.make.name} />}
-                        {r.make && !r.make.logo && <span className="make-name">{r.make.name}</span>}
-                        {r.firstName}
-                        {r.pit && (
-                          <span className="tag" title="On pit road">
-                            Pit
-                          </span>
-                        )}
-                        {r.dvp && (
-                          <span className="tag is-alert" title="On the damaged vehicle policy clock">
-                            DVP
-                          </span>
-                        )}
-                      </span>{' '}
-                      <span className="tower-last">
-                        {r.lastName}
-                        {r.markers.length > 0 && <span className="dash-marker"> {r.markers.join(' ')}</span>}
-                      </span>
-                    </th>
-                    <td className="num tower-gap">{r.gapToLeader}</td>
-                    <td className="num">{r.interval}</td>
-                    <td className="num">{r.lastLap}</td>
-                    <td className="num">{r.lapsSincePit}</td>
-                    {!practice && <td className="num">{r.fuel}</td>}
-                    {!practice && <td className="num">{r.avgLap}</td>}
-                  </tr>
+                          <tr
+                            key={r.carNumber}
+                            className={[r.isLeader && 'is-leader', r.out && 'is-excluded', r.highlight && 'is-highlight', moved.has(r.carNumber) && 'is-moved'].filter(Boolean).join(' ') || undefined}
+                          >
+                            <td className="pin-cell">
+                              <button type="button" className="pin-star" aria-pressed={pinned} aria-label={`Pin car ${r.carNumber}`} onClick={() => togglePin(r.carNumber)}>
+                                {pinned ? '★' : '☆'}
+                              </button>
+                            </td>
+                            <td className="num tower-pos">{r.position}</td>
+                            <td className="car">
+                              <CarNumber number={r.carNumber} badge={r.carBadge} />
+                            </td>
+                            <th scope="row" className="left tower-name">
+                              <span className="tower-sub">
+                                {r.make?.logo && <img className="make-logo" src={r.make.logo} alt={r.make.name} title={r.make.name} />}
+                                {r.make && !r.make.logo && <span className="make-name">{r.make.name}</span>}
+                                {r.firstName}
+                                {r.pit && (
+                                  <span className="tag" title="On pit road">
+                                    Pit
+                                  </span>
+                                )}
+                                {r.dvp && (
+                                  <span className="tag is-alert" title="On the damaged vehicle policy clock">
+                                    DVP
+                                  </span>
+                                )}
+                              </span>{' '}
+                              <span className="tower-last">
+                                {r.lastName}
+                                {r.markers.length > 0 && <span className="dash-marker"> {r.markers.join(' ')}</span>}
+                              </span>
+                            </th>
+                            <td className="num tower-gap">{r.gapToLeader}</td>
+                            <td className="num">{r.interval}</td>
+                            <td className="num">{r.lastLap}</td>
+                            <td className="num">{r.lapsSincePit}</td>
+                            {!practice && <td className="num">{r.fuel}</td>}
+                            {!practice && <td className="num">{r.avgLap}</td>}
+                          </tr>
                         ))}
                       </tbody>
                     );
