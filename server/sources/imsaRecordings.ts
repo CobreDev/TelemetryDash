@@ -10,7 +10,8 @@ import { config } from '../config';
 
 type Recording = ImsaRecordedRace & { board: ImsaLive };
 
-export type Frame = { at: number; results: FeedResults; session: FeedSession | null };
+/** `at` is the newest file change; `boardAt` the leaderboard's, absent from older recordings. */
+export type Frame = { at: number; boardAt?: number; results: FeedResults; session: FeedSession | null };
 
 /** A session's recordings share this name; each server run adds its own timestamp. */
 export const recordingName = (results: FeedResults) =>
@@ -74,7 +75,7 @@ export const SAME_SESSION = 36 * 3600_000;
 interface Run { first: number; last: Frame; stints: StintTracker }
 
 function recordingOf({ first, last, stints }: Run): Recording | undefined {
-  const live = toLive(last.results, last.session, last.at);
+  const live = toLive(last.results, last.session, last.boardAt ?? last.at);
   if (!live.cars.length || !live.event.trim()) return undefined;
   // A recording is over, so there's no next stop to estimate.
   const board = { ...live, cars: live.cars.map((car) => ({ ...car, pit: stints.info(car.number, true) })) };
@@ -93,7 +94,7 @@ async function readRaces(paths: string[]): Promise<Recording[]> {
       let run = runs.at(-1);
       if (!run || frame.at - run.last.at > SAME_SESSION) runs.push((run = { first: frame.at, last: frame, stints: stintTracker() }));
       if (frame.at >= run.last.at) run.last = frame;
-      run.stints.observe(frame.results, frame.session, frame.at);
+      run.stints.observe(frame.results, frame.session, frame.boardAt ?? frame.at, frame.at);
     });
   }
   return runs.map(recordingOf).filter((race): race is Recording => !!race);

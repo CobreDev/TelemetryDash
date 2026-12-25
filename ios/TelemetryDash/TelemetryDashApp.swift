@@ -78,6 +78,8 @@ final class RaceStore {
     private(set) var serverStatus: String?
     private(set) var live: LiveFeed?
     private(set) var liveFailed = false
+    /// Stint histories by car number, for the detail screens that have been opened.
+    private(set) var carHistory: [String: ImsaCarHistory] = [:]
     /// When the season on screen was fetched; nil while it is the app's own.
     private(set) var seasonDate: Date?
     private(set) var seasonFailed = false
@@ -168,6 +170,7 @@ final class RaceStore {
         live = server.flatMap { try? Data(contentsOf: $0.folder().appending(path: "live.json")) }
             .flatMap { try? JSONDecoder().decode(LiveFeed.self, from: $0) }
         liveFailed = live != nil
+        carHistory = [:]
         seasonDate = nil
         seasonFailed = false
         weekends = bundled.weekends
@@ -274,6 +277,15 @@ final class RaceStore {
             if server == self.server { liveFailed = true }
             return false
         }
+    }
+
+    /// The kept history straight away, then a fresh one if the server answers.
+    func loadCarHistory(_ number: String) async {
+        guard let server else { return }
+        if carHistory[number] == nil { carHistory[number] = server.keptCarHistory(number) }
+        guard let next = await server.carHistory(number, get: { try await server.fetch($0) }),
+              server == self.server else { return }
+        carHistory[number] = next
     }
 
     /// The next NASCAR race weekend and its qualifying. A failure keeps what's on screen.

@@ -46,6 +46,35 @@ struct StintDecodingTests {
         #expect(pit.nextStop?.shown(stale: true).contains("in about") == false)
     }
 
+    @Test func aCarsHistoryIsKeptForNoSignalAndOnlyShownForItsSession() async throws {
+        let server = try #require(RaceServer("history.local"))
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let body = #"""
+        {"event":"E","session":"Race","updatedAt":1000,"number":"7",
+        "history":[{"number":1,"driver":"A","startedAt":0,"endedAt":null,"seconds":60,"text":"1m","current":true}]}
+        """#
+        let fetched = await server.carHistory("7", in: root) { path in
+            #expect(path == "series/weathertech/live/cars/7")
+            return (Data(body.utf8), 200)
+        }
+        #expect(fetched?.history.first?.text == "1m")
+        let lost = await server.carHistory("7", in: root) { _ in throw URLError(.notConnectedToInternet) }
+        let missing = await server.carHistory("7", in: root) { _ in (Data(), 404) }
+        #expect(lost == nil && missing == nil)
+        let kept = try #require(server.keptCarHistory("7", in: root))
+
+        func session(_ name: String, at updatedAt: Int) throws -> LiveFeed.Session {
+            let json = #"{"event":"E","session":"\#(name)","updatedAt":\#(updatedAt),"cars":[]}"#
+            return try JSONDecoder().decode(LiveFeed.Session.self, from: Data(json.utf8))
+        }
+        let same = try session("Race", at: 60_000)
+        let practice = try session("Practice 1", at: 1000)
+        let nextYear = try session("Race", at: 200_000_000)
+        #expect(kept.belongs(to: same))
+        #expect(!kept.belongs(to: practice) && !kept.belongs(to: nextYear))
+    }
+
     @Test func anOlderServersCarsStillDecode() throws {
         let json = #"{"live":{"event":"E","session":"Race","updatedAt":1,"cars":[{"number":"7","classId":"GTP"}]}}"#
         let car = try #require(JSONDecoder().decode(LiveFeed.self, from: Data(json.utf8)).live?.cars.first)

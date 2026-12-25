@@ -271,6 +271,7 @@ struct CarDetail: View {
     let weekend: RaceWeekend
     let store: RaceStore
     var standing: SampleStanding?
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         RaceScroll {
@@ -316,7 +317,9 @@ struct CarDetail: View {
                 if let live = standing.live, let session = store.live?.live {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         StintSections(battle: live.battle, pit: live.pit,
-                                      stale: store.isStale(session, at: context.date))
+                                      stale: store.isStale(session, at: context.date),
+                                      fetched: store.carHistory[car.number].flatMap { $0.belongs(to: session) ? $0 : nil },
+                                      updatedAt: session.updatedAt)
                     }
                 }
             }
@@ -336,6 +339,13 @@ struct CarDetail: View {
             } else if let guide = weekend.guide {
                 Link(destination: guide) { Label("Published spotter guide", systemImage: "arrow.up.right") }
                     .frame(minHeight: 44)
+            }
+        }
+        // Read again when the car stops or changes driver, and twice a minute for the running stint.
+        .task(id: "\(car.number) \(scenePhase == .active) \(standing?.live?.pit?.stops ?? -1) \(standing?.driver ?? "")") {
+            while scenePhase == .active, standing?.live?.pit != nil, !Task.isCancelled {
+                await store.loadCarHistory(car.number)
+                try? await Task.sleep(for: .seconds(30))
             }
         }
     }

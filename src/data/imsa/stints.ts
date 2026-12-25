@@ -31,7 +31,13 @@ interface Stint {
   /** Counted while the car was still in the pits, so it hasn't started. */
   pending: boolean;
   rolledAt: number | null;
+  /** Begun by a driver change before any stop count said so. */
+  uncounted?: boolean;
+  /** The car's pit visit when an uncounted stint was recorded. */
+  visit?: Visit | null;
 }
+/** What one leaderboard update says about one car. */
+interface Row { stops: number; inPit: boolean; name: string | null; at: number; contiguous: boolean }
 interface Visit { in: number | null; out: number | null; counted: boolean }
 interface Car {
   stops: number;
@@ -39,6 +45,8 @@ interface Car {
   inPit: boolean;
   visit: Visit | null;
   candidate: { name: string; at: number } | null;
+  /** An update whose stop count differs, held until the next one agrees. */
+  held: Row | null;
 }
 
 /** "1:02:03" or "02:03" on the race clock, in milliseconds. */
@@ -66,7 +74,61 @@ export function stintTracker() {
 
   const startOf = (stint: Stint) => stint.startAt ?? (stint.opening ? raceStart : null);
 
-  function update(car: Car, stops: number, inPit: boolean, name: string | null, at: number, contiguous: boolean) {
+  /**
+   * The feed can glitch, so a new stop count only counts once the next update agrees. It's then
+   * applied as of when it was first seen.
+   */
+  function follow(car: Car, row: Row) {
+    const held = car.held;
+    car.held = null;
+    if (held) {
+      const agreed = held.stops > car.stops ? row.stops >= held.stops : row.stops <= held.stops;
+      if (agreed && held.stops < car.stops) rollBack(car, held);
+      update(car, agreed ? held : { ...held, stops: car.stops });
+    }
+    if (row.stops === car.stops) update(car, row);
+    else car.held = row;
+  }
+
+  /** IMSA took stops back: drop the stints they started and reopen the one before. */
+  function rollBack(car: Car, { stops, at }: Row) {
+    car.stops = stops;
+    car.stints = car.stints.filter((s) => s.number <= stops + 1);
+    car.candidate = null;
+    if (car.visit) car.visit.counted = false;
+    const last = car.stints.at(-1);
+    if (last?.number === stops + 1) Object.assign(last, { endAt: null, pending: false });
+    else car.stints.push({ number: stops + 1, startAt: null, endAt: null, seenFrom: at, driver: null, opening: race && stops === 0, pending: false, rolledAt: null });
+  }
+
+  /**
+   * A new driver has held on a stint that already had one. The earlier driver's stint is never
+   * renamed: a new one starts at the last pit exit, or with its start unseen.
+   */
+  function swap(car: Car, name: string, since: number) {
+    const current = car.stints.at(-1)!;
+    const before = car.stints.at(-2);
+    // Just after a counted stop, the feed may only now be naming who got in.
+    if (!current.uncounted && before && current.startAt !== null && since - current.startAt <= COUNT_LAG) {
+      current.driver = name;
+      return;
+    }
+    // The old name is back without a pit visit: the feed was wrong.
+    if (current.uncounted && current.startAt === null && current.visit === car.visit && before?.driver === name) {
+      car.stints.pop();
+      before.endAt = null;
+      return;
+    }
+    const visit = car.visit;
+    const exit = visit && !visit.counted && visit.out !== null && visit.out > current.seenFrom && since - visit.out <= EXIT_LAG ? visit : null;
+    current.endAt = exit?.in ?? null;
+    car.stints.push({
+      number: current.number + 1, startAt: exit?.out ?? null, endAt: null, seenFrom: exit?.out ?? since,
+      driver: name, opening: false, pending: false, rolledAt: null, uncounted: true, visit,
+    });
+  }
+
+  function update(car: Car, { stops, inPit, name, at, contiguous }: Row) {
     // Across a gap, an earlier pit visit says nothing about the stop that may have happened.
     if (!contiguous) car.visit = null;
     let closed = false;
@@ -82,12 +144,17 @@ export function stintTracker() {
     const visit = car.visit;
     let current = car.stints.at(-1)!;
 
-    if (stops > car.stops) {
+    if (stops > car.stops && current.uncounted && current.number === stops + 1 && current.visit === car.visit) {
+      // The late count for a stint the driver change already started.
+      car.stops = stops;
+      current.uncounted = false;
+      if (visit) visit.counted = true;
+    } else if (stops > car.stops) {
       car.stops = stops;
       const recent = visit && (visit.out === null || at - visit.out <= EXIT_LAG) ? visit : null;
       current.endAt = recent ? recent.in : contiguous ? at : null;
       current.pending = false;
-      current = { number: stops + 1, startAt: null, endAt: null, seenFrom: at, driver: null, opening: false, pending: true, rolledAt: at };
+      current = { number: Math.max(stops + 1, current.number + 1), startAt: null, endAt: null, seenFrom: at, driver: null, opening: false, pending: true, rolledAt: at };
       car.stints.push(current);
       car.candidate = null;
       if (recent) recent.counted = true;
@@ -116,31 +183,38 @@ export function stintTracker() {
       car.candidate = null;
     } else if (car.candidate?.name !== name) car.candidate = { name, at };
     else if (at - car.candidate.at >= NAME_HOLD) {
-      current.driver = name;
+      swap(car, name, car.candidate.at);
       car.candidate = null;
     }
   }
 
   return {
-    observe(results: FeedResults, session: FeedSession | null, at: number) {
+    /**
+     * `at` is when the leaderboard changed and `sessionAt` when the clock did: a stalled
+     * leaderboard is a gap, however recently the clock ticked.
+     */
+    observe(results: FeedResults, session: FeedSession | null, at: number, sessionAt = at) {
       if (lastAt !== null && at < lastAt) return;
-      const contiguous = lastAt !== null && at - lastAt <= STINT_GAP;
-      lastAt = at;
       race = isRaceSession(results.S ?? '');
       if (race && raceStart === null && session && session.R === results.R) {
         const elapsed = clockMs(value(session.TT));
-        if (elapsed) raceStart = at - elapsed;
+        if (elapsed) raceStart = sessionAt - elapsed;
       }
+      // The same leaderboard again says nothing new.
+      if (at === lastAt) return;
+      const contiguous = lastAt !== null && at - lastAt <= STINT_GAP;
+      lastAt = at;
       for (const row of results.B ?? []) {
         if (!row.N || !row.C || typeof row.PS !== 'number') continue;
         const car = cars.get(row.N);
-        if (car) update(car, row.PS, !!row.P, value(row.F), at, contiguous);
+        if (car) follow(car, { stops: row.PS, inPit: !!row.P, name: value(row.F), at, contiguous });
         else {
           cars.set(row.N, {
             stops: row.PS,
             inPit: !!row.P,
             visit: null,
             candidate: null,
+            held: null,
             stints: [{ number: row.PS + 1, startAt: null, endAt: null, seenFrom: at, driver: row.P ? null : value(row.F), opening: race && row.PS === 0, pending: false, rolledAt: null }],
           });
         }
@@ -210,7 +284,7 @@ export function stintTracker() {
         inCar,
         nextStop,
         history,
-        missedStints: car.stops + 1 - car.stints.length,
+        missedStints: current.number - car.stints.length,
       };
     },
   };

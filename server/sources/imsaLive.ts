@@ -56,7 +56,7 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
   // A recording per server run: a write cut off by a restart can't spoil what comes after.
   const run = new Date(now()).toISOString().replace(/[^0-9]/g, '').slice(0, 14);
 
-  async function record(at: number, raw: { results: FeedResults; session: FeedSession | null }) {
+  async function record(at: number, raw: { boardAt: number; results: FeedResults; session: FeedSession | null }) {
     const name = recordingName(raw.results);
     const dir = join(config.dataDir, 'imsa');
     await mkdir(dir, { recursive: true });
@@ -90,18 +90,18 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
           // A new session, or a restarted server: catch up from what was recorded.
           const rebuilt = stintTracker();
           await replaySession(name, (frame) => {
-            if (frame.at <= newest && newest - frame.at < SAME_SESSION) rebuilt.observe(frame.results, frame.session, frame.at);
+            if (frame.at <= newest && newest - frame.at < SAME_SESSION) rebuilt.observe(frame.results, frame.session, frame.boardAt ?? frame.at, frame.at);
           }).catch((e: Error) => console.warn(`IMSA stint replay failed: ${e.message}`));
           stints = rebuilt;
           tracking = name;
         }
-        stints.observe(board.data, info?.data ?? null, newest);
+        stints.observe(board.data, info?.data ?? null, board.modified, info?.modified);
         const live = toLive(board.data, info?.data ?? null, board.modified);
         const finished = /check/i.test(live.flag ?? '');
         snapshot = { ...live, cars: live.cars.map((car) => ({ ...car, pit: stints.info(car.number, finished) })) };
         const active = now() - newest < ACTIVE_FOR;
         if (active && (board.changed || info?.changed)) {
-          await record(newest, { results: board.data, session: info?.data ?? null })
+          await record(newest, { boardAt: board.modified, results: board.data, session: info?.data ?? null })
             .catch((e: Error) => console.warn(`IMSA recording failed: ${e.message}`));
         }
         return active ? ACTIVE_POLL : IDLE_POLL;

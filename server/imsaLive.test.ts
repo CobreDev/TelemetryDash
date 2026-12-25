@@ -3,10 +3,11 @@ import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GONE_AFTER, liveState, toLive } from '../src/data/imsa/live';
 import { config } from './config';
-import { imsaCollector, parseJsonp } from './sources/imsaLive';
+import { app } from './app';
+import { imsaCollector, imsaLive, parseJsonp } from './sources/imsaLive';
 
 const START = Date.UTC(2027, 0, 30, 19);
 const car = (A: number, N: string, extra = {}) =>
@@ -115,5 +116,27 @@ describe('IMSA live timing', () => {
   it('calls a session with the chequered flag finished, not stale', () => {
     expect(liveState('Checker', 3_600_000)).toBe('finished');
     expect(liveState('Green', 5_000)).toBe('live');
+  });
+});
+
+describe('IMSA live API', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('leaves stint history out of /live, serves it per car and compresses replies', async () => {
+    const { feed, fetcher } = fakeFeed();
+    feed.results = board(Array.from({ length: 40 }, (_, i) => car(i + 1, `${i + 1}`)));
+    const collector = imsaCollector(fetcher, () => START + 1_000);
+    await collector.poll();
+    vi.spyOn(imsaLive, 'current').mockImplementation(collector.current);
+    const get = (path: string, headers?: Record<string, string>) => app.request(`/api/v1/series/weathertech${path}`, { headers });
+
+    const { live } = await (await get('/live')).json();
+    // An empty list, not a missing one: the iPhone app requires the field.
+    expect(live.cars[0].pit).toMatchObject({ stops: 1, history: [] });
+    const one = await (await get('/live/cars/1')).json();
+    expect(one).toMatchObject({ event: 'Test Track', session: 'WeatherTech Championship - Race', updatedAt: START, number: '1' });
+    expect(one.history).toHaveLength(1);
+    expect((await get('/live/cars/999')).status).toBe(404);
+    expect((await get('/live', { 'Accept-Encoding': 'gzip' })).headers.get('content-encoding')).toBe('gzip');
   });
 });

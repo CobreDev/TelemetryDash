@@ -284,10 +284,16 @@ caution.
 
 Built by the server from the leaderboard, which gives each car's current driver, pit stop count
 and pit road flag. A restarted server rebuilds them from that session's recordings. Times are
-epoch ms and run to the last update, not the clock on the wall.
+epoch ms and run to when IMSA last changed the leaderboard, not the clock on the wall or the
+session clock file, so a stalled leaderboard counts as a gap.
+
+`/live` leaves stint history out (its `history` is an empty list), as it grows all race and is
+polled every few seconds. A car's details ask `/live/cars/{number}` for it, again every 30 s, and
+keep the last answer on the device for when the server can't be reached. API replies are gzipped.
 
 - **Pit stops:** IMSA's own count. A visit to pit road that doesn't raise it (a drive-through, a
-  flickering flag) isn't a stop.
+  flickering flag) isn't a stop. A new count is used once the next update agrees, so a one-off
+  glitch is ignored. A lower count that holds removes the stints the higher one started.
 - **Stint:** from pit exit to the next pit entry, within one 10-second poll. The first stint
   starts when the race did (from the race clock), if the car had no stops when first seen.
 - **In car:** time since the current driver got in, running over stints where they stayed aboard.
@@ -295,10 +301,13 @@ epoch ms and run to the last update, not the clock on the wall.
   stop, the start is unknown. It reads "12m+" (at least that long) and the history says
   "Not seen". Stints missed entirely are counted and noted.
 - **Driver changes:** times the named driver differs from the last one named. "At least" when any
-  stint went unseen. A blank name changes nothing; a new name must hold 15 seconds.
+  stint went unseen. A blank name changes nothing; a new name must hold 15 seconds. A new name
+  on a stint that already has a driver (and isn't within a minute of a counted stop) starts a new
+  stint at the last pit exit, or with its start unseen; the earlier stint keeps its driver.
 - **Next stop (estimate):** this stint's start plus the median of the car's last five full stints
   of 10 minutes or more. Needs two; races only; none while the car is in the pits. It doesn't
   allow for cautions, damage or drive-time rules.
+- **Old timing:** car details say "at last update" and give the next stop as a clock time.
 - **Ahead / Behind:** the cars next to it in class, in races only. The feed's time while they're
   on the same lap; "2 laps" when the lap counts differ by two or more, or what the feed says
   when it reports laps. A one-lap difference with a time is the car ahead having crossed the
@@ -309,11 +318,13 @@ epoch ms and run to the last update, not the clock on the wall.
 For the track of the series' next (or current) event, from Open-Meteo (free for non-commercial
 use, credit required), fetched only by the server and kept 10 minutes. Times are the track's.
 If Open-Meteo stops answering, the last forecast stays up with its age, marked out of date after
-30 minutes. Events more than two days off are labelled as current conditions.
+30 minutes, with the age counted on the device so it keeps moving when the server can't be
+reached. Events more than two days off are labelled as current conditions.
 
 - **Now:** temperature (°F), sky, wind and gusts (mph).
-- **Hourly:** temperature and chance of rain for the next 24 hours.
-- **Rain:** "Raining now", or the first hour in the next 48 with a 50% chance or 0.02 in.
+- **Hourly:** temperature and chance of rain for the next 24 hours. Open-Meteo dates rain figures
+  at the end of their hour, so each hour shows the next entry's rain.
+- **Rain:** "Raining now", or the first hour in the next 48 with a 50% chance or 0.02 in. In the hour under way it reads "Rain likely within the hour".
 - **Sunset:** the next one. **Overnight low:** the lowest hour of the next (or current) night.
 - **Radar:** a link to RainViewer's map centred on the track. No track temperature: there's no
   source for it.

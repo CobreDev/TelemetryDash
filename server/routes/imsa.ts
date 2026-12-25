@@ -3,7 +3,7 @@ import type { Hono } from 'hono';
 import { archiveId, archiveResultsUrl, calendar, calendarVerified, matchImsaEvent } from '../../src/data/imsa/calendar';
 import rosters from '../../src/data/imsa/daytona-2027-entries.json';
 import { imsaWatch, watchSource } from '../../src/data/imsa/watch';
-import type { ImsaCarReport, ImsaEntry, ImsaSnapshot, ImsaWeekend } from '../../src/data/imsa/types';
+import type { ImsaCarHistory, ImsaCarReport, ImsaEntry, ImsaSnapshot, ImsaWeekend } from '../../src/data/imsa/types';
 import reports from '../data/imsa/daytona-reports.json';
 import timing from '../data/imsa/daytona-timing.json';
 import weekend from '../data/imsa/daytona-weekend.json';
@@ -48,11 +48,24 @@ export function imsaRoutes(api: Hono) {
   api.get('/series/weathertech/live', (c) => {
     const live = imsaLive.current();
     return c.json({
-      live: live && { ...live, cars: withAlKamel(live.cars, alkamel.cars(live.cars)) },
+      // History grows all race and this is polled every few seconds, so it's asked for per car.
+      // It stays as an empty list because the iPhone app requires the field.
+      live: live && {
+        ...live,
+        cars: withAlKamel(live.cars, alkamel.cars(live.cars))
+          .map((car) => (car.pit ? { ...car, pit: { ...car.pit, history: [] } } : car)),
+      },
       // Which calendar event this session belongs to, when the feed's name and date settle it.
       eventId: live ? matchImsaEvent(live.event, live.updatedAt)?.id : undefined,
       now: Date.now(),
     });
+  });
+  api.get('/series/weathertech/live/cars/:number', (c) => {
+    const live = imsaLive.current();
+    const car = live?.cars.find(({ number }) => number === c.req.param('number'));
+    if (!live || !car?.pit) return c.json({ error: 'no history for this car' }, 404);
+    const { event, session, updatedAt } = live;
+    return c.json({ event, session, updatedAt, number: car.number, history: car.pit.history } satisfies ImsaCarHistory);
   });
   api.get('/series/weathertech/recordings', async (c) =>
     c.json((await recordedRaces()).map(({ id, name, updatedAt }) => ({ id, name, updatedAt }))),

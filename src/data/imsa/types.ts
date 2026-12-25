@@ -109,9 +109,19 @@ export interface ImsaPitInfo {
   inCar: ImsaTimeInfo | null;
   /** An estimate from this car's own stint lengths; needs two seen in full. */
   nextStop: { estimatedAt: number; minutes: number; text: string; basedOnStints: number } | null;
+  /** Empty in `/live`; see `ImsaCarHistory`. */
   history: ImsaStint[];
   /** Stints the server never saw. */
   missedStints: number;
+}
+
+/** One live car's stint history, asked for when its details are open. */
+export interface ImsaCarHistory {
+  event: string;
+  session: string;
+  updatedAt: number;
+  number: string;
+  history: ImsaStint[];
 }
 
 export interface ImsaLive {

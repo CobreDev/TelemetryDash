@@ -9,7 +9,7 @@ import { weathertech } from '../series/profiles';
 import { themeVars } from '../tokens/tokens';
 import { api } from './api';
 import { CarPicture, guideFor, guideLink, pictureGuide, useImsaGuides } from './ImsaGuides';
-import { ClassBattle, Stints } from './ImsaStints';
+import { ClassBattle, Stints, type HistorySession } from './ImsaStints';
 import { CarNumber, ClassFilters, classNameOf, ImsaLiveBoard, ImsaTimingStatus, sectorText, useImsaLive } from './ImsaLive';
 import { SeriesStripes } from './SeriesStripes';
 import { useTheme } from './useTheme';
@@ -31,6 +31,7 @@ type CarSelection = {
   guide?: ImsaGuide;
   lastTiming?: ImsaLiveCar;
   liveSession?: string;
+  updatedAt?: number;
 };
 const fold = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
@@ -117,6 +118,7 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
       ...selection,
       lastTiming: board?.cars.find(({ number }) => number === selection.number),
       liveSession: fromLive ? liveSession ?? undefined : undefined,
+      updatedAt: fromLive ? liveBoard.updatedAt : undefined,
     });
   }
 
@@ -125,10 +127,12 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
     requestAnimationFrame(() => returnFocus.current?.focus());
   }
 
-  const carTiming = car && (
-    (car.liveSession && car.liveSession === liveSession && car.eventId === liveEvent?.id
-      ? liveBoard?.cars.find(({ number }) => number === car.number) : undefined) ?? car.lastTiming
-  );
+  const onAir = car?.liveSession && car.liveSession === liveSession && car.eventId === liveEvent?.id
+    ? liveBoard?.cars.find(({ number }) => number === car.number) : undefined;
+  const carTiming = onAir ?? car?.lastTiming;
+  const carStale = !onAir || live.failed || live.state !== 'live';
+  const carSession = car?.liveSession
+    ? { key: car.liveSession, updatedAt: (onAir ? liveBoard?.updatedAt : car.updatedAt) ?? 0 } : undefined;
   const currentGuide = car && (guideFor(withArchiveEntries, car.eventId) ?? car.guide);
   const selectedEntry = car?.eventId === archiveId
     ? weekend?.entries.find(({ number }) => number === car.number)
@@ -205,6 +209,7 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
       </div>
 
       {car && <CarDetails key={`${car.eventId}:${car.number}`} number={car.number} entry={selectedEntry} timing={carTiming}
+        stale={carStale} session={carSession}
         picture={<CarPicture guide={carArtwork} number={car.number} caption />}
         guideUrl={guideLink(currentGuide) ?? (car.eventId === archiveId ? weekend?.guideUrl : undefined)}
         archive={car.eventId === archiveId} onClose={closeCar} />}
@@ -582,10 +587,12 @@ function TimingTable({ label, results, entries, onSelect }: {
   );
 }
 
-function CarDetails({ number, entry, timing, picture, guideUrl, archive, onClose }: {
+function CarDetails({ number, entry, timing, stale, session, picture, guideUrl, archive, onClose }: {
   number: string;
   entry?: ImsaEntry;
   timing?: ImsaLiveCar;
+  stale: boolean;
+  session?: HistorySession;
   picture: ReactNode;
   guideUrl?: string;
   archive: boolean;
@@ -621,8 +628,8 @@ function CarDetails({ number, entry, timing, picture, guideUrl, archive, onClose
       </dl>
       {timing.driver && <p>Driver <strong>{timing.driver}</strong>{timing.inPit && ' · In pit'}</p>}
       {timing.sectors && <p>Last lap sectors · {sectorText(timing.sectors)}</p>}
-      <ClassBattle car={timing} />
-      <Stints car={timing} />
+      <ClassBattle car={timing} stale={stale} />
+      <Stints car={timing} stale={stale} session={session} />
     </>}
     {!!entry?.drivers.length && <section aria-label="Driver lineup">
       <h2>Drivers</h2>

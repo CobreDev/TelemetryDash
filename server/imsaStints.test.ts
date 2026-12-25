@@ -98,6 +98,36 @@ describe('IMSA stints', () => {
     expect(after.inCar).toMatchObject({ since: START + 141 * MIN, text: '9m' });
   });
 
+  it('ignores a stop count that only one update reports', () => {
+    const info = run([[0, 0, 0, 'Ann'], [20, 9, 0, 'Ann'], [20.5, 0, 0, 'Ann'], [30, 0, 0, 'Ann']]);
+    expect(info).toMatchObject({ stops: 0, missedStints: 0, driverChangesComplete: true, stint: { since: START, text: '30m' } });
+    expect(drivers(info)).toEqual([[1, 'Ann', '30m']]);
+  });
+
+  it('rolls back when a lower stop count holds', () => {
+    const info = run([[0, 0, 0, 'Ann'], [20, 9, 0, 'Ann'], [22, 0, 0, 'Ann'], [30, 0, 0, 'Ann']]);
+    expect(info).toMatchObject({ stops: 0, missedStints: 0, stint: { since: START, text: '30m' } });
+    expect(drivers(info)).toEqual([[1, 'Ann', '30m']]);
+  });
+
+  it('records an uncounted driver swap from the last pit exit', () => {
+    const info = run([[0, 0, 0, 'Ann'], [40, 0, 1, 'Ann'], [41, 0, 0, 'Bo'], [50, 0, 0, 'Bo']]);
+    expect(drivers(info)).toEqual([[1, 'Ann', '40m'], [2, 'Bo', '9m']]);
+    expect(info).toMatchObject({ stops: 0, driverChanges: 1, missedStints: 0, inCar: { driver: 'Bo', since: START + 41 * MIN } });
+  });
+
+  it('does not credit the old driver\'s time to the new one when the count is late', () => {
+    const info = run([[0, 0, 0, 'Ann'], [40, 0, 1, 'Ann'], [41, 0, 0, 'Bo'], [43, 1, 0, 'Bo'], [50, 1, 0, 'Bo']]);
+    expect(drivers(info)).toEqual([[1, 'Ann', '40m'], [2, 'Bo', '9m']]);
+    expect(info).toMatchObject({ stops: 1, driverChanges: 1, missedStints: 0, stint: { since: START + 41 * MIN } });
+  });
+
+  it('marks the start unseen when the driver changes with no pit visit', () => {
+    const info = run([[0, 0, 0, 'Ann'], [30, 0, 0, 'Bo'], [40, 0, 0, 'Bo']]);
+    expect(info.history.map((s) => [s.driver, s.text])).toEqual([['Ann', 'Not seen'], ['Bo', 'Not seen']]);
+    expect(info).toMatchObject({ driverChanges: 1, inCar: { driver: 'Bo', startSeen: false } });
+  });
+
   it('compares same-lap cars by time and lapped cars by laps', () => {
     const car = (PIC: number, L: number, GIC: string) => ({ A: PIC, N: `${PIC}`, C: 'GTD', PIC, L, GIC, F: `D${PIC}` });
     const results = { S: 'WeatherTech Championship - Race', E: 'T', B: [car(1, 100, '--.---'), car(2, 99, '1.200'), car(3, 96, '4.000'), car(4, 95, '1 LAPS')] };
@@ -145,5 +175,34 @@ describe('IMSA stints across a restart', () => {
 
     const [recorded] = await recordedRaces();
     expect(recorded!.board.cars[0]!.pit!.history.map((s) => s.driver)).toEqual(['Ann', 'Bo']);
+  });
+
+  it('does not treat a stalled leaderboard as continuous, live or replayed', async () => {
+    let now = START;
+    let boardAt = START;
+    let row = board(0, 0, 'Ann');
+    const fetcher = (async (url: string) => {
+      const isBoard = url.includes('RaceResults');
+      const body = isBoard ? row : { R: 1, F: 'Green', TT: elapsed(now - START) };
+      return new Response(`cb(${JSON.stringify(body)});`, { headers: { 'last-modified': new Date(isBoard ? boardAt : now).toUTCString() } });
+    }) as unknown as typeof fetch;
+    async function drive(collector: ReturnType<typeof imsaCollector>, from: number, to: number, next?: FeedResults) {
+      if (next) row = next;
+      for (let m = from; m < to; m += 0.5) {
+        now = START + m * MIN;
+        if (next) boardAt = now;
+        await collector.poll();
+      }
+    }
+
+    const first = imsaCollector(fetcher, () => now);
+    await drive(first, 0, 10, board(0, 0, 'Ann'));
+    await drive(first, 10, 20); // only the clock moves
+    await drive(first, 20, 30, board(1, 0, 'Bo'));
+    expect(first.current()!.cars[0]!.pit!.stint).toMatchObject({ since: null, startSeen: false });
+
+    const second = imsaCollector(fetcher, () => now);
+    await drive(second, 30, 31, board(1, 0, 'Bo'));
+    expect(second.current()!.cars[0]!.pit!.stint).toMatchObject({ since: null, startSeen: false });
   });
 });

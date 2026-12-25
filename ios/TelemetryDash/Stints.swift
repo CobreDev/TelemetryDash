@@ -65,11 +65,51 @@ struct ImsaPit: Decodable {
     }
 }
 
+/// One car's stint history, which live timing leaves out; fetched while its detail screen is open.
+struct ImsaCarHistory: Decodable {
+    let event, session: String
+    /// Epoch milliseconds.
+    let updatedAt: Double
+    let history: [ImsaPit.Stint]
+
+    /// Longer than any race: further apart, the same names are another year's session.
+    func belongs(to live: LiveFeed.Session) -> Bool {
+        event == live.event && session == live.session && abs(live.updatedAt - updatedAt) < 36 * 3_600_000
+    }
+}
+
+extension RaceServer {
+    private func historyFile(_ number: String, in root: URL) -> URL {
+        folder(in: root).appending(path: "history/\(number).json")
+    }
+
+    /// The last history fetched for this car.
+    func keptCarHistory(_ number: String, in root: URL = URL.applicationSupportDirectory) -> ImsaCarHistory? {
+        guard RaceServer.isSafeNumber(number),
+              let data = try? Data(contentsOf: historyFile(number, in: root)) else { return nil }
+        return try? JSONDecoder().decode(ImsaCarHistory.self, from: data)
+    }
+
+    /// Fetches and keeps a car's history. Nil, leaving the kept copy, when it can't be read.
+    func carHistory(_ number: String, in root: URL = URL.applicationSupportDirectory,
+                    get: RaceGet) async -> ImsaCarHistory? {
+        guard RaceServer.isSafeNumber(number),
+              let (data, status) = try? await get("series/\(Series.imsa.rawValue)/live/cars/\(number)"),
+              status == 200,
+              let history = try? JSONDecoder().decode(ImsaCarHistory.self, from: data) else { return nil }
+        keep(data, at: historyFile(number, in: root))
+        return history
+    }
+}
+
 /// The class battle and pit record on a live car's detail screen.
 struct StintSections: View {
     let battle: ImsaBattles?
     let pit: ImsaPit?
     let stale: Bool
+    /// The history fetched for this car, if it is from the session on screen.
+    let fetched: ImsaCarHistory?
+    let updatedAt: Double
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -93,10 +133,16 @@ struct StintSections: View {
                 if pit.stint.atLeast || pit.inCar?.atLeast == true {
                     note("+ means at least: the start wasn't seen.")
                 }
-                if !pit.history.isEmpty {
-                    header("Stint history")
-                    ForEach(pit.history.reversed(), id: \.number) { stint in
-                        fact("Stint \(stint.number)\(stint.current ? stale ? " · running at last update" : " · now" : "")",
+                // Older servers send the history with the car.
+                let history = pit.history.isEmpty ? fetched?.history ?? [] : pit.history
+                let asOf = pit.history.isEmpty
+                    ? fetched.flatMap { updatedAt - $0.updatedAt > 60_000 ? $0.updatedAt : nil } : nil
+                if !history.isEmpty {
+                    header(asOf.map {
+                        "Stint history as of \(Date(timeIntervalSince1970: $0 / 1000).formatted(date: .omitted, time: .shortened))"
+                    } ?? "Stint history")
+                    ForEach(history.reversed(), id: \.number) { stint in
+                        fact("Stint \(stint.number)\(stint.current ? stale || asOf != nil ? " · running at last update" : " · now" : "")",
                              "\(stint.driver ?? "Driver not named") · \(stint.text)")
                     }
                 }

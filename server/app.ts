@@ -1,5 +1,6 @@
 // The JSON API, versioned so a future app can rely on /api/v1 while the web UI moves on.
 import { Hono } from 'hono';
+import { compress } from 'hono/compress';
 import { cors } from 'hono/cors';
 import { seriesList } from '../src/series/profiles';
 import { getProfile } from './bundle';
@@ -12,6 +13,7 @@ import { liveStatus } from './sources/nascarLive';
 
 export const api = new Hono();
 api.use('*', cors());
+api.use('*', compress());
 
 api.get('/health', (c) => c.json({ ok: true }));
 api.get('/meta', (c) => c.json({ attribution: config.attributionHandle, sources: ['live'] }));
