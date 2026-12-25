@@ -32,6 +32,8 @@ struct NascarScheduleScreen: View {
                 WatchScreen(store: store)
             } else if selected == "calendar" {
                 CalendarScreen(store: store)
+            } else if let selected, RaceWeekDetail.handles(selected) {
+                RaceWeekDetail(path: selected, store: store)
             } else if selected == "chase" || (selected == nil && weekend?.qualifying == nil),
                       let chase = weekend?.chase {
                 ChaseList(chase: chase, checked: weekend?.chaseChecked, failed: weekend?.unreachable == true,
@@ -59,6 +61,7 @@ struct NascarScheduleScreen: View {
         if let checked = weekend?.checked {
             AgeNote(what: "Schedule", date: checked, failed: !offSeason)
         }
+        RaceWeekStrip(path: store.nascarPath, mode: mode, select: select)
         chaseRow(mode: mode, select: select)
         CalendarRow(store: store, path: store.nascarPath, mode: mode, select: select)
         ConditionsRows(store: store, path: store.nascarPath, mode: mode, select: select, hidesMissing: offSeason)
@@ -99,6 +102,7 @@ struct NascarScheduleScreen: View {
         }
         let problem = weekend?.problem
         AgeNote(what: "Schedule", date: weekend?.checked, failed: problem != nil, reason: problem)
+        RaceWeekStrip(path: store.nascarPath, mode: mode, select: select)
         if let problem = store.reminderProblem {
             Text(problem).font(.subheadline)
         }

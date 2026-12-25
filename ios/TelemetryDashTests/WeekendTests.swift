@@ -99,7 +99,7 @@ struct WeekendTests {
     @Test @MainActor func browsingAlwaysShowsAFreshList() throws {
         let daytona = try #require(weekends().first)
         let store = RaceStore(defaults: try #require(UserDefaults(suiteName: UUID().uuidString)))
-        store.carsPath = [daytona.entries[0]]
+        store.carsPath = [.car(daytona.entries[0])]
         store.query = "04"
         store.carsClass = .gtd
         store.browse(daytona)

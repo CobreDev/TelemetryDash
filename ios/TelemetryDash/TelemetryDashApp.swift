@@ -77,6 +77,15 @@ final class RaceStore {
     var nascarPath: [String] = []
     private(set) var nascarTiming: [Series: NascarTiming] = [:]
     var nascarTimingPath: [String] = []
+    /// The closest fights, as last read.
+    var battles: BattlesFeed?
+    /// Followed driver ids, in the order followed. One list for both sports.
+    var followed: [String] {
+        didSet { defaults.set(followed, forKey: Self.followedKey) }
+    }
+    var driverList: DriverList?
+    var driverBook: DriverBook?
+    var driverProblem: String?
     /// The race data views read so far, each a `RaceCard`.
     var raceCards: [String: Any] = [:]
     /// Track weather and where to watch, for every series.
@@ -119,7 +128,7 @@ final class RaceStore {
     let radio = Radio()
     private let bundled: (weekends: [RaceWeekend], radio: URL?)
     var schedulePath: [String] = []
-    var carsPath: [CarEntry] = []
+    var carsPath: [CarsRoute] = []
     var timingPath: [CarEntry] = []
     var query = ""
     var timingClass: RaceClass?
@@ -186,6 +195,7 @@ final class RaceStore {
     private static let alertTopicKey = "alertTopic"
     private static let alertTopicChangedKey = "alertTopicChanged"
     private static let activityKey = "lockScreenActivity"
+    private static let followedKey = "followedDrivers"
     let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard, bundled: [RaceWeekend] = [], radioStream: URL? = nil) {
@@ -196,6 +206,7 @@ final class RaceStore {
         weekends = bundled
         self.radioStream = radioStream
         favorites = Set(defaults.stringArray(forKey: Self.favoritesKey) ?? [])
+        followed = defaults.stringArray(forKey: Self.followedKey) ?? []
         alertsOn = defaults.bool(forKey: Self.alertsKey)
         activityOn = defaults.bool(forKey: Self.activityKey)
         alertTopicChanged = defaults.bool(forKey: Self.alertTopicChangedKey)
@@ -237,6 +248,10 @@ final class RaceStore {
         nascarTimingPath = []
         nascarDriversPath = []
         raceCards = [:]
+        battles = nil
+        driverList = nil
+        driverBook = nil
+        driverProblem = nil
         // What this server last sent for NASCAR, never as live until it answers again.
         for series in Series.allCases where series != .imsa {
             nascar[series] = server?.kept(series, "weekend.json")
@@ -939,6 +954,13 @@ struct RaceDashboard: View {
             while scenePhase == .active, store.server != nil, !Task.isCancelled {
                 let read = await store.loadConditions(store.series)
                 try? await Task.sleep(for: .seconds(read ? 300 : 60))
+            }
+        }
+        // Only Timing shows the battles.
+        .task(id: "\(scenePhase == .active) \(store.tab == .timing) \(store.sport) \(store.server?.base.absoluteString ?? "")") {
+            while scenePhase == .active, store.tab == .timing, store.server != nil, !Task.isCancelled {
+                let soon = await store.loadBattles()
+                try? await Task.sleep(for: .seconds(soon ? 10 : 60))
             }
         }
         // Live timing is only fetched while the app is on screen.

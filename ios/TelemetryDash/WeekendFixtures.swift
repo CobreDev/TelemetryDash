@@ -333,8 +333,13 @@ struct RaceServer: Equatable {
         return URLSession(configuration: configuration)
     }
 
-    func fetch(_ path: String, download: Bool = false) async throws -> (Data, Int) {
-        var request = URLRequest(url: base.appending(path: "api/v1/" + path))
+    func url(_ path: String, query: [URLQueryItem] = []) -> URL {
+        let url = base.appending(path: "api/v1/" + path)
+        return query.isEmpty ? url : url.appending(queryItems: query)
+    }
+
+    func fetch(_ path: String, query: [URLQueryItem] = [], download: Bool = false) async throws -> (Data, Int) {
+        var request = URLRequest(url: url(path, query: query))
         request.timeoutInterval = download ? 60 : 15
         request.cachePolicy = .reloadIgnoringLocalCacheData
         let (data, response) = try await (download ? Self.downloads : Self.quick).data(for: request)

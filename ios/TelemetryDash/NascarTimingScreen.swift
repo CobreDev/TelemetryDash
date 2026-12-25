@@ -93,6 +93,7 @@ struct NascarTimingScreen: View {
         let practice = order.mode == "practice"
         TimelineView(.periodic(from: .now, by: 1)) { context in liveHeader(status, at: context.date) }
         dataStrip(mode: mode, select: select)
+        if !practice, !status.final { BattlesPanel(store: store) }
         let value = practice ? "To fastest" : "To leader"
         tower(order.rows, list: "live", value: value, rest: "Running order", stale: stale) { line in
             driverRow(line, position: line.row.position, stale: stale, mode: mode, select: select,
