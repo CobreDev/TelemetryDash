@@ -139,6 +139,7 @@ struct NascarTimingScreen: View {
         } pin: {
             PinButton(number: row.carNumber, store: store)
         }
+        .keepsPlace(line.id)
     }
 }
 

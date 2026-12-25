@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+import SwiftUI
 @testable import TelemetryDash
 
 struct WeekendTests {
@@ -62,6 +63,32 @@ struct WeekendTests {
         #expect(!RacePaneLayout.isKeyboard(CGRect(x: 0, y: 951, width: 669, height: 0)))
         #expect(!RacePaneLayout.isKeyboard(nil))
         #expect(RacePaneLayout.isKeyboard(CGRect(x: 0, y: 600, width: 669, height: 350)))
+    }
+
+    @Test @MainActor func aListReturnsToItsRowOnlyWhenItsWidthChanges() async throws {
+        var remembered: String?
+        var scrolled: [String] = []
+        let place = ScrollPlace()
+        place.remember = Binding(get: { remembered }, set: { remembered = $0 })
+        let settle = { try await Task.sleep(for: .milliseconds(800)) }
+        place.resized(to: 382) { scrolled.append($0) }
+        try await settle()
+        place.saw("row/7")
+        try await settle()
+        #expect(remembered == "row/7" && scrolled.isEmpty)
+        // Back from a detail page: the same width, so the list stays where it is.
+        place.resized(to: 382) { scrolled.append($0) }
+        try await settle()
+        #expect(scrolled.isEmpty)
+        // A fold pushes another row to the top, before or after the new width is known.
+        place.saw("row/3")
+        place.resized(to: 446) { scrolled.append($0) }
+        place.saw("row/4")
+        try await settle()
+        #expect(remembered == "row/7" && scrolled == ["row/7"])
+        place.saw(nil)
+        try await settle()
+        #expect(remembered == nil)
     }
 
     private func weekends() throws -> [RaceWeekend] {

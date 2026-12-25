@@ -31,6 +31,7 @@ struct RaceSchedule: View {
                                   open: store.schedulePath.last == weekend.id && mode != .single) {
                             select(weekend.id)
                         }
+                        .keepsPlace(weekend.id)
                     }
                 }
             }
@@ -339,7 +340,10 @@ struct RaceCars: View {
                     }
                 }
             } else {
-                RaceScroll(spacing: 8, margin: 10, remember: store.scrollMemory("cars")) {
+                // A class's grid is built only as the list nears it, so a restore goes to the class first.
+                RaceScroll(spacing: 8, margin: 10, remember: store.scrollMemory("cars"), section: { number in
+                    store.favorites.contains(number) ? nil : weekend.entries.first { $0.number == number }?.classId
+                }) {
                     // A short screen with the keyboard up only has room for search and results.
                     let compactSearch = searching && (verticalSizeClass == .compact || mode == .tabletop)
                     if !compactSearch {
@@ -402,6 +406,7 @@ struct RaceCars: View {
             ForEach(cars) { car in
                 CarCard(car: car, weekend: weekend, archive: archive, store: store,
                         open: store.carsPath.last == car && mode != .single) { select(car) }
+                    .keepsPlace(car.id)
             }
         }
     }
@@ -731,6 +736,7 @@ struct RaceTiming: View {
         } pin: {
             FavoriteButton(car: car, store: store)
         }
+        .keepsPlace(item.id)
     }
 }
 

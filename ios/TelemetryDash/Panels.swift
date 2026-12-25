@@ -322,7 +322,6 @@ struct PictureGrid<Content: View>: View {
             ? [GridItem(.flexible())]
             : [GridItem(.adaptive(minimum: minimum), spacing: 8, alignment: .top)]
         LazyVGrid(columns: columns, alignment: .leading, spacing: 8) { content }
-            .scrollTargetLayout()
     }
 }
 

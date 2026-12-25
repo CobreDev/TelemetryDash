@@ -66,6 +66,7 @@ struct NascarDriversScreen: View {
                            open: store.nascarDriversPath.last == card.driver.carNumber && mode != .single) {
                     select(card.driver.carNumber)
                 }
+                .keepsPlace(card.id)
             }
         }
     }

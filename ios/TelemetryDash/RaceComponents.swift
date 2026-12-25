@@ -18,34 +18,106 @@ enum RacePalette {
     }
 }
 
+/// Keeps a list's place for the moments the layout changes, without ever holding the list to a
+/// row: the rows only report which one is at the top. A plain class, so reporting redraws nothing.
+final class ScrollPlace {
+    var remember: Binding<String?>?
+    private var width: CGFloat?
+    private var restoring = false
+    private var write: Task<Void, Never>?
+    private var restore: Task<Void, Never>?
+
+    /// A row reached the top of the list; nil means the list is back at its start. It is written
+    /// after a moment, so what a fold pushes to the top is dropped by `resized` first.
+    func saw(_ row: String?) {
+        write?.cancel()
+        guard !restoring, let remember else { return }
+        write = Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            if !Task.isCancelled { remember.wrappedValue = row }
+        }
+    }
+
+    /// A new width is a new list, a fold or a rotation: go back to the remembered row once it has
+    /// settled. Coming back from a detail page keeps the width, so the list is left alone.
+    func resized(to width: CGFloat, scroll: @escaping (String) async -> Void) {
+        guard width != self.width else { return }
+        self.width = width
+        write?.cancel()
+        restore?.cancel()
+        restoring = true
+        restore = Task {
+            try? await Task.sleep(for: .milliseconds(350))
+            if Task.isCancelled { return }
+            if let row = remember?.wrappedValue { await scroll(row) }
+            // The rows report again while the list moves there.
+            try? await Task.sleep(for: .milliseconds(150))
+            if !Task.isCancelled { restoring = false }
+        }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var scrollPlace: ScrollPlace?
+}
+
+private struct KeepsPlace: ViewModifier {
+    let row: String
+    @Environment(\.scrollPlace) private var place
+
+    func body(content: Content) -> some View {
+        content.onGeometryChange(for: Bool.self) { proxy in
+            let frame = proxy.frame(in: .scrollView)
+            return frame.minY <= 1 && frame.maxY > 1
+        } action: { atTop in
+            if atTop { place?.saw(row) }
+        }
+    }
+}
+
+extension View {
+    /// A row a `RaceScroll` can return to. `row` must be the id its `ForEach` gives it.
+    func keepsPlace(_ row: String) -> some View { modifier(KeepsPlace(row: row)) }
+}
+
 struct RaceScroll<Content: View>: View {
     var spacing: CGFloat = 14
     var margin: CGFloat = 16
     /// Where this list was, so it returns there when folding or rotating rebuilds it.
     var remember: Binding<String?>?
+    /// The part of the list holding a row, for rows in a grid the list has not built yet.
+    var section: (String) -> RaceClass? = { _ in nil }
     @ViewBuilder let content: Content
+    @State private var place = ScrollPlace()
 
     var body: some View {
-        ScrollViewReader { scroller in
+        place.remember = remember
+        return ScrollViewReader { scroller in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: spacing) {
                     content
                 }
-                .scrollTargetLayout()
                 .frame(maxWidth: 690, alignment: .leading)
                 .padding(.horizontal, margin)
                 .padding(.vertical, 16)
                 .frame(maxWidth: .infinity)
             }
-            .scrollPosition(id: remember ?? .constant(nil))
             .background(RacePalette.background)
             .scrollDismissesKeyboard(.interactively)
-            // The position binding records the row; a new list still has to be sent there, once
-            // the fold or rotation that built it has settled.
-            .task {
-                guard let row = remember?.wrappedValue else { return }
-                try? await Task.sleep(for: .milliseconds(350))
-                if !Task.isCancelled { scroller.scrollTo(row, anchor: .top) }
+            .environment(\.scrollPlace, place)
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top <= 8
+            } action: { _, atStart in
+                if atStart { place.saw(nil) }
+            }
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { width in
+                place.resized(to: width) { row in
+                    if let section = section(row) {
+                        scroller.scrollTo(section, anchor: .top)
+                        try? await Task.sleep(for: .milliseconds(50))
+                    }
+                    scroller.scrollTo(row, anchor: .top)
+                }
             }
         }
     }

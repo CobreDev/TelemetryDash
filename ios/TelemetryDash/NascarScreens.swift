@@ -109,6 +109,7 @@ struct NascarScheduleScreen: View {
             VStack(spacing: 2) {
                 ForEach(day.sessions, id: \.id) { id, session in
                     row(id, session, race: schedule.raceName)
+                        .keepsPlace(id)
                 }
             }
         }
