@@ -1,5 +1,5 @@
 // Made-up leaderboard updates: how pit flags, stop counts and names might misbehave.
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -364,6 +364,24 @@ describe('IMSA stints across a restart', () => {
 
     const [recorded] = await recordedRaces();
     expect(recorded!.board.cars[0]!.pit!.history.map((s) => s.driver)).toEqual(['Ann', 'Bo']);
+  });
+
+  it('restores from the earlier run when the newest file holds no complete line', async () => {
+    let now = START;
+    const fetcher = (async (url: string) => {
+      const body = url.includes('RaceResults') ? board(0, 0, 'Ann') : { R: 1, F: 'Green', TT: elapsed(now - START) };
+      return new Response(`cb(${JSON.stringify(body)});`, { headers: { 'last-modified': new Date(now).toUTCString() } });
+    }) as unknown as typeof fetch;
+    const first = imsaCollector(fetcher, () => now);
+    await first.poll();
+    now = START + MIN;
+    await first.poll();
+    const [file] = await readdir(join(dir, 'imsa'));
+    await writeFile(join(dir, 'imsa', file!.replace(/\d{14}(?=\.jsonl)/, '29991231235959')), 'cut off');
+
+    const second = imsaCollector((async () => { throw new Error('offline'); }) as typeof fetch, () => now);
+    await second.poll();
+    expect(second.current()).toMatchObject({ updatedAt: START + MIN, cars: [{ pit: { inCar: { driver: 'Ann' } } }] });
   });
 
   it('does not treat a stalled leaderboard as continuous, live or replayed', async () => {

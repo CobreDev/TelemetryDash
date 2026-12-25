@@ -59,21 +59,32 @@ async function readFrames(path: string, onFrame: (frame: Frame) => void) {
   }
 }
 
+export const observeFrame = (stints: StintTracker, frame: Frame) =>
+  stints.observe(frame.results, frame.session, frame.boardAt ?? frame.at, frame.at);
+
 /** Every recorded update of one session, oldest first: how stints survive a restart. */
 export async function replaySession(name: string, onFrame: (frame: Frame) => void) {
   for (const path of (await recordingFiles(join(config.dataDir, 'imsa'))).get(name) ?? []) await readFrames(path, onFrame);
 }
 
-/** The last update in the most recently written recording, with its session's name. */
-export async function latestFrame(): Promise<{ name: string; frame: Frame } | undefined> {
+/** The session most recently written: its last update and its stints, from one read of its files. */
+export async function latestSession(): Promise<{ name: string; frame: Frame; stints: StintTracker } | undefined> {
   const sessions = await recordingFiles(join(config.dataDir, 'imsa'));
   const files = await Promise.all([...sessions].flatMap(([name, paths]) => paths.map(async (path) =>
     ({ name, path, written: (await stat(path).catch(() => undefined))?.mtimeMs ?? 0 }))));
-  // A restart can leave the newest file without one complete line.
-  for (const { name, path } of files.sort((a, b) => b.written - a.written)) {
+  // A restart can leave a session's only file without one complete line.
+  for (const name of new Set(files.sort((a, b) => b.written - a.written).map((file) => file.name))) {
     let last: Frame | undefined;
-    await readFrames(path, (frame) => { last = frame; });
-    if (last) return { name, frame: last };
+    let stints = stintTracker();
+    for (const path of sessions.get(name)!) {
+      await readFrames(path, (frame) => {
+        // A later year can reuse the name.
+        if (last && frame.at - last.at > SAME_SESSION) stints = stintTracker();
+        observeFrame(stints, frame);
+        last = frame;
+      });
+    }
+    if (last) return { name, frame: last, stints };
   }
   return undefined;
 }
@@ -105,7 +116,7 @@ async function readRaces(paths: string[]): Promise<Recording[]> {
       let run = runs.at(-1);
       if (!run || frame.at - run.last.at > SAME_SESSION) runs.push((run = { first: frame.at, last: frame, stints: stintTracker() }));
       if (frame.at >= run.last.at) run.last = frame;
-      run.stints.observe(frame.results, frame.session, frame.boardAt ?? frame.at, frame.at);
+      observeFrame(run.stints, frame);
     });
   }
   return runs.map(recordingOf).filter((race): race is Recording => !!race);

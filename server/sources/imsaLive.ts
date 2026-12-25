@@ -8,7 +8,7 @@ import { stintTracker } from '../../src/data/imsa/stints';
 import { SAME_SESSION, type ImsaLive } from '../../src/data/imsa/types';
 import { config } from '../config';
 import { alkamel } from './alkamel';
-import { latestFrame, recordingName, replaySession } from './imsaRecordings';
+import { latestSession, observeFrame, recordingName, replaySession } from './imsaRecordings';
 
 const ACTIVE_POLL = 10_000;
 const IDLE_POLL = 60_000;
@@ -77,7 +77,7 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
   async function catchUp(name: string, newest: number) {
     const rebuilt = stintTracker();
     await replaySession(name, (frame) => {
-      if (frame.at <= newest && newest - frame.at < SAME_SESSION) rebuilt.observe(frame.results, frame.session, frame.boardAt ?? frame.at, frame.at);
+      if (frame.at <= newest && newest - frame.at < SAME_SESSION) observeFrame(rebuilt, frame);
     }).catch((e: Error) => console.warn(`IMSA stint replay failed: ${e.message}`));
     stints = rebuilt;
     tracking = name;
@@ -92,10 +92,11 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
 
   /** After a restart the last recorded update is shown, at its real age, even if IMSA can't be reached. */
   async function restore() {
-    const latest = await latestFrame();
+    const latest = await latestSession();
     if (!latest || now() - latest.frame.at >= GONE_AFTER) return;
     const { at, boardAt = at, results, session } = latest.frame;
-    await catchUp(latest.name, at);
+    stints = latest.stints;
+    tracking = latest.name;
     if (session) lastSession = { data: session, modified: at, heardAt: at };
     changedAt = at;
     show(results, session, boardAt);
