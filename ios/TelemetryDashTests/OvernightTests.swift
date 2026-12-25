@@ -20,16 +20,66 @@ struct OvernightTests {
         """#.utf8)
     }
 
+    private func reading(_ red: Bool, heard: Double, session: String = "E · Race") -> RedFlagWatch.Reading {
+        .init(red: red, session: session, heard: heard * 1000)
+    }
+
+    private func history(_ periods: [(String, Double, Double?)]) throws -> FlagHistory {
+        let list = periods.map { flag, from, to in
+            "{\"flag\":\"\(flag)\",\"from\":\(from * 1000),\"to\":\(to.map { "\($0 * 1000)" } ?? "null"),\"gapBefore\":false}"
+        }.joined(separator: ",")
+        return try JSONDecoder().decode(FlagHistory.self, from: Data(
+            "{\"now\":9000000,\"live\":{\"event\":\"E\",\"session\":\"Race\",\"periods\":[\(list)]}}".utf8))
+    }
+
     @Test func eachRedFlagRingsOnce() {
-        var watch = RedFlagWatch(red: false)
-        func rings(_ readings: [Bool?]) -> [Bool] { readings.map { watch.saw(red: $0) } }
+        var watch = RedFlagWatch(.init(red: false))
+        func rings(_ readings: [Bool?]) -> [Bool] { readings.map { watch.saw($0.map { .init(red: $0) }) } }
         // A lost signal in the middle of one is not a new flag.
         #expect(rings([false, true, true, nil, true, false, true]) == [false, true, false, false, false, false, true])
         // One already out on opening has been seen; one that came out unseen rings.
-        watch = RedFlagWatch(red: true)
+        watch = RedFlagWatch(.init(red: true))
         #expect(rings([true]) == [false])
-        watch = RedFlagWatch(red: nil)
+        watch = RedFlagWatch(nil)
         #expect(rings([true]) == [true])
+    }
+
+    @Test func aSecondRedDuringAGapRings() throws {
+        var watch = RedFlagWatch(reading(false, heard: 10))
+        func saw(_ next: RedFlagWatch.Reading?) -> Bool { watch.saw(next) }
+        func confirm(_ flags: FlagHistory) -> Bool { watch.confirm(flags) }
+        #expect(saw(reading(true, heard: 100)))
+        #expect(!saw(nil))
+        #expect(!saw(reading(true, heard: 900)) && watch.unsure)
+        // The history can't be had yet, or is another session's: still to be settled.
+        #expect(!confirm(try JSONDecoder().decode(FlagHistory.self, from: Data(#"{"now":1,"live":null}"#.utf8))))
+        #expect(!saw(reading(true, heard: 910)) && watch.unsure)
+        #expect(confirm(try history([("red", 90, 300), ("green", 300, 800), ("red", 800, nil)])))
+        #expect(!watch.unsure && !saw(reading(true, heard: 920)))
+    }
+
+    @Test func theSameRedStaysQuietAfterABreak() throws {
+        var watch = RedFlagWatch(reading(false, heard: 10))
+        func saw(_ next: RedFlagWatch.Reading?) -> Bool { watch.saw(next) }
+        func confirm(_ flags: FlagHistory) -> Bool { watch.confirm(flags) }
+        #expect(saw(reading(true, heard: 100)))
+        // A restarted server has a break in its history, or only the red it found on starting.
+        for (at, periods) in [(900.0, [("green", 0.0, 90.0), ("red", 90, 100), ("red", 900, nil)]),
+                              (2000, [("red", 2000, nil)])] {
+            #expect(!saw(nil))
+            #expect(!saw(reading(true, heard: at)))
+            #expect(!confirm(try history(periods)) && !watch.unsure)
+        }
+        // A new session's red is a new one.
+        #expect(saw(reading(true, heard: 3000, session: "E · Practice")))
+    }
+
+    @Test func noSessionSaysNothingAboutTheFlag() throws {
+        try store.showLive(answer(flag: "Red", heard: 5), at: start)
+        #expect(store.redReading(at: start) == .init(red: true, session: "E · Race", heard: 4_995_000))
+        // A server just restarted.
+        try store.showLive(Data(#"{"now":5000000,"live":null}"#.utf8), at: start)
+        #expect(store.redFlag(at: start) == nil)
     }
 
     @Test func onlyRecentAnswersSayAnything() throws {

@@ -3,17 +3,60 @@ import AudioToolbox
 import SwiftUI
 import UIKit
 
-/// Rings once for each red flag. A reading of nil (lost, old or unknown) changes nothing.
+/// Rings once for each red flag. No reading (lost, old or unknown) isn't a cleared flag, and a
+/// red still out after a break may be a second one, which only the server's flag history can say.
 struct RedFlagWatch {
-    private var red: Bool
+    struct Reading: Equatable {
+        var red: Bool
+        /// The session, and when the server last heard this flag by its clock, in epoch
+        /// milliseconds. Empty and zero for NASCAR, which has no history to ask.
+        var session = ""
+        var heard = 0.0
+    }
+    /// The red flag last known to be out; nil once another flag is seen.
+    private var red: Reading?
+    private var latest: Reading?
+    private var lapsed = false
+    /// A break in the readings during a red, not yet settled by the history.
+    private(set) var unsure = false
 
     /// A red flag already out when the screen opens has been seen.
-    init(red: Bool?) { self.red = red == true }
+    init(_ reading: Reading?) {
+        if reading?.red == true { red = reading }
+    }
 
-    mutating func saw(red now: Bool?) -> Bool {
-        guard let now else { return false }
-        defer { red = now }
-        return now && !red
+    mutating func saw(_ reading: Reading?) -> Bool {
+        guard let reading else {
+            lapsed = true
+            return false
+        }
+        defer { lapsed = false }
+        guard reading.red else {
+            red = nil
+            unsure = false
+            return false
+        }
+        latest = reading
+        guard let held = red, held.session == reading.session else {
+            red = reading
+            unsure = false
+            return true
+        }
+        // The server asks IMSA at least each minute, so a longer step is a break too.
+        if !reading.session.isEmpty, lapsed || reading.heard - held.heard > 90_000 { unsure = true }
+        if !unsure { red = reading }
+        return false
+    }
+
+    /// True if the server saw another flag since the red last known here: the one out now is new.
+    /// A server that restarted or lost its history saw none, so the same red stays quiet.
+    mutating func confirm(_ history: FlagHistory) -> Bool {
+        guard unsure, let held = red, let latest, let session = history.live,
+              "\(session.event) · \(session.session)" == latest.session,
+              session.periods.last?.flag == "red" else { return false }
+        red = latest
+        unsure = false
+        return session.periods.contains { $0.flag != "red" && ($0.to ?? .infinity) > held.heard }
     }
 }
 
@@ -31,11 +74,28 @@ extension RaceStore {
         return nascarTiming[series]?.status.map { !$0.final } ?? false
     }
 
+    /// The red flag as the alarm follows it, or nil if nothing recent enough can say.
+    func redReading(at now: Date) -> RedFlagWatch.Reading? {
+        guard let red = redFlag(at: now) else { return nil }
+        guard series == .imsa, let session = live?.live else { return .init(red: red) }
+        return .init(red: red, session: "\(session.event) · \(session.session)",
+                     heard: session.flagHeardAt ?? live?.now ?? 0)
+    }
+
+    /// The flags the server saw in this IMSA session, or nil if it can't be asked.
+    func flagHistory() async -> FlagHistory? {
+        guard let server, let answer = try? await server.fetch("series/weathertech/flags"), answer.1 == 200 else {
+            return nil
+        }
+        return try? JSONDecoder().decode(FlagHistory.self, from: answer.0)
+    }
+
     /// Whether a red flag is out, or nil if nothing recent enough can say.
     func redFlag(at now: Date) -> Bool? {
         guard let answered = overnightAnswered, now.timeIntervalSince(answered) < 30 else { return nil }
         if series == .imsa {
-            guard let session = live?.live else { return false }
+            // No session, as from a server just restarted, is not a cleared flag.
+            guard let session = live?.live else { return nil }
             if session.isFinished { return false }
             let flag = TowerFlag(session.flag)
             guard flag != TowerFlag.none else { return nil }
@@ -51,7 +111,7 @@ extension RaceStore {
         guard let timing = nascarTiming[series], timing.feedAge + now.timeIntervalSince(timing.checked) < 90 else {
             return nil
         }
-        return timing.status?.flag == "red" && timing.status?.final == false
+        return timing.status.map { $0.flag == "red" && !$0.final }
     }
 }
 
@@ -150,7 +210,7 @@ struct OvernightScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
     @State private var alarm = Alarm()
-    @State private var watch = RedFlagWatch(red: nil)
+    @State private var watch = RedFlagWatch(nil)
     /// What the ringing is for; nil while quiet.
     @State private var ringing: String?
     @State private var now = Date.now
@@ -170,7 +230,7 @@ struct OvernightScreen: View {
         .preferredColorScheme(.dark)
         .persistentSystemOverlays(.hidden)
         .onAppear {
-            watch = RedFlagWatch(red: store.redFlag(at: .now))
+            watch = RedFlagWatch(store.redReading(at: .now))
             opened = .now
             ScreenDim.set(Self.dimmed)
             UIDevice.current.isBatteryMonitoringEnabled = true
@@ -185,7 +245,7 @@ struct OvernightScreen: View {
                 if scenePhase == .background { quiet() }
             }
         }
-        .onChange(of: store.series) { watch = RedFlagWatch(red: store.redFlag(at: .now)) }
+        .onChange(of: store.series) { watch = RedFlagWatch(store.redReading(at: .now)) }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willTerminateNotification)) { _ in
             ScreenDim.restore()
         }
@@ -195,6 +255,7 @@ struct OvernightScreen: View {
             while !Task.isCancelled {
                 if UIApplication.shared.applicationState != .background {
                     if store.series == .imsa { await store.pollLive() } else { await store.loadNascarTiming(store.series) }
+                    await checkRed()
                 }
                 try? await Task.sleep(for: .seconds(10))
             }
@@ -211,7 +272,7 @@ struct OvernightScreen: View {
         now = .now
         let state = UIApplication.shared.applicationState
         guard state != .background else { return }
-        if watch.saw(red: store.redFlag(at: now)) { ring("Red flag") }
+        if watch.saw(store.redReading(at: now)) { ring("Red flag") }
         if ringing != nil { alarm.keepRinging() }
         flashing.toggle()
         var found: [String] = []
@@ -224,6 +285,13 @@ struct OvernightScreen: View {
             found.append("Sound goes to \(output.portName), not the phone's speaker.")
         }
         warnings = found
+    }
+
+    /// Right after a poll: a red still out after a break is checked against the flag history.
+    private func checkRed() async {
+        if watch.saw(store.redReading(at: .now)) { ring("Red flag") }
+        guard watch.unsure, let history = await store.flagHistory() else { return }
+        if watch.confirm(history) { ring("Red flag") }
     }
 
     private func ring(_ reason: String) {
