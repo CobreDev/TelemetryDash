@@ -585,3 +585,8 @@ span.legend-chip { background: transparent; color: var(--text-muted); }
 .replay-slider input { flex: 1; min-width: 0; min-height: 36px; accent-color: var(--accent); }
 .replay-slider button { flex: none; width: 40px; height: 36px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-1); font-size: 22px; line-height: 1; cursor: pointer; }
 .replay-slider button:disabled { opacity: 0.4; cursor: default; }
+
+/* Championship standings */
+.standings { max-width: 860px; }
+@media (max-width: 640px) { .standings .dash-table td.tower-name { white-space: normal; } }
+.standings-pick { display: flex; flex-wrap: wrap; gap: 0 28px; }

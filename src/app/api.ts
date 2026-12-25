@@ -5,6 +5,8 @@ import type { DriverList, FollowedDrivers } from '../data/drivers';
 import type { Replay, ReplayListing } from '../data/replay';
 import type { FlagHistory } from '../data/catchUp';
 import type { CautionsView } from '../cards/cautions.model';
+import type { ProjectionView } from '../cards/projection.model';
+import type { StandingsView } from '../cards/standings.model';
 import type { RankingsView } from '../cards/rankings.model';
 import type { ChaseView } from '../cards/chase.model';
 import type { OverviewView } from '../cards/overview.model';
@@ -100,6 +102,8 @@ export const api = {
   racePreview: seriesGet<RacePreview>('/preview'),
   raceRecap: seriesGet<RaceRecap>('/recap'),
   rankings: seriesGet<RankingsView>('/rankings'),
+  projection: seriesGet<ProjectionView & { session: { state: string } }>('/projection'),
+  standings: seriesGet<StandingsView>('/standings'),
   weather: seriesGet<WeatherView>('/weather'),
   live: () => get<{ live: LiveStatus | null; now: number }>('/live'),
   upcoming: (seriesId: string) => get<UpcomingRace>(`/series/${seriesId}/upcoming`),

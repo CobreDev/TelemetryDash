@@ -8,6 +8,7 @@ import { buildOverviewView, buildPracticeView } from '../../src/cards/overview.m
 import { buildPaceRankings } from '../../src/cards/paceRankings.model';
 import { buildPenaltiesView } from '../../src/cards/penalties.model';
 import { buildRaceControlView } from '../../src/cards/raceControl.model';
+import { buildProjectionView } from '../../src/cards/projection.model';
 import { buildRankingsView } from '../../src/cards/rankings.model';
 import { buildFuelView, buildLapsView, buildPitRoadView, buildStrategyView, buildTopSpeedView, type Inputs } from '../../src/cards/tabs.model';
 import { flagFromFeed } from '../../src/data/nascar/feed';
@@ -123,6 +124,24 @@ export function raceRoutes(api: Hono) {
         atLap: b.atLap,
         totalLaps: raceLength(b),
         stageEnds: stageEndsOf(b),
+        order: orderOf(b),
+      });
+      return c.json({ ...view, session: sessionLabel(b) });
+    }),
+  );
+
+  /** An estimate of where each running car finishes, or why there isn't one. Races only. */
+  api.get(
+    '/series/:id/projection',
+    withBundle((c, profile, b) => {
+      if (isLive(b) && !b.isRace) return c.json({ error: 'not a race' }, 404);
+      const view = buildProjectionView({
+        profile,
+        race: b.race,
+        lapTimes: b.lapTimes,
+        pits: b.pits,
+        atLap: b.atLap,
+        totalLaps: raceLength(b),
         order: orderOf(b),
       });
       return c.json({ ...view, session: sessionLabel(b) });

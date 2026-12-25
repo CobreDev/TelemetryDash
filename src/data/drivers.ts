@@ -1,6 +1,7 @@
 // "My drivers": where each driver stands, how they last finished and when their series races
 // next, across the three NASCAR series and IMSA. Only what a source says: NASCAR publishes no
-// entry list ahead of a race, and there's no IMSA points source here, so neither is filled in.
+// entry list ahead of a race, and IMSA's points (server/sources/imsaStandings.ts) aren't joined
+// here, so neither is filled in.
 import { calendar, trackDate } from './imsa/calendar';
 import type { ImsaEntry, ImsaResult } from './imsa/types';
 import { easternToEpoch, type FeedRace, type FeedRaceResult } from './nascar/feed';

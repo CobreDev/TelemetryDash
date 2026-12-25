@@ -19,8 +19,8 @@ for a future app.
 1. **Numbers first.** Times, gaps and positions are the most legible things on screen.
 2. **Always say when and from where.** Every view shows where the race is (stage, laps to go) and
    the state (Live, Upcoming, Final).
-3. **Explain modeled numbers once.** Pace, estimated fuel, points as they run and inferred
-   penalties each carry one short footnote. Nothing else gets a footnote.
+3. **Explain modeled numbers once.** Pace, estimated fuel, projected finish, points as they
+   run and inferred penalties each carry one short footnote. Nothing else gets a footnote.
 4. **Live data only, never invented.** Views show NASCAR's data or say there is none.
 5. **No look-ahead.** Calculations use only what was known at the current lap, so a finished race
    reads the same as it did live.
@@ -143,7 +143,7 @@ CUP SERIES                                                       [ NASCAR ▾ ]
               Concord, NC             133 laps to go      Lap 134|267    (● Live)
                                                                         Updated 4s ago
 ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬ lap bar ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬
-Overview  Pace  Pit road  Strategy  Fuel  Compare  Rankings  Chase  Calendar
+Overview  Pace  Pit road  Strategy  Fuel  Compare  Rankings  Standings  Chase  Calendar
 ════════ series stripes ════════
 ```
 
@@ -212,6 +212,8 @@ contents line up with the centered page under it.
 - **Live Chase standings:** Pos, ±, Car, Driver, Pts, Gap, Gain, ordered as they run. ± is the move
   from where they entered the race; hovering shows the entering position and points. Off-week the
   card is **Chase standings** after the last race, with a Finish column.
+- **Projected finish** (above Race control, late in a race only): see
+  [Projected finish](#projected-finish).
 - **Between races:** Next race (titled **Weekend schedule** once the first session has started:
   TV and radio, then sessions in ET with where to watch each, done ones muted, **Cancelled** when a session never ran), Track weather, Last
   race results, and Chase standings. Wide screens show the three side by side; phones show one
@@ -231,6 +233,7 @@ contents line up with the centered page under it.
 | **Fuel** | Est. fuel gauge, laps left, and whether each car reaches the finish or stage end, or is short. |
 | **Compare** | Lap times for up to six drivers (top three by default), last 20, last 50 or all laps, and a summary table. Green-flag laps only; cautions shaded; faster plots lower. |
 | **Rankings** | **Restart rankings** (average positions gained per restart) and **Pit crew rankings** (every car on four-tire box time), for the race on screen. See [Restart and pit crew rankings](#restart-and-pit-crew-rankings). |
+| **Standings** | The whole championship table, as it runs during a points race. IMSA has it too, as a view. See [Championship standings](#championship-standings). |
 | **Calendar** | The season's published races for one series or all four, with add-to-calendar. See [Season calendar](#season-calendar). |
 | **Chase** | The whole Chase for the series, from the schedule's playoff races (Cup 10, O'Reilly 9, Trucks 7), live and off-week: summary tiles, full standings (gap to the leader and to the next driver, Chase and season stats; click a row to chart it), points after each race, and each driver's finish in every race (the live race shows the running position). |
 
@@ -324,7 +327,8 @@ figures per series. The server keeps no list, so the iPhone can keep its own.
   IMSA drivers on a published entry list or in the 2026 Rolex 24 results.
 - **Standing:** NASCAR's points position and points from the series' last points race, named and
   dated (before the opener, last season's final standings). Only for eligible drivers with points
-  (NASCAR's file also numbers ineligible ones, at zero). None for IMSA: no source here.
+  (NASCAR's file also numbers ineligible ones, at zero). Not filled in for IMSA yet; its tables
+  are on [Standings](#championship-standings).
 - **Last finish:** NASCAR: the newest official result with the driver in it, up to six races back.
   IMSA: class position in the newest race known, from a recording that saw the finish
   (**Unofficial**) or the imported 2026 Rolex 24 results. It's the car the driver was entered in;
@@ -334,6 +338,57 @@ figures per series. The server keeps no list, so the iPhone can keep its own.
   list, or nothing about that when there's no list.
 - **Refreshing:** NASCAR's figures are re-read at most every 5 minutes. A series that can't be read
   is named as unavailable.
+
+## Projected finish
+
+An estimate of where each running car finishes, NASCAR only. `GET /series/{id}/projection` gives
+`rows` (projected and current position, change, likely range), `averageMiss`, and when there are no
+rows, `unavailable` and `reason`. The card is hidden then.
+
+- **How:** the running order, blended with green-flag pace and average running position over the
+  last tenth of the race. The blend counts for 75% of it with a quarter of the race left and fades
+  to nothing at the finish. Laps down count against a car. Cars out are left out.
+- **When:** from 75% of the scheduled distance. Never in exhibitions, at restrictor-plate tracks
+  (about 7.5 places off at 75%, no better than the running order), or when under half the running
+  cars have a pace.
+- **How far off:** average places missed, on the 78 non-plate points races of 2025 (three series),
+  which weren't used to set it:
+
+  | Distance run | Projected | Running order as it stood | Winner right |
+  | --- | --- | --- | --- |
+  | 75% | 5.00 | 5.46 | 28% |
+  | 80% | 4.68 | 4.90 | 32% |
+  | 85% | 4.27 | 4.37 | 29% |
+  | 90% | 3.38 | 3.45 | 43% |
+  | 95% | 2.33 | 2.34 | 50% |
+
+  Only slightly better than the running order (0.18 of a place on average); the range is the main
+  thing it adds. The card shows the miss for the current distance.
+- **Likely:** the range the middle 80% of cars finished in from that place and distance in 2026. In
+  2025, 79% finished inside it.
+- **Checking it again:** `DATA_DIR=<spare folder> npx tsx scripts/check-projection.mts 2025`.
+  Three races a season are skipped, as their red-flag laps have no times.
+- **Not known:** a race cut short by rain is treated as going the full distance.
+- **None for IMSA:** the 2026 Rolex 24 is the only full race here, too little to check an estimate.
+
+## Championship standings
+
+A **Standings** tab on NASCAR and view on IMSA. `GET /series/{id}/standings`, for `weathertech` too,
+in one shape: `groups` of rows, `mode` (`live` or `after-race`), `status` and `date`. **Gap** is points
+behind the leader, **Next** behind the place ahead, and bars show the gap to the leader.
+
+- **NASCAR:** NASCAR's own points file; no points are worked out here. During a points race it's as
+  they run, with ± from where they entered it, **This race** (points so far) and **Running**;
+  otherwise it's after the last points race. Chase drivers come first, highlighted. No cutoff line:
+  the 2027 Chase sizes aren't confirmed.
+- **IMSA:** the points files IMSA publishes with its results (imsa.results.alkamelcloud.com): drivers,
+  teams and manufacturers for each class (LMP2 has no manufacturers' table). Official files are used
+  over provisional ones, and the page names the round, status and issue date. Equal places are
+  IMSA's (co-drivers share one). Before a season's first points, last season's final standings show.
+- **IMSA as they run: not shown.** Its rules pages refuse automated reading, so the points for each
+  place couldn't be confirmed from an official page.
+- **Refreshing:** IMSA's files are looked for every 6 hours (10 minutes after a failure); the last
+  good copy is kept in `/data/imsa/standings.json`.
 
 ## Race replay
 
@@ -370,8 +425,8 @@ facts, lists of rows, and notes. A fact with no source is left out.
   dated, so before the opener it's last season's final standings.
 - **Preview, IMSA:** the next race (not the Roar): start, length from the published start and finish,
   TV, at-track radio, session times and where to watch, entries by class from IMSA's pre-event list
-  with its date. Class winners only for the Rolex 24, from the imported 2026 official results. No
-  points standings: there's no source here.
+  with its date. Class winners only for the Rolex 24, from the imported 2026 official results.
+  Points are on [Standings](#championship-standings).
 - **Recap, NASCAR:** the last finished race. **Official results** need NASCAR's posted ones: margin,
   cautions and caution laps, lead changes, stage winners, most laps led, most places gained (start
   less finish), who started first, cars not running at the end, the top 10 and the points top 5.

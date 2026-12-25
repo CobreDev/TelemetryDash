@@ -74,6 +74,8 @@ export interface FeedRace {
   schedule?: FeedScheduleEvent[];
   /** 1 for a points race; 2 for exhibitions (the Clash, the Duels). */
   race_type_id?: number;
+  /** NASCAR's own mark on races with limited engines: Daytona, Talladega, Atlanta and a few Truck races. */
+  restrictor_plate?: boolean;
   /** Non-zero for races in the Chase (playoffs). */
   playoff_round?: number | null;
 }
