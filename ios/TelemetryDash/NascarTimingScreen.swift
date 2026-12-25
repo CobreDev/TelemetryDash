@@ -29,9 +29,9 @@ struct NascarTimingScreen: View {
             }
         } detail: { number in
             if let row = timing?.order?.rows.first(where: { $0.carNumber == number }) {
-                DriverStats(row: row, title: "P\(row.position)", stats: stats(row), store: store)
+                DriverStats(row: row, position: row.position, stats: stats(row), store: store)
             } else if let row = timing?.results?.rows.first(where: { $0.carNumber == number }) {
-                DriverStats(row: row, title: "Finished P\(row.position)", stats: [
+                DriverStats(row: row, position: row.position, finished: true, stats: [
                     ("Started", row.start), ("Laps led", row.led), ("Status", row.status), ("Points", row.points)
                 ], store: store)
             } else {
@@ -191,23 +191,29 @@ struct ChaseBadge: View {
 
 struct DriverStats: View {
     let row: any NascarDriver
-    let title: String
-    let stats: [(String, String)]
+    /// Where they run or finished. The Drivers list has none.
+    var position: Int?
+    var finished = false
+    var stats: [(String, String)] = []
     let store: RaceStore
 
-    @ScaledMetric(relativeTo: .largeTitle) private var artHeight: CGFloat = 96
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .largeTitle) private var artHeight: CGFloat = 88
+    @ScaledMetric(relativeTo: .largeTitle) private var positionSize: CGFloat = 80
 
     var body: some View {
         RaceScroll {
-            hero
-            if let timing = store.nascarTiming[store.series] {
-                AgeNote(what: "Timing", date: timing.asOf, failed: timing.problem != nil)
-                if !stats.isEmpty {
-                    // Redrawn each second so old figures are marked.
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        let stale = timing.problem != nil
-                            || (timing.status?.final == false && timing.isStale(at: context.date))
-                        VStack(alignment: .leading, spacing: 8) {
+            // Redrawn each second so old figures are marked.
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let timing = store.nascarTiming[store.series]
+                let stale = timing.map {
+                    $0.problem != nil || ($0.status?.final == false && $0.isStale(at: context.date))
+                } ?? false
+                VStack(alignment: .leading, spacing: 14) {
+                    hero(stale: stale)
+                    if let timing {
+                        AgeNote(what: "Timing", date: timing.asOf, failed: timing.problem != nil)
+                        if !stats.isEmpty {
                             if stale { PageHeading("At last update") }
                             Figures(items: stats.map { (label: $0.0, value: $0.1) }, stale: stale)
                         }
@@ -217,20 +223,22 @@ struct DriverStats: View {
         }
     }
 
-    private var hero: some View {
+    /// The position and the number art straight on the series color, then the name.
+    private func hero(stale: Bool) -> some View {
         let pinned = store.nascarPins[store.series]?.contains(row.carNumber) == true
+        let large = dynamicTypeSize.isAccessibilitySize
+        let layout = large
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 12))
         return VStack(alignment: .leading, spacing: 8) {
-            Text(title.uppercased())
-                .font(.tower(.title2, .black))
-                .accessibilityLabel(title)
-            NumberArt(number: row.carNumber, store: store, height: artHeight)
-                .frame(maxWidth: .infinity)
-                .padding(10)
-                // Number art is drawn for a light page, and so is the text that stands in for it.
-                .background(.white, in: .rect(cornerRadius: 6))
-                .foregroundStyle(.black)
-                .environment(\.colorScheme, .light)
-            Text("#\(row.carNumber) \(row.name)")
+            layout {
+                if let position {
+                    positionFigure(position, stale: stale && !finished)
+                    if !large { Spacer(minLength: 0) }
+                }
+                art
+            }
+            Text(row.name)
                 .font(.tower(.title))
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
@@ -246,6 +254,37 @@ struct DriverStats: View {
         .foregroundStyle(.white)
         .background(store.series.color, in: .rect(cornerRadius: 8))
         .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(RacePalette.line) }
+    }
+
+    private func positionFigure(_ position: Int, stale: Bool) -> some View {
+        let caption = finished ? "Finished" : stale ? "Position · last seen" : "Position"
+        let spoken = finished ? "Finished position" : stale ? "Last seen position" : "Position"
+        return VStack(alignment: .leading, spacing: -6) {
+            Text("P\(position)")
+                .font(.system(size: min(positionSize, 120), weight: .black).width(.condensed))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .foregroundStyle(stale ? Color.white.opacity(0.6) : .white)
+            Text(caption.uppercased())
+                .font(.tower(.caption, .heavy))
+                .foregroundStyle(Color.white.opacity(0.75))
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(spoken) \(position)")
+    }
+
+    /// A thin white edge, so art drawn in any color reads on the dark, green or red hero.
+    private var art: some View {
+        let height = min(artHeight, 130)
+        return NumberArt(number: row.carNumber, store: store, height: height,
+                         fallback: .system(size: height * 0.75, weight: .black).width(.condensed))
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .shadow(color: .white, radius: 0, x: 1.5)
+            .shadow(color: .white, radius: 0, x: -1.5)
+            .shadow(color: .white, radius: 0, y: 1.5)
+            .shadow(color: .white, radius: 0, y: -1.5)
     }
 }
 

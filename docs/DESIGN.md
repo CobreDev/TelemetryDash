@@ -250,6 +250,14 @@ Live, entry-list, archive and recorded cars share one layout.
 - **Archive race report:** the same bar from the published stint times; breaks over 5 minutes are
   hatched.
 
+## NASCAR driver page (iPhone)
+
+- **Hero:** on the series color. The position is a large figure ("P1", captioned Position or
+  Finished), beside the team's number art, which sits directly on the color with a thin white halo
+  so art in any color reads. The name and pin follow; the number isn't repeated in text. The
+  Drivers tab has no position. Old timing mutes the figure and captions it "last seen".
+- **Figures:** the timing or result figures as big numbers under it.
+
 ## Numbers
 
 ### Formats

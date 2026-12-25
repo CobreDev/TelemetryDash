@@ -75,7 +75,7 @@ struct NascarDriversScreen: View {
             .refreshable { await store.loadNascarTiming(store.series) }
         } detail: { number in
             if let driver = drivers.first(where: { $0.carNumber == number }) {
-                DriverStats(row: driver, title: "Driver", stats: [], store: store)
+                DriverStats(row: driver, store: store)
             } else {
                 ContentUnavailableView("Choose a driver", systemImage: "person")
             }
@@ -114,6 +114,7 @@ struct NumberArt: View {
     let number: String
     let store: RaceStore
     let height: CGFloat
+    var fallback = Font.title3.weight(.heavy)
     @State private var image: UIImage?
 
     var body: some View {
@@ -121,7 +122,7 @@ struct NumberArt: View {
             if let image {
                 Image(uiImage: image).resizable().scaledToFit()
             } else {
-                Text("#\(number)").font(.title3.weight(.heavy).monospacedDigit())
+                Text("#\(number)").font(fallback.monospacedDigit())
             }
         }
         .frame(height: height)
