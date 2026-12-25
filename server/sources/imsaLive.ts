@@ -4,9 +4,11 @@ import { appendFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { ACTIVE_FOR, GONE_AFTER, isWeatherTechSession, toLive, type FeedResults, type FeedSession } from '../../src/data/imsa/live';
+import { stintTracker } from '../../src/data/imsa/stints';
 import type { ImsaLive } from '../../src/data/imsa/types';
 import { config } from '../config';
 import { alkamel } from './alkamel';
+import { recordingName, replaySession, SAME_SESSION } from './imsaRecordings';
 
 const ACTIVE_POLL = 10_000;
 const IDLE_POLL = 60_000;
@@ -49,11 +51,13 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
   let snapshot: ImsaLive | null = null;
   let lastSession: { data: FeedSession; modified: number; changed: boolean } | null = null;
   let skipped = '';
+  let stints = stintTracker();
+  let tracking = '';
   // A recording per server run: a write cut off by a restart can't spoil what comes after.
   const run = new Date(now()).toISOString().replace(/[^0-9]/g, '').slice(0, 14);
 
   async function record(at: number, raw: { results: FeedResults; session: FeedSession | null }) {
-    const name = `${raw.results.R ?? 0}-${raw.results.E ?? ''} ${raw.results.S ?? ''}`.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const name = recordingName(raw.results);
     const dir = join(config.dataDir, 'imsa');
     await mkdir(dir, { recursive: true });
     // One gzip member per update: appending stays cheap and `gunzip` reads the whole file.
@@ -80,8 +84,21 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
         const info = await session(fetcher).catch(() => lastSession && { ...lastSession, changed: false });
         lastSession = info;
         // The table is as old as the leaderboard, however recently the clock ticked.
-        snapshot = toLive(board.data, info?.data ?? null, board.modified);
         const newest = Math.max(board.modified, info?.modified ?? 0);
+        const name = recordingName(board.data);
+        if (name !== tracking) {
+          // A new session, or a restarted server: catch up from what was recorded.
+          const rebuilt = stintTracker();
+          await replaySession(name, (frame) => {
+            if (frame.at <= newest && newest - frame.at < SAME_SESSION) rebuilt.observe(frame.results, frame.session, frame.at);
+          }).catch((e: Error) => console.warn(`IMSA stint replay failed: ${e.message}`));
+          stints = rebuilt;
+          tracking = name;
+        }
+        stints.observe(board.data, info?.data ?? null, newest);
+        const live = toLive(board.data, info?.data ?? null, board.modified);
+        const finished = /check/i.test(live.flag ?? '');
+        snapshot = { ...live, cars: live.cars.map((car) => ({ ...car, pit: stints.info(car.number, finished) })) };
         const active = now() - newest < ACTIVE_FOR;
         if (active && (board.changed || info?.changed)) {
           await record(newest, { results: board.data, session: info?.data ?? null })
