@@ -285,33 +285,131 @@ struct RadarFrame: Equatable {
     let time: Date
 }
 
+/// A tile the map asked for.
+nonisolated struct RadarTile: Hashable, Sendable {
+    let x, y, z: Int
+}
+
+/// The radar picture on the map and how much of it arrived.
+@MainActor
+@Observable
+final class RadarPicture {
+    typealias Load = @Sendable (_ base: String, _ tile: RadarTile) async throws -> Void
+
+    private(set) var frame: RadarFrame?
+    /// Bumped when tiles that had failed have arrived, so the map draws them.
+    private(set) var revision = 0
+    private var good: Set<RadarTile> = []
+    private var bad: Set<RadarTile> = []
+    @ObservationIgnored private let load: Load
+
+    init(load: @escaping Load = { _ = try await RadarTiles.data(base: $0, tile: $1) }) {
+        self.load = load
+    }
+
+    /// Nothing has come back yet, so an empty map means nothing.
+    var waiting: Bool { good.isEmpty && bad.isEmpty }
+    /// Every tile failed: an empty map would look like clear skies.
+    var blank: Bool { good.isEmpty && !bad.isEmpty }
+    var partial: Bool { !good.isEmpty && !bad.isEmpty }
+    var missing: Bool { !bad.isEmpty }
+
+    func record(_ tile: RadarTile, of shown: RadarFrame, arrived: Bool) {
+        guard shown == frame else { return }
+        if arrived {
+            bad.remove(tile)
+            good.insert(tile)
+        } else if !good.contains(tile) {
+            bad.insert(tile)
+        }
+    }
+
+    /// Moves to `latest` once every tile the map is using has arrived for it, keeping the last
+    /// good picture until then. With no good picture to keep, it moves straight away.
+    func take(_ latest: RadarFrame) async -> Bool {
+        guard latest != frame else { return true }
+        let wanted = good.union(bad)
+        guard !good.isEmpty else {
+            frame = latest
+            good = []
+            bad = []
+            return true
+        }
+        guard await arrived(of: wanted, base: latest.base).count == wanted.count else { return false }
+        frame = latest
+        good = wanted
+        bad = []
+        return true
+    }
+
+    /// Asks again for the tiles that failed.
+    func retry() async {
+        guard let frame, !bad.isEmpty else { return }
+        let back = await arrived(of: bad, base: frame.base)
+        guard frame == self.frame, !back.isEmpty else { return }
+        bad.subtract(back)
+        good.formUnion(back)
+        revision += 1
+    }
+
+    private func arrived(of tiles: Set<RadarTile>, base: String) async -> Set<RadarTile> {
+        let load = load
+        return await withTaskGroup(of: RadarTile?.self) { group in
+            for tile in tiles {
+                group.addTask { (try? await load(base, tile)) == nil ? nil : tile }
+            }
+            var arrived: Set<RadarTile> = []
+            for await tile in group {
+                if let tile { arrived.insert(tile) }
+            }
+            return arrived
+        }
+    }
+}
+
 /// The newest radar picture over the track. Radar is never kept: without a signal there is none.
 private struct RadarSection: View {
     let weather: WeatherReport
-    @State private var frame: RadarFrame?
+    @State private var picture = RadarPicture()
     @State private var failed = false
     @State private var attempt = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let coordinate = weather.coordinate {
-                if let frame {
+                if let frame = picture.frame {
                     TimelineView(.periodic(from: .now, by: 30)) { context in
                         let old = failed || context.date.timeIntervalSince(frame.time) > 30 * 60
                         AgeNote(what: old ? "Old radar picture" : "Radar", date: frame.time, failed: failed)
                     }
-                    RadarMap(latitude: coordinate.latitude, longitude: coordinate.longitude, frame: frame)
-                        .frame(height: 300)
-                        .clipShape(.rect(cornerRadius: 12))
-                        .accessibilityElement()
-                        .accessibilityLabel("Rain radar map around \(weather.track)")
+                    if picture.partial {
+                        Label("Part of the radar didn't load. A blank area may not be clear.",
+                              systemImage: "exclamationmark.triangle.fill")
+                            .font(.subheadline)
+                    }
+                    RadarMap(latitude: coordinate.latitude, longitude: coordinate.longitude,
+                             frame: frame, revision: picture.revision) { tile, arrived in
+                        picture.record(tile, of: frame, arrived: arrived)
+                    }
+                    .frame(height: 300)
+                    .accessibilityElement()
+                    .accessibilityLabel("Rain radar map around \(weather.track)")
+                    .accessibilityHidden(picture.blank || picture.waiting)
+                    // Covered rather than removed: the map is what asks for the tiles.
+                    .overlay {
+                        if picture.blank {
+                            cover {
+                                Label("Radar didn't load.", systemImage: "wifi.slash").font(.headline)
+                                tryAgain
+                            }
+                        } else if picture.waiting {
+                            cover { ProgressView("Loading radar…") }
+                        }
+                    }
+                    .clipShape(.rect(cornerRadius: 12))
                 } else if failed {
                     Label("Radar needs a signal.", systemImage: "wifi.slash").font(.subheadline)
-                    Button("Try again", systemImage: "arrow.clockwise") {
-                        failed = false
-                        attempt += 1
-                    }
-                    .frame(minHeight: 44)
+                    tryAgain
                 } else {
                     ProgressView("Loading radar…")
                 }
@@ -328,12 +426,28 @@ private struct RadarSection: View {
         .task(id: attempt) {
             while !Task.isCancelled {
                 await load()
-                try? await Task.sleep(for: .seconds(300))
+                // Sooner while something is missing.
+                try? await Task.sleep(for: .seconds(failed || picture.missing ? 30 : 300))
             }
         }
     }
 
+    private var tryAgain: some View {
+        Button("Try again", systemImage: "arrow.clockwise") {
+            failed = false
+            attempt += 1
+        }
+        .frame(minHeight: 44)
+    }
+
+    private func cover(@ViewBuilder _ content: () -> some View) -> some View {
+        VStack(spacing: 8, content: content)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(RacePalette.panel)
+    }
+
     private func load() async {
+        await picture.retry()
         var request = URLRequest(url: RainViewerMaps.list)
         request.timeoutInterval = 15
         request.cachePolicy = .reloadIgnoringLocalCacheData
@@ -342,8 +456,7 @@ private struct RadarSection: View {
             guard let latest = try JSONDecoder().decode(RainViewerMaps.self, from: data).latest else {
                 throw URLError(.badServerResponse)
             }
-            frame = latest
-            failed = false
+            failed = !(await picture.take(latest))
         } catch {
             if !Task.isCancelled { failed = true }
         }
@@ -353,6 +466,8 @@ private struct RadarSection: View {
 private struct RadarMap: UIViewRepresentable {
     let latitude, longitude: Double
     let frame: RadarFrame
+    let revision: Int
+    let arrived: @MainActor (RadarTile, Bool) -> Void
 
     func makeUIView(context: Context) -> MKMapView {
         let map = MKMapView()
@@ -378,10 +493,17 @@ private struct RadarMap: UIViewRepresentable {
             pin.coordinate = track
             map.addAnnotation(pin)
         }
-        if context.coordinator.frame != frame {
+        if context.coordinator.frame != frame || context.coordinator.revision != revision {
             context.coordinator.frame = frame
-            map.removeOverlays(map.overlays)
-            map.addOverlay(RadarTiles(base: frame.base), level: .aboveRoads)
+            context.coordinator.revision = revision
+            let arrived = arrived
+            let tiles = RadarTiles(base: frame.base) { tile, ok in
+                Task { @MainActor in arrived(tile, ok) }
+            }
+            // The new tiles go on before the old come off; they are already in memory.
+            let old = map.overlays
+            map.addOverlay(tiles, level: .aboveRoads)
+            map.removeOverlays(old)
         }
     }
 
@@ -389,6 +511,7 @@ private struct RadarMap: UIViewRepresentable {
 
     final class Coordinator: NSObject, MKMapViewDelegate {
         var frame: RadarFrame?
+        var revision = 0
         var track: CLLocationCoordinate2D?
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer {
@@ -403,10 +526,14 @@ private struct RadarMap: UIViewRepresentable {
 /// Past zoom 7 a tile is cut from its zoom 7 parent and scaled up.
 nonisolated final class RadarTiles: MKTileOverlay, @unchecked Sendable {
     static let deepest = 7
+    /// Tiles held in memory only, so the next picture can be fetched before it replaces this one.
+    private nonisolated(unsafe) static let held = NSCache<NSString, NSData>()
     private let base: String
+    private let report: @Sendable (RadarTile, Bool) -> Void
 
-    init(base: String) {
+    init(base: String, report: @escaping @Sendable (RadarTile, Bool) -> Void = { _, _ in }) {
         self.base = base
+        self.report = report
         super.init(urlTemplate: nil)
         canReplaceMapContent = false
     }
@@ -421,29 +548,49 @@ nonisolated final class RadarTiles: MKTileOverlay, @unchecked Sendable {
     }
 
     override func loadTile(at path: MKTileOverlayPath, result: @escaping @Sendable (Data?, (any Error)?) -> Void) {
-        let tile = Self.parent(x: path.x, y: path.y, z: path.z)
+        let tile = RadarTile(x: path.x, y: path.y, z: path.z)
+        let base = base, report = report
+        Task.detached {
+            do {
+                let data = try await Self.data(base: base, tile: tile)
+                report(tile, true)
+                result(data, nil)
+            } catch {
+                report(tile, false)
+                result(nil, error)
+            }
+        }
+    }
+
+    /// The picture for one map tile, from memory or RainViewer.
+    static func data(base: String, tile wanted: RadarTile) async throws -> Data {
+        let key = "\(base)/\(wanted.z)/\(wanted.x)/\(wanted.y)" as NSString
+        if let data = held.object(forKey: key) { return data as Data }
+        let tile = parent(x: wanted.x, y: wanted.y, z: wanted.z)
         // 2 is RainViewer's blue scheme; 1_1 smooths and shows snow.
         guard let url = URL(string: "\(base)/512/\(tile.z)/\(tile.x)/\(tile.y)/2/1_1.png") else {
-            return result(nil, URLError(.badURL))
+            throw URLError(.badURL)
         }
-        URLSession.shared.dataTask(with: url) { data, response, error in
-            guard let data, (response as? HTTPURLResponse)?.statusCode == 200 else {
-                return result(nil, error ?? URLError(.badServerResponse))
-            }
-            guard tile.part.width < 1 else { return result(data, nil) }
-            guard let image = UIImage(data: data)?.cgImage,
-                  let cut = image.cropping(to: CGRect(
-                    x: tile.part.minX * CGFloat(image.width), y: tile.part.minY * CGFloat(image.height),
-                    width: max(1, tile.part.width * CGFloat(image.width)),
-                    height: max(1, tile.part.height * CGFloat(image.height)))) else {
-                return result(nil, URLError(.cannotDecodeContentData))
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 15
+        var (data, response) = try await URLSession.shared.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        guard let image = UIImage(data: data)?.cgImage else { throw URLError(.cannotDecodeContentData) }
+        if tile.part.width < 1 {
+            guard let cut = image.cropping(to: CGRect(
+                x: tile.part.minX * CGFloat(image.width), y: tile.part.minY * CGFloat(image.height),
+                width: max(1, tile.part.width * CGFloat(image.width)),
+                height: max(1, tile.part.height * CGFloat(image.height)))) else {
+                throw URLError(.cannotDecodeContentData)
             }
             let format = UIGraphicsImageRendererFormat()
             format.scale = 1
             let size = CGSize(width: 256, height: 256)
-            result(UIGraphicsImageRenderer(size: size, format: format).pngData { _ in
+            data = UIGraphicsImageRenderer(size: size, format: format).pngData { _ in
                 UIImage(cgImage: cut).draw(in: CGRect(origin: .zero, size: size))
-            }, nil)
-        }.resume()
+            }
+        }
+        held.setObject(data as NSData, forKey: key)
+        return data
     }
 }
