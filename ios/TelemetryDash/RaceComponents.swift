@@ -395,9 +395,11 @@ struct CarDetail: View {
 struct GuidePDF: UIViewRepresentable {
     let url: URL
     var page: Int?
+    /// One page at a time, swiped sideways: for maps, where each page is a large photo.
+    var paged = false
 
     func makeUIView(context: Context) -> PDFView {
-        let view = PDFView()
+        let view = paged ? PagedPDFView() : PDFView()
         view.autoScales = true
         view.document = PDFDocument(url: url)
         if let page, let target = view.document?.page(at: page - 1) {
@@ -408,4 +410,27 @@ struct GuidePDF: UIViewRepresentable {
     }
 
     func updateUIView(_ view: PDFView, context: Context) {}
+}
+
+private final class PagedPDFView: PDFView {
+    private var fitted = CGSize.zero
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        displayMode = .singlePage
+        displayDirection = .horizontal
+        usePageViewController(true)
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not used from a storyboard.") }
+
+    /// Shown a page at a time, PDFKit doesn't fit the page again after a rotation.
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard bounds.size != fitted, bounds.width > 0, scaleFactorForSizeToFit > 0 else { return }
+        fitted = bounds.size
+        minScaleFactor = scaleFactorForSizeToFit
+        scaleFactor = scaleFactorForSizeToFit
+        autoScales = true
+    }
 }
