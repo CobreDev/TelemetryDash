@@ -7,7 +7,7 @@ import rosters from '../data/imsa/daytona-2027-entries.json';
 import type { ImsaEntry, ImsaGuide, ImsaLive, ImsaLiveCar, ImsaRecordedRace, ImsaResult, ImsaSnapshot, ImsaWeekend } from '../data/imsa/types';
 import { weathertech } from '../series/profiles';
 import { themeVars } from '../tokens/tokens';
-import { api } from './api';
+import { api, calendarFile } from './api';
 import { CarPicture, guideFor, guideLink, pictureGuide, useImsaGuides } from './ImsaGuides';
 import { CarStatus, ClassBattle, Stints, trackClock, type HistorySession } from './ImsaStints';
 import { CarNumber, ClassFilters, classNameOf, classStyle, ImsaLiveBoard, ImsaTimingStatus, sectorText, useImsaLive } from './ImsaLive';
@@ -476,6 +476,7 @@ function Schedule({ now, upcoming, past, onPast, onCars }: {
             </li>)}
           </ol>
           {!upcoming.length && <p className="secondary">No upcoming events in this calendar.</p>}
+          <p className="imsa-links"><a href={calendarFile('weathertech')}>Add season to calendar</a></p>
           <p className="imsa-attribution secondary"><ExternalLink href={watchSource.url}>{watchSource.label}</ExternalLink></p>
           <p className="imsa-attribution secondary"><ExternalLink href={calendarSource}>Official IMSA calendar</ExternalLink> · checked {checked}</p>
         </section>
@@ -562,6 +563,7 @@ function SeasonEvent({ event, open, onCars }: { event: ImsaEvent; open: boolean;
         </ExternalLink>}
         {event.entryUrl && <EntryListLink event={event} />}
         {event.venueInfoUrl && <ExternalLink href={event.venueInfoUrl}>Track fan information</ExternalLink>}
+        <a href={calendarFile('weathertech', `weathertech-${event.id}`)}>Add to calendar</a>
         <button type="button" onClick={() => onCars(event.id)}>View cars</button>
       </div>
     </div>

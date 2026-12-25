@@ -143,7 +143,7 @@ CUP SERIES                                                       [ NASCAR ▾ ]
               Concord, NC             133 laps to go      Lap 134|267    (● Live)
                                                                         Updated 4s ago
 ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬ lap bar ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬
-Overview  Pace  Pit road  Strategy  Fuel  Compare  Chase
+Overview  Pace  Pit road  Strategy  Fuel  Compare  Rankings  Chase  Calendar
 ════════ series stripes ════════
 ```
 
@@ -228,6 +228,8 @@ contents line up with the centered page under it.
 | **Strategy** | One stint bar per car in running order, colored by the stop that started it, with stage notches and one red line down the column at the current lap, and the laps in each stint on its bar. Stops and total lane time. |
 | **Fuel** | Est. fuel gauge, laps left, and whether each car reaches the finish or stage end, or is short. |
 | **Compare** | Lap times for up to six drivers (top three by default), last 20, last 50 or all laps, and a summary table. Green-flag laps only; cautions shaded; faster plots lower. |
+| **Rankings** | **Restart rankings** (average positions gained per restart) and **Pit crew rankings** (every car on four-tire box time), for the race on screen. See [Restart and pit crew rankings](#restart-and-pit-crew-rankings). |
+| **Calendar** | The season's published races for one series or all four, with add-to-calendar. See [Season calendar](#season-calendar). |
 | **Chase** | The whole Chase for the series, from the schedule's playoff races (Cup 10, O'Reilly 9, Trucks 7), live and off-week: summary tiles, full standings (gap to the leader and to the next driver, Chase and season stats; click a row to chart it), points after each race, and each driver's finish in every race (the live race shows the running position). |
 
 ## Pit wall timing views
@@ -366,6 +368,38 @@ and safety violations. Every car named before the infraction counts ("#42, #66 a
 speeding"); mentions of one already served are skipped. The punishment is the note's when it
 gives one; otherwise it's the standard: pass-through under green, tail of the field under
 caution.
+
+## Restart and pit crew rankings
+
+Per race, live or finished (until the weekend ends). No season-long rankings.
+
+- **Restart:** the first racing lap after a caution or red flag, stage ends and overtime included.
+  A restart the next caution cuts short within that lap isn't counted. NASCAR's files flag the
+  last pace lap green, so a "green" lap over 1.25× the normal one is skipped as pace. Restart laps
+  matched NASCAR's race notes on the 2026 races checked.
+- **Positions gained:** running position at the line ending the last pace lap, less the position
+  one lap later. **Avg ±** is the mean per restart, **Total** the sum, **From** the mean position
+  lining up (the front has less to gain).
+- **Counted:** cars on the lead lap (within 0.75 of a pace lap of the leader, by summed lap
+  times) that completed the lap and didn't pit on either of those laps. A car wrecked before the
+  line isn't counted. Restart lane isn't published as data.
+- **Ranked:** with at least half the race's restarts; others are unranked at the bottom.
+- **Crew average:** mean time stopped in the box on four-tire stops, leaving out stops over 1.5×
+  the field median. It includes fuelling, so it isn't a tire-change time. Ranked with two or more
+  stops (one until any car has two). **Best** is the fastest of them.
+- **Crew ±:** net positions on pit road on those stops made under caution. Strategy and pit stall
+  affect it; green-flag stops are left out because the running order is mid-cycle.
+
+## Season calendar
+
+- **Season:** this year's while the series has a race today or later, else next year's once
+  published. NASCAR: every race in the schedule feed, exhibitions included. IMSA: one entry per
+  WeatherTech weekend.
+- **Times** are never guessed. A NASCAR start published as midnight, or an IMSA race without a
+  published time, is **Time TBA** and goes into the calendar file as all day. An IMSA weekend with
+  no race day published (and the Roar) spans the weekend.
+- **File:** an entry has an end only where one is published (IMSA timed races). Entry ids are
+  stable, so importing again updates rather than duplicates where the calendar app supports it.
 
 ## Live data
 

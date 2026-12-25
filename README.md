@@ -65,6 +65,8 @@ display-ready strings, so every client shows the same numbers.
 | --- | --- |
 | `GET /api/v1/live` | What's live (series, session, lap, flag) and when its data last changed |
 | `GET /api/v1/home` | The series to open to |
+| `GET /api/v1/calendar` | Every published race of the season, NASCAR and IMSA (`?series=cup,weathertech`) |
+| `GET /api/v1/calendar.ics` | The same as a calendar file (`?series=`, or `?event={id}` for one) |
 | `GET /api/v1/series` · `/series/:id` | Series profiles |
 | `/cards/pace-rankings` | Header data and pace rankings (`?limit=10` for a top 10) |
 | `/overview` | Running order, or best-lap timing in practice and qualifying |
@@ -73,5 +75,6 @@ display-ready strings, so every client shows the same numbers.
 | `/chase/standings` | Chase standings after the last race |
 | `/race-control` · `/penalties` | Race notes and flag changes; penalties read from the notes |
 | `/pit-road` · `/strategy` · `/fuel` · `/laps` · `/top-speed` | The data tabs |
+| `/rankings` | Restart rankings and pit crew rankings for the race |
 | `/upcoming` · `/schedule` · `/qualifying` · `/results` | The next race, its sessions, qualifying, the last results |
 | `/car-badges/:number.png` | Team number art (a cached copy of NASCAR's) |
