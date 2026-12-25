@@ -12,6 +12,9 @@ struct RacePaneLayout: Equatable {
     var firstLength: CGFloat = 0
     var gap: CGFloat = 0
 
+    /// Rotating or folding can announce a keyboard with no height, and no matching "hide".
+    static func isKeyboard(_ frame: CGRect?) -> Bool { (frame?.height ?? 0) > 0 }
+
     init(size: CGSize, division: CGRect?, regularWidth: Bool, accessibilityText: Bool) {
         if let division,
            division.width > division.height,
@@ -76,8 +79,9 @@ struct RaceBrowser<Item: Hashable, Primary: View, Detail: View>: View {
         }
         // The keyboard must not change the layout: that rebuilds the search field and drops focus.
         .ignoresSafeArea(.keyboard)
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-            keyboardShown = true
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in
+            let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+            keyboardShown = RacePaneLayout.isKeyboard(frame)
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             keyboardShown = false
