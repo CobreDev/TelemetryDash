@@ -148,7 +148,7 @@ struct NumberArt: View {
 
     var body: some View {
         Group {
-            if let image {
+            if let image = image ?? file.flatMap(store.numberArt.image) {
                 Image(uiImage: image).resizable().scaledToFit()
             } else {
                 Text("#\(number)").font(fallback.monospacedDigit())
@@ -159,20 +159,52 @@ struct NumberArt: View {
         .task(id: "\(store.series.rawValue)/\(number)/\(store.savedRevision)") { await load() }
     }
 
+    private var file: URL? {
+        guard let server = store.server, RaceServer.isSafeNumber(number) else { return nil }
+        return server.nascarFile(store.series, "badges/\(number).png")
+    }
+
     private func load() async {
         image = nil
-        guard let server = store.server, RaceServer.isSafeNumber(number) else { return }
+        guard let server = store.server, let file else { return }
         let series = store.series
-        let file = server.nascarFile(series, "badges/\(number).png")
-        let saved = UIImage(contentsOfFile: file.path)
-        image = saved
-        // Teams restyle their numbers, so saved art is fetched again after a week.
-        let written = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
-        if saved != nil, let written, written.timeIntervalSinceNow > -7 * 24 * 3600 { return }
-        if let data = try? await server.data("car-badges/\(number).png", series: series),
-                  let fetched = UIImage(data: data), !Task.isCancelled {
-            server.keep(data, at: file)
-            image = fetched
+        await store.numberArt.load(file) {
+            try await server.fetch("series/\(series.rawValue)/car-badges/\(number).png")
+        } show: { image = $0 }
+    }
+}
+
+/// Number art already read, so a row coming back into view asks neither the disk nor the server.
+/// Art the server has none of is left alone until relaunch, or until the saved files change.
+@MainActor
+final class NumberArtMemory {
+    private var held: [URL: (image: UIImage, written: Date)] = [:]
+    private var missing: Set<URL> = []
+
+    func image(_ file: URL) -> UIImage? { held[file]?.image }
+
+    func forget() {
+        held = [:]
+        missing = []
+    }
+
+    /// Shows what is in memory or on the phone, then asks the server if there is none or it is
+    /// over a week old, as teams restyle their numbers.
+    func load(_ file: URL, fetch: () async throws -> (Data, Int), show: (UIImage) -> Void) async {
+        if held[file] == nil, let data = SavedCopies.read(file), let image = UIImage(data: data) {
+            let written = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+            held[file] = (image, written ?? .distantPast)
         }
+        if let saved = held[file] {
+            show(saved.image)
+            if saved.written.timeIntervalSinceNow > -7 * 24 * 3600 { return }
+        }
+        guard !missing.contains(file), let (data, status) = try? await fetch() else { return }
+        // A lost signal or a server error is asked again; only "there is none" is remembered.
+        if status == 404 { missing.insert(file) }
+        guard status == 200, let image = UIImage(data: data) else { return }
+        SavedCopies.write(data, to: file)
+        held[file] = (image, .now)
+        if !Task.isCancelled { show(image) }
     }
 }

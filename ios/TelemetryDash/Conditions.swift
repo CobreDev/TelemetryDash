@@ -145,7 +145,7 @@ extension RaceServer {
     }
 
     func keptConditions(_ series: Series, in root: URL = URL.applicationSupportDirectory) -> TrackConditions? {
-        guard let data = try? Data(contentsOf: conditionsFile(series, in: root)),
+        guard let data = SavedCopies.read(conditionsFile(series, in: root)),
               var kept = try? JSONDecoder().decode(TrackConditions.self, from: data) else { return nil }
         kept.weatherFailed = true
         kept.watchFailed = true
@@ -153,7 +153,7 @@ extension RaceServer {
     }
 
     func keep(_ conditions: TrackConditions, _ series: Series, in root: URL = URL.applicationSupportDirectory) {
-        if let data = try? JSONEncoder().encode(conditions) { keep(data, at: conditionsFile(series, in: root)) }
+        keepJSON(conditions, at: conditionsFile(series, in: root))
     }
 
     /// Reads weather and coverage over what is already held. Only a lost connection is returned

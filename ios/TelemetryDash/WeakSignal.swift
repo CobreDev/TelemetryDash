@@ -202,6 +202,8 @@ struct NascarSaved: Codable {
         drivers += weekend.qualifying?.rows.map(\.carNumber) ?? []
         drivers += weekend.chase?.rows.map(\.carNumber) ?? []
         let numbers = Set(drivers.filter(RaceServer.isSafeNumber)).sorted()
+        // What the screens asked to keep is on disk before this folder is read and swapped.
+        SavedCopies.flush()
         // Art saved in the last week is kept as it is, and copies with its date below.
         let wanted = numbers.filter { number in
             let held = destination.appending(path: "badges/\(number).png")
@@ -222,6 +224,8 @@ struct NascarSaved: Codable {
             while try await group.next() != nil { arrived() }
         }
 
+        // Again for what was asked while the art came in; nothing more is asked before the swap.
+        SavedCopies.flush()
         try? files.removeItem(at: staging)
         defer { try? files.removeItem(at: staging) }
         // Starting from the previous copy keeps art the server can't supply today.

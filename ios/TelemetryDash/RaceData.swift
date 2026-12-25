@@ -44,6 +44,11 @@ struct RaceCard<Value: Codable>: Codable {
         }
     }
 
+    /// Every moment at which this card can turn old with no further word.
+    func staleMoments(_ timing: NascarTiming?) -> [Date?] {
+        [checked?.addingTimeInterval(90), checked?.addingTimeInterval(90 - (session?.age ?? 0)), timing?.staleFrom]
+    }
+
     /// When the figures were current: by NASCAR's feed, not by when the server last answered.
     func figuresDate(_ timing: NascarTiming?) -> Date? {
         if let session { return checked?.addingTimeInterval(-session.age) }
@@ -129,7 +134,7 @@ extension RaceStore {
     /// What is held for a view: from this run, else the copy on the phone.
     func card<Value: Codable>(_ path: String, as type: Value.Type = Value.self) -> RaceCard<Value> {
         if let held = raceCards[cardKey(path)] as? RaceCard<Value> { return held }
-        guard let file = server?.cardFile(path), let data = try? Data(contentsOf: file),
+        guard let file = server?.cardFile(path), let data = SavedCopies.read(file),
               var kept = try? JSONDecoder().decode(RaceCard<Value>.self, from: data) else { return RaceCard() }
         kept.cached = true
         kept.problem = nil
@@ -153,9 +158,7 @@ extension RaceStore {
     func keepCard<Value: Codable>(_ card: RaceCard<Value>, _ path: String) {
         guard let server else { return }
         raceCards[cardKey(path)] = card
-        if card.problem == nil, let data = try? JSONEncoder().encode(card) {
-            server.keep(data, at: server.cardFile(path))
-        }
+        if card.problem == nil { server.keepJSON(card, at: server.cardFile(path)) }
     }
 }
 
@@ -241,8 +244,8 @@ struct RaceCardScreen<Value: Codable, Top: View, Content: View>: View {
     }
 
     var body: some View {
-        // Redrawn each second so header and rows are marked old together, even when nothing arrives.
-        TimelineView(.periodic(from: .now, by: 1)) { context in
+        // Rows are drawn again only as the card can turn old; the header, with its times, each second.
+        RedrawnAt(moments: store.card(path, as: Value.self).staleMoments(timing)) {
             RaceScroll(spacing: 8, margin: 10) {
                 PageHeading(title)
                 top
@@ -251,8 +254,12 @@ struct RaceCardScreen<Value: Codable, Top: View, Content: View>: View {
                                message: "Add your server in Settings to see NASCAR.")
                 } else {
                     let card = store.card(path, as: Value.self)
-                    let stale = card.isStale(at: context.date, timing: timing)
-                    if card.value != nil { header(card, at: context.date, stale: stale) }
+                    let stale = card.isStale(at: .now, timing: timing)
+                    if card.value != nil {
+                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                            header(card, at: context.date, stale: card.isStale(at: context.date, timing: timing))
+                        }
+                    }
                     if racesOnly, card.session?.run != nil {
                         EmptyPanel(title: "Nothing to show", symbol: "flag.slash", message: "For races only.")
                     } else if let value = card.value {
