@@ -9,11 +9,11 @@ struct NascarTimingScreen: View {
     var body: some View {
         RaceBrowser(title: "Timing", store: store, path: $store.nascarTimingPath,
                     openSettings: openSettings) { mode, select in
-            // Redrawn each second so an old feed is marked old even when nothing new arrives.
-            TimelineView(.periodic(from: .now, by: 1)) { context in
+            // The tower is drawn again when the feed turns old; only the header runs each second.
+            RedrawnAt(moments: [timing?.staleFrom]) {
             RaceScroll(spacing: 0, margin: 10, remember: store.scrollMemory("timing")) {
                 if let status = timing?.status, let order = timing?.order {
-                    live(status, order, at: context.date, mode: mode, select: select)
+                    live(status, order, mode: mode, select: select)
                 } else if let results = timing?.results {
                     finished(results, mode: mode, select: select)
                 } else if store.server == nil {
@@ -65,24 +65,33 @@ struct NascarTimingScreen: View {
                ("Laps since pit", row.lapsSincePit), ("10-lap average", row.avgLap)]
     }
 
-    @ViewBuilder private func live(_ status: NascarStatus, _ order: NascarOrder, at now: Date,
-                                   mode: RacePaneLayout.Mode, select: @escaping (String) -> Void) -> some View {
-        let stale = timing?.problem != nil || (!status.final && timing?.isStale(at: now) == true)
+    private func isStale(_ status: NascarStatus, at now: Date) -> Bool {
+        timing?.problem != nil || (!status.final && timing?.isStale(at: now) == true)
+    }
+
+    private func liveHeader(_ status: NascarStatus, at now: Date) -> some View {
+        let stale = isStale(status, at: now)
         // A stopped race is old news but not a lost connection, so its flag still shows.
         let lost = stale && timing?.running != false
-        let practice = order.mode == "practice"
         let figure = status.figure
         // A kept copy can be days old, so it carries its date.
         let updated = status.final ? nil : (timing?.asOf).map { asOf in
             "Updated \(stale ? Stamp.text(asOf, now: now) : asOf.formatted(date: .omitted, time: .standard))"
         }
         let details = (figure == nil ? [status.lapTitle] : status.details) + [updated].compactMap { $0 }
-        ScoreHeader(label: lost ? "" : stale ? "Out of date" : status.final ? "Final" : "Live",
+        return ScoreHeader(label: lost ? "" : stale ? "Out of date" : status.final ? "Final" : "Live",
                     title: status.header.raceName,
                     flag: TowerFlag(status.flag), band: lost ? "Out of date" : status.flagTitle, stale: stale,
                     figure: figure?.value,
                     figureLabel: figure.map { stale ? "\($0.label) · last seen" : $0.label },
                     details: details)
+    }
+
+    @ViewBuilder private func live(_ status: NascarStatus, _ order: NascarOrder,
+                                   mode: RacePaneLayout.Mode, select: @escaping (String) -> Void) -> some View {
+        let stale = isStale(status, at: .now)
+        let practice = order.mode == "practice"
+        TimelineView(.periodic(from: .now, by: 1)) { context in liveHeader(status, at: context.date) }
         dataStrip(mode: mode, select: select)
         let value = practice ? "To fastest" : "To leader"
         tower(order.rows, list: "live", value: value, rest: "Running order", stale: stale) { line in

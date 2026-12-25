@@ -565,7 +565,8 @@ nonisolated final class RadarTiles: MKTileOverlay, @unchecked Sendable {
     }
 
     /// The picture for one map tile, from memory or RainViewer.
-    static func data(base: String, tile wanted: RadarTile) async throws -> Data {
+    static func data(base: String, tile wanted: RadarTile,
+                     downloads: RadarDownloads = .shared) async throws -> Data {
         let key = "\(base)/\(wanted.z)/\(wanted.x)/\(wanted.y)" as NSString
         if let data = held.object(forKey: key) { return data as Data }
         let tile = parent(x: wanted.x, y: wanted.y, z: wanted.z)
@@ -573,13 +574,9 @@ nonisolated final class RadarTiles: MKTileOverlay, @unchecked Sendable {
         guard let url = URL(string: "\(base)/512/\(tile.z)/\(tile.x)/\(tile.y)/2/1_1.png") else {
             throw URLError(.badURL)
         }
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 15
-        var (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-        guard let image = UIImage(data: data)?.cgImage else { throw URLError(.cannotDecodeContentData) }
+        var data = try await downloads.data(url)
         if tile.part.width < 1 {
-            guard let cut = image.cropping(to: CGRect(
+            guard let image = UIImage(data: data)?.cgImage, let cut = image.cropping(to: CGRect(
                 x: tile.part.minX * CGFloat(image.width), y: tile.part.minY * CGFloat(image.height),
                 width: max(1, tile.part.width * CGFloat(image.width)),
                 height: max(1, tile.part.height * CGFloat(image.height)))) else {
@@ -591,8 +588,46 @@ nonisolated final class RadarTiles: MKTileOverlay, @unchecked Sendable {
             data = UIGraphicsImageRenderer(size: size, format: format).pngData { _ in
                 UIImage(cgImage: cut).draw(in: CGRect(origin: .zero, size: size))
             }
+            held.setObject(data as NSData, forKey: key)
         }
-        held.setObject(data as NSData, forKey: key)
+        return data
+    }
+}
+
+/// RainViewer's pictures, held in memory and each asked for once: past zoom 7 many map tiles are
+/// cut from the same one, and the map wants them all together.
+actor RadarDownloads {
+    typealias Fetch = @Sendable (URL) async throws -> Data
+
+    static let shared = RadarDownloads()
+
+    private let fetch: Fetch
+    private let held = NSCache<NSURL, NSData>()
+    private var running: [URL: Task<Data, any Error>] = [:]
+
+    init(fetch: @escaping Fetch = RadarDownloads.download) {
+        self.fetch = fetch
+    }
+
+    func data(_ url: URL) async throws -> Data {
+        if let data = held.object(forKey: url as NSURL) { return data as Data }
+        if let task = running[url] { return try await task.value }
+        let fetch = fetch
+        let task = Task { try await fetch(url) }
+        running[url] = task
+        // A failure is forgotten, so the next ask tries again.
+        defer { running[url] = nil }
+        let data = try await task.value
+        held.setObject(data as NSData, forKey: url as NSURL)
+        return data
+    }
+
+    @concurrent static func download(_ url: URL) async throws -> Data {
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 15
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        guard UIImage(data: data)?.cgImage != nil else { throw URLError(.cannotDecodeContentData) }
         return data
     }
 }

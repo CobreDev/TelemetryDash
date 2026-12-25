@@ -223,8 +223,11 @@ struct NascarTiming: Codable {
 
     /// Flags and laps can stand still for minutes, so only the server's feed checks count.
     func isStale(at now: Date) -> Bool {
-        cached == true || problem != nil || !running || feedAge + now.timeIntervalSince(checked) > 90
+        cached == true || problem != nil || !running || now > staleFrom
     }
+
+    /// When it turns old with no further word.
+    var staleFrom: Date { checked.addingTimeInterval(90 - feedAge) }
 }
 
 /// What the server last said about one NASCAR series.
@@ -257,17 +260,22 @@ extension RaceServer {
         folder(in: root).appending(path: "nascar/\(series.rawValue)/\(name)")
     }
 
-    func keep(_ data: Data, at file: URL) {
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
-                                                 withIntermediateDirectories: true)
-        try? data.write(to: file, options: .atomic)
+    func keep(_ data: Data, at file: URL, received: Date = .now) {
+        SavedCopies.write(data, to: file, received: received)
     }
 
     func keep(_ value: some Encodable, _ series: Series, _ name: String) {
-        if let data = try? JSONEncoder().encode(value) { keep(data, at: nascarFile(series, name)) }
+        keepJSON(value, at: nascarFile(series, name))
+    }
+
+    /// Keys in a fixed order, so an unchanged value gives the same bytes and isn't rewritten.
+    func keepJSON(_ value: some Encodable, at file: URL) {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        if let data = try? encoder.encode(value) { keep(data, at: file) }
     }
 
     func kept<Value: Decodable>(_ series: Series, _ name: String) -> Value? {
-        (try? Data(contentsOf: nascarFile(series, name))).flatMap { try? JSONDecoder().decode(Value.self, from: $0) }
+        SavedCopies.read(nascarFile(series, name)).flatMap { try? JSONDecoder().decode(Value.self, from: $0) }
     }
 }

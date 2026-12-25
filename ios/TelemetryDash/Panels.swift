@@ -517,3 +517,26 @@ enum PointsBar {
         return values.map { value in value.map { ($0 - floor) / (high - floor) } }
     }
 }
+
+/// Draws its content again as each moment passes, so a long list is marked old on time without
+/// being rebuilt every second. New data redraws it as usual.
+struct RedrawnAt<Content: View>: View {
+    /// When something on screen changes by age alone, such as data turning old.
+    let moments: [Date?]
+    @ViewBuilder let content: () -> Content
+    @State private var passed = 0
+
+    var body: some View {
+        let _ = passed
+        content().task(id: moments) {
+            for moment in moments.compactMap({ $0 }).sorted() {
+                // The rules say "more than", so wake just after. One already past still redraws:
+                // it may have passed while this was off screen, where no timer runs.
+                let wait = moment.timeIntervalSinceNow + 0.05
+                if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+                if Task.isCancelled { return }
+                passed += 1
+            }
+        }
+    }
+}

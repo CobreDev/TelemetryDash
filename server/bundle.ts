@@ -30,7 +30,10 @@ export interface SessionLabel {
   race: string;
   /** Practice or qualifying's own name; null for a race. */
   run: string | null;
-  /** `stopped`: a race whose feed isn't moving. `ended`: a practice or qualifying that's done. */
+  /**
+   * `stopped`: the feed isn't moving, which a paused practice or qualifying also looks like.
+   * `ended`: a practice or qualifying that showed the checkered flag and then went quiet.
+   */
   state: 'live' | 'stopped' | 'ended' | 'final';
   /**
    * Seconds old the figures are: since NASCAR last answered, or once it's stopped or ended,
@@ -45,7 +48,9 @@ export function sessionLabel(b: Bundle, status = liveStatus(), now = Date.now())
   const run = b.isRace ? null : b.runName;
   if (b.isRace && b.over) return { race, run, state: 'final', age: 0 };
   const moving = !!status?.active && !b.over;
-  const state = moving ? 'live' : b.isRace ? 'stopped' : 'ended';
+  // Quiet alone isn't the end: a session held for weather or cleanup goes quiet too.
+  const ended = !b.isRace && flagFromFeed(b.currentFlag) === 'checkered';
+  const state = moving ? 'live' : ended ? 'ended' : 'stopped';
   const at = moving ? status.polledAt || status.dataAt : status?.dataAt || b.updatedAt;
   return { race, run, state, age: Math.max(0, Math.round((now - at) / 1000)) };
 }

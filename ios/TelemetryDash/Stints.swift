@@ -91,7 +91,7 @@ extension RaceServer {
     /// The last history fetched for this car.
     func keptCarHistory(_ number: String, in root: URL = URL.applicationSupportDirectory) -> ImsaCarHistory? {
         guard RaceServer.isSafeNumber(number),
-              let data = try? Data(contentsOf: historyFile(number, in: root)) else { return nil }
+              let data = SavedCopies.read(historyFile(number, in: root)) else { return nil }
         return try? JSONDecoder().decode(ImsaCarHistory.self, from: data)
     }
 

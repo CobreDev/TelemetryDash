@@ -271,6 +271,8 @@ extension RaceStore {
     /// when it was opened.
     func enteredBackground(at date: Date = .now) {
         if !showsOvernight { leftTiming(at: date) }
+        // iOS may end a suspended app, so nothing is left waiting to be written.
+        SavedCopies.flush()
     }
 }
 

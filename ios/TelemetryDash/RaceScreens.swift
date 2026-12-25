@@ -528,15 +528,15 @@ struct RaceTiming: View {
 
     var body: some View {
         RaceBrowser(title: "Timing", store: store, path: $store.timingPath, openSettings: openSettings) { mode, select in
-            // Redrawn each second so an old feed is marked old even when nothing new arrives.
-            TimelineView(.periodic(from: .now, by: 1)) { context in
+            // The tower is drawn again when the feed turns old; only the header runs each second.
+            RedrawnAt(moments: [session.flatMap(store.staleFrom)]) {
             RaceScroll(spacing: 0, margin: 10, remember: store.scrollMemory("timing")) {
-                let stale = isStale(at: context.date)
+                let stale = isStale(at: .now)
                 // Between sessions the second pane holds the next weekend, so the radio stays here.
                 let idle = store.server != nil && session == nil
                 let ownHeader = mode == .single || store.timingPath.last != nil
                 if ownHeader {
-                    sessionHeader(at: context.date)
+                    TimelineView(.periodic(from: .now, by: 1)) { context in sessionHeader(at: context.date) }
                 }
                 // With no session there are no cars to filter.
                 let raceClass = idle ? nil : store.timingClass

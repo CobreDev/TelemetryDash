@@ -110,7 +110,10 @@ final class RaceStore {
     private(set) var downloading: (weekend: String, progress: Double)?
     private(set) var downloadProblem: String?
     /// Bumped after saved files change, so views read them again.
-    private(set) var savedRevision = 0
+    private(set) var savedRevision = 0 {
+        didSet { numberArt.forget() }
+    }
+    @ObservationIgnored let numberArt = NumberArtMemory()
     private(set) var reminders: Set<String> = []
     private(set) var reminderProblem: String?
     let radio = Radio()
@@ -264,7 +267,7 @@ final class RaceStore {
         GuideAssets.savedFolder = server?.folder()
         // The last copy from this server works without a signal.
         if let file = server?.folder().appending(path: "season.json"),
-           let data = try? Data(contentsOf: file), let season = try? Season(feed: data) {
+           let data = SavedCopies.read(file), let season = try? Season(feed: data) {
             apply(season)
             seasonDate = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         }
@@ -274,7 +277,7 @@ final class RaceStore {
 
     private func keptLive(_ server: RaceServer) -> LiveFeed? {
         let file = server.folder().appending(path: "live.json")
-        guard let data = try? Data(contentsOf: file),
+        guard let data = SavedCopies.read(file),
               var feed = try? JSONDecoder().decode(LiveFeed.self, from: data) else { return nil }
         let received = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         feed.received(at: received ?? .distantPast)
@@ -343,9 +346,7 @@ final class RaceStore {
             seasonDate = .now
             seasonFailed = false
             await updateReminders()
-            let folder = server.folder()
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try data.write(to: folder.appending(path: "season.json"), options: .atomic)
+            server.keep(data, at: server.folder().appending(path: "season.json"))
             serverStatus = "Connected · \(season.weekends.count) weekends"
             // Not waited for: a slow send mustn't hold up the season or a save.
             Task { await syncAlerts() }
@@ -386,7 +387,7 @@ final class RaceStore {
         liveChecked = date
         // Only a session with cars replaces the standings kept for no signal.
         if let server, feed.live?.cars.isEmpty == false {
-            server.keep(data, at: server.folder().appending(path: "live.json"))
+            server.keep(data, at: server.folder().appending(path: "live.json"), received: date)
         }
     }
 
@@ -521,6 +522,8 @@ final class RaceStore {
     /// Removes the saved art; the last schedule and timing seen stay, as IMSA's calendar does.
     func removeSavedNascar(_ series: Series) {
         guard let server else { return }
+        // A copy still on its way to the disk would bring the folder back.
+        SavedCopies.flush()
         for name in ["saved.json", "badges"] {
             try? FileManager.default.removeItem(at: server.nascarFile(series, name))
         }
@@ -680,7 +683,12 @@ final class RaceStore {
 
     /// The web's rule: old after a minute without a change. A final result doesn't get old.
     func isStale(_ session: LiveFeed.Session, at now: Date) -> Bool {
-        !session.isFinished && (liveKept || now.timeIntervalSince(session.updated) > 60)
+        !session.isFinished && (liveKept || staleFrom(session).map { now > $0 } == true)
+    }
+
+    /// When a session on screen turns old with no further word.
+    func staleFrom(_ session: LiveFeed.Session) -> Date? {
+        session.isFinished || liveKept ? nil : session.updated.addingTimeInterval(60)
     }
 
     private func stopped(earlier: Bool) -> String {
