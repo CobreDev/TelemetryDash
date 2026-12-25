@@ -547,6 +547,17 @@ Per race, live or finished (until the weekend ends). No season-long rankings.
   no race day published (and the Roar) spans the weekend.
 - **File:** an entry has an end only where one is published (IMSA timed races). Entry ids are
   stable, so importing again updates rather than duplicates where the calendar app supports it.
+- **iPhone:** reached from either sport's Schedule. One race opens the system's new-event sheet
+  (no permission, works from the kept copy, same title, all-day and end rules as the file);
+  "Subscribe in Calendar" hands the server's file to iOS, which adds it as a subscribed calendar.
+
+## Race data (iPhone)
+
+Race control, penalties, pace, pit stops, strategy (cautions and stints), fuel, head to head and
+rankings are a row of buttons under the NASCAR Timing header, not tabs. They show the server's
+views as sent; the one rule worked out on the phone is head to head's clean lap (as the web's
+Compare). Each view keeps its last copy per server with its age; practice, qualifying and no
+session say so instead.
 
 ## Live data
 
