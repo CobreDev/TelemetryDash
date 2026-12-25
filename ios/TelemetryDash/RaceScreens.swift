@@ -338,9 +338,12 @@ struct RaceTiming: View {
 
     var body: some View {
         RaceBrowser(title: "Timing", series: $store.series, path: $store.timingPath, openSettings: openSettings) { mode, select in
-            RaceScroll {
+            // Redrawn each second so an old feed is marked old even when nothing new arrives.
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+            RaceScroll(spacing: 0, margin: 10) {
+                let stale = isStale(at: context.date)
                 if mode == .single || store.timingPath.last != nil {
-                    sessionHeader
+                    sessionHeader(at: context.date)
                 }
                 ClassFilters(raceClass: $store.timingClass)
                 let all = timed
@@ -352,85 +355,89 @@ struct RaceTiming: View {
                 let pinned: [(car: CarEntry, standing: SampleStanding?)] =
                     standings.filter { store.favorites.contains($0.car.number) }
                     + untimed.map { (car: $0, standing: nil) }
-                standingRows(pinned, title: "Pinned cars", mode: mode, select: select)
-                standingRows(standings.filter { !store.favorites.contains($0.car.number) },
-                             title: store.timingClass?.title ?? "Standings", mode: mode, select: select)
+                if !pinned.isEmpty {
+                    TowerHeading(title: stale ? "Pinned cars · last seen" : "Pinned cars", value: "Class gap",
+                                 symbol: "star.fill")
+                    ForEach(pinned.map { TowerCar(id: "pin/\($0.car.number)", car: $0.car, standing: $0.standing) }) {
+                        carRow($0, pinned: true, stale: stale, mode: mode, select: select)
+                    }
+                }
+                ForEach(RaceClass.allCases, id: \.self) { raceClass in
+                    let group = standings.filter { $0.car.classId == raceClass }
+                    let rows = group.filter { !store.favorites.contains($0.car.number) }
+                    if !rows.isEmpty {
+                        let leader = group.first { $0.standing?.position == 1 }
+                        ClassHeading(raceClass: raceClass, leader: leader.map {
+                            (number: $0.car.number, name: $0.standing?.driver ?? $0.car.drivers.first ?? $0.car.team)
+                        }, stale: stale)
+                        ForEach(rows.map { TowerCar(id: "row/\($0.car.number)", car: $0.car, standing: $0.standing) }) {
+                            carRow($0, pinned: false, stale: stale, mode: mode, select: select)
+                        }
+                    }
+                }
                 if store.server == nil {
                     Text("Demo timing for \(standings.count) of \(weekend?.cars(matching: "", raceClass: store.timingClass).count ?? 0) cars")
                         .font(.caption)
                         .foregroundStyle(RacePalette.quiet)
+                        .padding(.top, 10)
                 }
                 if mode == .single || store.timingPath.last != nil {
-                    radio
+                    radio.padding(.top, 14)
                 }
+            }
             }
         } detail: { car in
             if let car, let weekend = weekend ?? unmatched {
                 CarDetail(car: car, weekend: weekend, store: store,
                           standing: timed.first { $0.car.number == car.number }?.standing)
             } else {
-                RaceScroll {
-                    sessionHeader
-                    radio
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    RaceScroll {
+                        sessionHeader(at: context.date)
+                        radio
+                    }
                 }
             }
         }
     }
 
-    @ViewBuilder private var sessionHeader: some View {
+    /// Whether what the rows show is old: a quiet feed, a failed read, or the demo switched off.
+    private func isStale(at now: Date) -> Bool {
+        if let session { return store.isStale(session, at: now) }
+        return store.server == nil && !store.timingConnected
+    }
+
+    @ViewBuilder private func sessionHeader(at now: Date) -> some View {
         if let session {
-            // Redrawn each second so an old feed is marked old even when nothing new arrives.
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                let age = max(0, Int(context.date.timeIntervalSince(session.updated)))
-                let stale = store.isStale(session, at: context.date)
-                EventHeader(label: stale ? "Last standings" : "Live", title: session.event) {
-                    Text(session.session).font(.headline)
-                    Divider()
-                    Label(stale ? "Offline or stale" : session.flag ?? "No flag",
-                          systemImage: stale ? "wifi.slash" : "flag.fill")
-                        .font(.subheadline.bold())
-                    Text((stale ? "" : session.remaining.map { "\($0) left · " } ?? "")
-                         + "Updated \(age < 60 ? "\(age)s ago" : session.updated.formatted(date: .abbreviated, time: .shortened))")
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(RacePalette.quiet)
-                }
-            }
+            let age = max(0, Int(now.timeIntervalSince(session.updated)))
+            let stale = store.isStale(session, at: now)
+            ScoreHeader(label: stale ? "Last standings" : "Live", title: session.event,
+                        flag: TowerFlag(session.flag),
+                        band: stale ? "Offline or stale" : session.flag ?? "No flag", stale: stale,
+                        figure: stale ? session.updated.formatted(date: .omitted, time: .shortened) : session.remaining,
+                        figureLabel: stale ? "Last update" : "Remaining",
+                        details: [session.session,
+                                  "Updated \(age < 60 ? "\(age)s ago" : session.updated.formatted(date: .abbreviated, time: .shortened))"])
         } else if store.server != nil {
-            EventHeader(label: "No session running", title: store.upcoming()?.name ?? "IMSA WeatherTech") {
-                if let next = store.upcoming() {
-                    Text("\(next.dates) · \(next.track)").foregroundStyle(RacePalette.quiet)
-                }
-                if store.liveFailed {
-                    Label("Can't reach your server", systemImage: "wifi.slash").font(.subheadline.bold())
-                }
-            }
+            let next = store.upcoming()
+            ScoreHeader(label: "No session running", title: next?.name ?? "IMSA WeatherTech",
+                        band: store.liveFailed ? "Can't reach your server" : "Next event",
+                        symbol: "calendar", stale: store.liveFailed,
+                        details: next.map { [$0.dates, $0.track] } ?? [])
         } else {
-            EventHeader(label: "Daytona · Race demo", title: "Rolex 24 at Daytona") {
-                Divider()
-                ViewThatFits(in: .horizontal) {
-                    HStack { connectionStatus; Spacer(minLength: 12); timingStatus }
-                        .fixedSize(horizontal: true, vertical: false)
-                    VStack(alignment: .leading, spacing: 6) { connectionStatus; timingStatus }
-                }
-                if store.timingConnected {
+            let connected = store.timingConnected
+            ScoreHeader(label: "Daytona · Race demo", title: "Rolex 24 at Daytona",
+                        flag: .green, band: connected ? "Green" : "Offline", stale: !connected,
+                        figure: connected ? "09:42:16" : "3:58 AM",
+                        figureLabel: connected ? "Remaining" : "Last update, ET",
+                        details: [connected ? "Updated 5s ago" : "Demo \(SampleStanding.offlineNote)"]) {
+                if connected {
                     ProgressView(value: 0.6)
                         .tint(.green)
                         .accessibilityLabel("Simulated race progress")
                 }
             }
         }
-    }
-
-    private var connectionStatus: some View {
-        Label(store.timingConnected ? "Green" : "Offline",
-              systemImage: store.timingConnected ? "flag.fill" : "wifi.slash")
-            .font(.subheadline.bold())
-    }
-
-    private var timingStatus: some View {
-        Text(store.timingConnected ? "09:42:16 left · Updated 5s ago" : "Demo \(SampleStanding.offlineNote)")
-            .font(.subheadline.monospacedDigit())
-            .foregroundStyle(RacePalette.quiet)
     }
 
     private var radio: some View {
@@ -455,48 +462,44 @@ struct RaceTiming: View {
         }
     }
 
-    @ViewBuilder private func standingRows(_ rows: [(car: CarEntry, standing: SampleStanding?)], title: String,
-                                            mode: RacePaneLayout.Mode,
-                                            select: @escaping (CarEntry) -> Void) -> some View {
-        if !rows.isEmpty {
-            Text(title).font(.headline).accessibilityAddTraits(.isHeader)
-            ForEach(rows, id: \.car) { car, standing in
-                HStack(spacing: 4) {
-                    Button {
-                        select(car)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 5) {
-                            CarTitle(car: car, name: standing?.driver ?? car.drivers.first ?? car.team)
-                            Text(car.team)
-                                .font(.subheadline)
-                                .foregroundStyle(RacePalette.quiet)
-                            Text(standing.map { "P\($0.position) · \(car.classId.title) · \($0.gap) · \($0.lastLap)" }
-                                 ?? "\(car.classId.title) · \(store.server == nil ? "No demo timing" : "No timing")")
-                                .font(.subheadline.monospacedDigit())
-                                .foregroundStyle(RacePalette.quiet)
-                            if let battle = standing?.live?.battle?.summary {
-                                Text(battle)
-                                    .font(.subheadline.monospacedDigit())
-                                    .foregroundStyle(RacePalette.quiet)
-                            }
-                            if let pit = standing?.live?.pit {
-                                Text(pit.summary)
-                                    .font(.subheadline.monospacedDigit())
-                                    .foregroundStyle(RacePalette.quiet)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        .contentShape(Rectangle())
-                        .accessibilityElement(children: .combine)
-                    }
-                    .buttonStyle(.plain)
-                    .openRow(store.timingPath.last == car, in: mode)
-                    FavoriteButton(car: car, store: store)
-                }
-                Divider()
-            }
+    private func carRow(_ item: TowerCar, pinned: Bool, stale: Bool, mode: RacePaneLayout.Mode,
+                        select: @escaping (CarEntry) -> Void) -> some View {
+        let car = item.car
+        let standing = item.standing
+        let name = standing?.driver ?? car.drivers.first ?? car.team
+        let pit = standing?.live?.pit
+        let none = store.server == nil ? "No demo timing" : "No timing"
+        let second = standing == nil ? none : pit?.summary ?? car.team
+        let position = standing.map { $0.position > 0 ? "\($0.position)" : "—" } ?? "—"
+        let spoken: [String?] = [
+            stale ? "Last seen" : nil,
+            standing.map { "Position \($0.position) in \(car.classId.title)" } ?? car.classId.title,
+            "car \(car.number)", name, car.team,
+            standing.map { "class gap \($0.gap), last lap \($0.lastLap)" } ?? none,
+            standing?.live?.battle?.summary, pit?.summary,
+            pit?.stint.atLeast == true ? "stint is at least that long" : nil
+        ]
+        return TowerRow(position: position, edge: car.classId.color,
+                        leaderFill: standing?.position == 1 && !stale ? (car.classId.color, ink: car.classId.ink) : nil,
+                        name: name,
+                        // A pinned car is out of its class section, so the row names the class.
+                        detail: pinned ? "\(car.classId.title) · \(second)" : second,
+                        value: standing?.gap ?? "—", caption: standing?.lastLap ?? "", stale: stale,
+                        pinned: pinned, open: store.timingPath.last == car && mode != .single,
+                        label: spoken.compactMap { $0 }.joined(separator: ", "),
+                        select: { select(car) }) {
+            NumberPlate(car: car)
+        } pin: {
+            FavoriteButton(car: car, store: store)
         }
     }
+}
+
+/// One line of the IMSA tower. The id says whether it is in the pinned block.
+private struct TowerCar: Identifiable {
+    let id: String
+    let car: CarEntry
+    let standing: SampleStanding?
 }
 
 extension View {

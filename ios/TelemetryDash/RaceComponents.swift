@@ -19,15 +19,18 @@ enum RacePalette {
 }
 
 struct RaceScroll<Content: View>: View {
+    var spacing: CGFloat = 14
+    var margin: CGFloat = 16
     @ViewBuilder let content: Content
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 14) {
+            LazyVStack(alignment: .leading, spacing: spacing) {
                 content
             }
             .frame(maxWidth: 690, alignment: .leading)
-            .padding(16)
+            .padding(.horizontal, margin)
+            .padding(.vertical, 16)
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
@@ -107,26 +110,26 @@ struct ClassFilters: View {
 }
 
 struct NumberPlate: View {
-    let car: CarEntry
+    let number: String
+    let raceClass: RaceClass
+    var style = Font.TextStyle.headline
 
     var body: some View {
-        Text("#" + car.number)
-            .font(.subheadline.weight(.heavy).monospacedDigit())
-            .foregroundStyle(car.classId == .gtd ? Color.black : Color.white)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 4)
-            .background(color, in: .rect(cornerRadius: 5))
+        Text("#" + number)
+            .font(.tower(style, .black))
+            .monospacedDigit()
+            .foregroundStyle(raceClass.ink)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(raceClass.color, in: .rect(cornerRadius: 3))
             .fixedSize()
-            .accessibilityLabel("Car \(car.number)")
+            .accessibilityLabel("Car \(number)")
     }
+}
 
-    private var color: Color {
-        switch car.classId {
-        case .gtp: Color(red: 0.71, green: 0.15, blue: 0.21)
-        case .lmp2: Color(red: 0.17, green: 0.36, blue: 0.66)
-        case .gtdPro: Color(red: 0.60, green: 0.26, blue: 0.11)
-        case .gtd: Color(red: 0.45, green: 0.80, blue: 0.58)
-        }
+extension NumberPlate {
+    init(car: CarEntry) {
+        self.init(number: car.number, raceClass: car.classId)
     }
 }
 

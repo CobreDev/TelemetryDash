@@ -156,3 +156,25 @@ struct NascarSaveWeekendTests {
         #expect(timing.isStale(at: .now))
     }
 }
+
+struct NascarTowerRowTests {
+    /// The list reuses row views by id, so last results' rows must not share ids with the live
+    /// order's, or another series', even for the same car.
+    @Test func aRowIsNeverCarriedIntoAnotherList() {
+        let rows = ["5", "12"].map {
+            NascarResults.Row(position: 1, carNumber: $0, firstName: "A", lastName: "B", markers: [],
+                              highlight: false, start: "1", led: "0", status: "Running", points: "1")
+        }
+        func ids(_ series: Series, _ list: String, pins: Set<String> = []) -> [String] {
+            let lines = NascarLine.lines(rows, pins: pins, series: series, list: list)
+            return (lines.pinned + lines.rest).map(\.id)
+        }
+        let results = Set(ids(.cup, "results"))
+        #expect(results.count == 2)
+        #expect(results.isDisjoint(with: ids(.cup, "live")))
+        #expect(results.isDisjoint(with: ids(.truck, "results")))
+        // Pinning lifts a row into the other block as a new row, ahead of the rest.
+        let pinned = ids(.cup, "results", pins: ["12"])
+        #expect(pinned.first?.hasSuffix("pin/12") == true && !results.contains(pinned[0]))
+    }
+}
