@@ -47,7 +47,7 @@ function Board({ replay, frame, classId }: { replay: Replay; frame: ReplayFrame;
                 {imsa && <td className="num">{row.gap ?? EN_DASH}</td>}
                 <td className="num">{row.time ?? EN_DASH}</td>
                 <td className="num">{row.laps}</td>
-                <td className="num">{row.stops ?? 0}</td>
+                <td className="num">{row.stops ?? '—'}</td>
               </tr>
             );
           })}

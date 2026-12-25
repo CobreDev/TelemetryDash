@@ -4,7 +4,7 @@ import type { Hono } from 'hono';
 import { nascarStandings } from '../../src/cards/standings.model';
 import { raceIsOver, raceLength, runningOrder, seriesOf } from '../bundle';
 import { imsaStandings } from '../sources/imsaStandings';
-import { liveBundle } from '../sources/nascarLive';
+import { liveBundle, livePointsState } from '../sources/nascarLive';
 import { finishedRaces, racePoints } from '../sources/nascarReplay';
 
 /** Exhibitions pay no points and a race's file can be missing, so a few races back is far enough. */
@@ -24,12 +24,26 @@ export function standingsRoutes(api: Hono) {
     if (!s) return c.json({ error: 'unknown series' }, 404);
     try {
       const b = await liveBundle(s.profile.id);
-      if (b?.isRace && (b.race.race_type_id ?? 1) === 1 && b.atLap > 0 && b.atLap < raceLength(b) && b.livePoints?.length)
-        return c.json(nascarStandings({ profile: s.profile, race: b.race, points: b.livePoints, running: runningOrder(b) }));
+      let stalled = false;
+      if (b?.isRace && (b.race.race_type_id ?? 1) === 1 && b.atLap > 0) {
+        if (b.over || b.atLap >= raceLength(b)) {
+          // The finish has been seen, so don't wait the 5 hours the schedule's lookup does.
+          const points = (await racePoints(s.feedSeries, b.race)) ?? b.livePoints;
+          if (points?.length) return c.json(nascarStandings({ profile: s.profile, race: b.race, points }));
+        } else {
+          const feed = livePointsState();
+          stalled = feed === 'stalled';
+          if (feed === 'reading' && b.livePoints?.length)
+            return c.json(nascarStandings({ profile: s.profile, race: b.race, points: b.livePoints, running: runningOrder(b) }));
+        }
+      }
       for (const race of await finishedRaces(s.feedSeries, RACES_BACK, new Date(), raceIsOver)) {
         if ((race.race_type_id ?? 1) !== 1) continue;
         const points = await racePoints(s.feedSeries, race);
-        if (points?.length) return c.json(nascarStandings({ profile: s.profile, race, points }));
+        if (!points?.length) continue;
+        const view = nascarStandings({ profile: s.profile, race, points });
+        if (stalled) view.notes = ['The running race’s points can’t be read right now.', ...view.notes];
+        return c.json(view);
       }
       return c.json({ error: 'no points published' }, 503);
     } catch (e) {

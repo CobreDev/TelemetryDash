@@ -39,6 +39,10 @@ export interface StandingsGroup {
   /** The race these include, or are being run in. */
   after: string;
   rows: StandingsRow[];
+  /** IMSA: this table's own issue date, status and page, as a class can skip a round. */
+  issued?: string;
+  status?: 'official' | 'provisional' | null;
+  source?: string;
 }
 
 export interface StandingsView {
@@ -80,7 +84,11 @@ export function nascarStandings({ profile, race, points, running }: {
   const field = points.filter((d) => d.is_points_eligible).map((d) => ({ d, now: d.points, before: d.points - d.points_earned_this_race }));
   const ranked = (key: 'now' | 'before') => field.filter((x) => x[key] > 0)
     .sort((a, b) => Number(b.d.is_in_chase) - Number(a.d.is_in_chase) || b[key] - a[key] || a.d.points_position - b.d.points_position);
-  const before = new Map(ranked('before').map((x, i) => [x.d.driver_id, i + 1]));
+  // NASCAR publishes how it breaks a tie now, not how it did before this race, so a driver who
+  // came in level with another has no known place, and so no movement.
+  const level = (x: (typeof field)[number]) => `${x.d.is_in_chase}|${x.before}`;
+  const entered = Map.groupBy(ranked('before'), level);
+  const before = new Map(ranked('before').map((x, i) => [x.d.driver_id, entered.get(level(x))!.length > 1 ? null : i + 1]));
   const rows = withGaps(ranked('now').map(({ d, now }, i) => {
     const name = parseDriverName(`${d.first_name} ${d.last_name}`);
     const was = before.get(d.driver_id) ?? null;

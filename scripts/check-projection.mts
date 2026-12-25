@@ -44,14 +44,18 @@ for (const feed of [1, 2, 3]) {
     const pits = await file<FeedPitStop[]>('live-pit-data.json');
     const weekend = await file<{ weekend_race: FeedWeekendRace[] }>('weekend-feed.json');
     const results = lapTimes && postedResults(weekend?.weekend_race[0], 0);
-    const total = results?.find((r) => r.finishing_position === 1)?.laps_completed;
-    if (!lapTimes?.laps.length || !results || !total) {
+    const ran = results?.find((r) => r.finishing_position === 1)?.laps_completed;
+    // As the server has it during the race: the scheduled distance, not how far the race went.
+    const total = race.scheduled_laps;
+    if (!lapTimes?.laps.length || !results || !ran || !total) {
       skipped.push(`${race.race_name.trim()} (files)`);
       continue;
     }
     let any = false;
     for (const step of STEPS) {
       const lap = Math.round(total * step);
+      // Cut short before this point: the race was over, so nothing was being projected.
+      if (lap >= ran) continue;
       const seen = asOf(lapTimes, lap);
       if (!seen) continue;
       const known = (pits ?? []).filter((p) => p.lap_count > 0 && (p.leader_lap ?? p.lap_count) <= lap);

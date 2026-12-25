@@ -96,7 +96,8 @@ export function nascarReplay(head: Head, lapTimes: FeedLapTimes, pits: FeedPitSt
         laps: last[car]?.Lap ?? 0,
         ...(own?.LapTime && own.LapTime < NO_TIME && { time: lapTime(own.LapTime) }),
         ...(stops[car]!.includes(lap) && { pit: true as const }),
-        ...(made && { stops: made }),
+        // Without the pit file nobody's stops are known.
+        ...(pits.length && { stops: made }),
       };
     });
     if (!rows.some((r) => r.pos !== null)) continue;
@@ -169,7 +170,8 @@ export function imsaReplayBuilder() {
           ...(c.classGap && { gap: c.classGap }),
           ...(c.driver && { driver: c.driver }),
           ...(c.inPit && { pit: true as const }),
-          ...(c.pitStops && { stops: c.pitStops }),
+          // 0 is a real count; a car the feed gives none for is left unknown.
+          ...(c.pitStops !== null && { stops: c.pitStops }),
         };
       }),
     };

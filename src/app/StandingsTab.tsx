@@ -13,8 +13,10 @@ const day = (date: string) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC'
 function subtitle(view: StandingsView, group: StandingsGroup) {
   if (view.mode === 'live') return `As they run in the ${group.after}`;
   if (view.seriesId !== 'weathertech') return `After the ${group.after}, ${day(view.date)}`;
-  const status = view.status === 'official' ? 'Official' : view.status === 'provisional' ? 'Provisional' : '';
-  return [`After ${group.after}`, [status, `issued ${day(view.date)}`].filter(Boolean).join(', ')].join(' · ');
+  // A copy kept from before each table carried its own has only the view's.
+  const own = group.issued ? { status: group.status, date: group.issued } : view;
+  const status = own.status === 'official' ? 'Official' : own.status === 'provisional' ? 'Provisional' : '';
+  return [`After ${group.after}`, [status, `issued ${day(own.date)}`].filter(Boolean).join(', ')].join(' · ');
 }
 
 const unique = <T,>(list: T[]) => [...new Set(list)];
@@ -24,7 +26,8 @@ export function StandingsTab({ seriesId }: { seriesId: string }) {
   const [picked, setPicked] = useState<{ classId?: string; kind?: StandingsGroup['kind'] }>({});
   if (!view) return <p className="muted" role="status">{error ? 'The standings couldn’t be loaded.' : 'Loading…'}</p>;
 
-  const classId = picked.classId ?? view.groups[0]?.classId;
+  // The picked class can drop out between reads (a new season).
+  const classId = view.groups.some((g) => g.classId === picked.classId) ? picked.classId : view.groups[0]?.classId;
   const kinds = view.groups.filter((g) => g.classId === classId);
   // LMP2 has no manufacturers' championship.
   const group = kinds.find((g) => g.kind === picked.kind) ?? kinds[0];
@@ -97,7 +100,7 @@ export function StandingsTab({ seriesId }: { seriesId: string }) {
       <ul className="dash-notes">
         {view.notes.map((n) => <li key={n}>{n}</li>)}
         <li>Bars show the gap to the leader.</li>
-        {view.source && <li><a href={view.source} target="_blank" rel="noreferrer">IMSA’s results</a></li>}
+        {(group.source ?? view.source) && <li><a href={group.source ?? view.source!} target="_blank" rel="noreferrer">IMSA’s results</a></li>}
       </ul>
     </section>
   );

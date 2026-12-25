@@ -64,7 +64,7 @@ export function noProjection(race: Pick<FeedRace, 'race_type_id' | 'restrictor_p
 const SPREAD: Record<string, [number, number]> = {
   'early-front': [-3, 13], 'early-middle': [-7, 8], 'early-back': [-7, 2],
   'late-front': [-2, 10], 'late-middle': [-6, 6], 'late-back': [-5, 2],
-  'end-front': [-2, 4], 'end-middle': [-3, 3], 'end-back': [-2, 2],
+  'end-front': [-2, 4], 'end-middle': [-4, 3], 'end-back': [-2, 2],
 };
 
 /** Which row of `SPREAD` a projection uses. */

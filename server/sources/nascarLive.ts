@@ -29,6 +29,8 @@ const PRE_RACE_MS = 90 * 60_000;
 const RACE_WINDOW_MS = 6 * 3600_000;
 const EXTRAS_MS = 15_000; // pit detail, live points, lap notes
 const BACKFILL_MS = 60_000; // official lap times, only while laps are estimated or flags unseen
+/** Longer than this without an answer and the live points can't be shown as current. */
+const POINTS_STALE_MS = 3 * 60_000;
 
 let state: LiveState | null = null;
 let lastModified: string | null = null;
@@ -37,6 +39,8 @@ let points: FeedLivePoints[] | undefined;
 /** Lap notes and the race they belong to (so a new session never shows the last one's). */
 let notes: { raceId: number; data: FeedLapNotes } | undefined;
 let extrasAt = 0;
+/** Last time NASCAR's live points were read. */
+let pointsAt = 0;
 let backfillAt = 0;
 let lastFeedChange = 0;
 /** Scheduled start of the race being recorded (from the schedule; ms epoch). */
@@ -100,7 +104,10 @@ async function refreshExtras(s: LiveState) {
   ]);
   const before = JSON.stringify([pits, points, notes?.data]);
   if (p) pits = p;
-  if (lp) points = lp;
+  if (lp) {
+    points = lp;
+    pointsAt = Date.now();
+  }
   if (ln?.laps) notes = { raceId: s.raceId, data: ln };
   if (JSON.stringify([pits, points, notes?.data]) !== before) dataAt = Date.now();
   // After a restart (or joining late), swap estimated laps for NASCAR's official ones.
@@ -136,6 +143,7 @@ async function poll(): Promise<number> {
       pits = [];
       points = undefined;
       extrasAt = 0;
+      pointsAt = 0;
     }
     if (next !== state && next.updatedAt !== state?.updatedAt) lastFeedChange = dataAt = Date.now();
     state = next;
@@ -183,6 +191,15 @@ export async function startLiveCollector() {
     setTimeout(loop, wait).unref();
   };
   void loop();
+}
+
+/**
+ * Whether the running order and points are being read now. `idle`: no session is running (the
+ * saved one may never have finished). `stalled`: one is, but NASCAR isn't answering.
+ */
+export function livePointsState(now = Date.now()): 'reading' | 'stalled' | 'idle' {
+  if (!isActive(now)) return 'idle';
+  return now - lastPolledOk < POINTS_STALE_MS && extrasAt - pointsAt < POINTS_STALE_MS ? 'reading' : 'stalled';
 }
 
 const SERIES_BY_FEED = Object.fromEntries(Object.entries(FEED_SERIES).map(([id, n]) => [n, id]));

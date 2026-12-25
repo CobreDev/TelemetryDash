@@ -69,7 +69,21 @@ extension RaceServer {
 
     func replayFile(_ series: Series, _ race: String, in root: URL = URL.applicationSupportDirectory) -> URL? {
         guard Self.isSafeID(race) else { return nil }
-        return folder(in: root).appending(path: "replays/\(series.rawValue)/\(race).json")
+        return replayFolder(series, in: root).appending(path: "\(race).json")
+    }
+
+    func replayFolder(_ series: Series, in root: URL = URL.applicationSupportDirectory) -> URL {
+        folder(in: root).appending(path: "replays/\(series.rawValue)", directoryHint: .isDirectory)
+    }
+
+    /// The saved replays as picker rows, newest race first: a race can drop off the server's list
+    /// while its copy is still here.
+    @concurrent static func keptRaces(in folder: URL) async -> [ReplayList.Race] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        return files.compactMap { file in
+            SavedCopies.read(file).flatMap { try? JSONDecoder().decode(ReplayList.Race.self, from: $0) }
+        }
+        .sorted { $0.date > $1.date }
     }
 
     /// The copy on the phone, with the day it arrived.
@@ -104,13 +118,16 @@ extension RaceServer {
 struct ReplayScreen: View {
     let store: RaceStore
     @State private var choice: String?
+    /// The replays saved on the phone, by series.
+    @State private var kept: [Series: [ReplayList.Race]] = [:]
     @Environment(\.scenePhase) private var scenePhase
 
     private var listPath: String { "series/\(store.series.rawValue)/replays" }
 
     var body: some View {
         let card = store.card(listPath, as: ReplayList.self)
-        let races = card.value?.races ?? []
+        let listed = card.value?.races ?? []
+        let races = listed + (kept[store.series] ?? []).filter { saved in !listed.contains { $0.id == saved.id } }
         Group {
             if let race = races.first(where: { $0.id == choice }) ?? races.first {
                 ReplayPlayer(store: store, race: race, races: races, listCard: card, choice: $choice)
@@ -145,6 +162,10 @@ struct ReplayScreen: View {
     }
 
     private func load() async {
+        let series = store.series
+        if let server = store.server {
+            kept[series] = await RaceServer.keptRaces(in: server.replayFolder(series))
+        }
         await store.loadCard(listPath, as: ReplayList.self, race: nil)
     }
 }
@@ -273,7 +294,7 @@ private struct ReplayPlayer: View {
         let pit = row.pit == true ? (imsa ? "In pit" : "Pit") : nil
         let detail = [pit, row.status, imsa && row.driver != nil ? car.name : nil,
                       row.gap.map { $0 == "Leader" ? "Class leader" : "Class gap \($0)" },
-                      row.stops == 1 ? "1 stop" : "\(row.stops ?? 0) stops"]
+                      row.stops.map { $0 == 1 ? "1 stop" : "\($0) stops" }]
             .compactMap { $0 }.joined(separator: " · ")
         let laps = row.laps == 1 ? "1 lap" : "\(row.laps) laps"
         let spoken = [position.map { "Position \($0)" } ?? "Not running on this lap", "car \(car.number)", name,

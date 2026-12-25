@@ -34,7 +34,7 @@ export interface ProjectionView {
 }
 
 /** Average miss from this share of the race on: the 2025 races, by scripts/check-projection.mts. */
-const MISS: [from: number, places: number][] = [[0.95, 2.3], [0.9, 3.4], [0.85, 4.3], [0.8, 4.7], [PROJECT_FROM, 5]];
+const MISS: [from: number, places: number][] = [[0.95, 2.6], [0.9, 3.5], [0.85, 4.3], [0.8, 4.7], [PROJECT_FROM, 5.1]];
 
 const REASON: Record<Exclude<NoProjection, null>, string> = {
   'too-early': `Shown once ${PROJECT_FROM * 100}% of the race is run. Before that it’s too often wrong.`,

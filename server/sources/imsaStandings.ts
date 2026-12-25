@@ -11,6 +11,10 @@ const SITE = 'https://imsa.results.alkamelcloud.com/';
 const LOOK_EVERY = 6 * 3600_000;
 const RETRY_AFTER = 10 * 60_000;
 const KINDS = { Drivers: 'drivers', Teams: 'teams', Manufacturers: 'manufacturers' } as const;
+const CLASS_ORDER = ['GTP', 'LMP2', 'GTDPRO', 'GTD'];
+const KIND_ORDER = ['drivers', 'teams', 'manufacturers'];
+/** Three championships a class, but LMP2 has no manufacturers'. */
+const TABLES = CLASS_ORDER.length * KIND_ORDER.length - 1;
 
 interface Kept { lookedAt: number; view: StandingsView }
 
@@ -33,9 +37,10 @@ export function pointsLinks(html: string, season: number): { status: StandingsVi
     folders.set(m[2]!, [...(folders.get(m[2]!) ?? []), link]);
   }
   const find = (word: RegExp) => [...folders].find(([name]) => word.test(name));
-  const best = find(/official/i) ?? find(/^POINTS DATA$/) ?? [...folders][0];
+  // Whole words: "Unofficial" has "official" in it.
+  const best = find(/\bofficial\b/i) ?? find(/^POINTS DATA$/) ?? [...folders][0];
   if (!best) return { status: null, links: [] };
-  return { status: /official/i.test(best[0]) ? 'official' : /provisional/i.test(best[0]) ? 'provisional' : null, links: best[1] };
+  return { status: /\bofficial\b/i.test(best[0]) ? 'official' : /provisional|unofficial/i.test(best[0]) ? 'provisional' : null, links: best[1] };
 }
 
 /** The season's events, newest first. */
@@ -58,23 +63,27 @@ const page = (season: number, event?: string) =>
 async function seasonStandings(season: number): Promise<StandingsView | null> {
   const index = await read(page(season));
   if (!index.includes(`Results/${String(season).slice(2)}_${season}/`)) return null;
+  // Each table from the newest event that has it: a class that skips a round keeps its standings.
+  const found = new Map<string, StandingsGroup>();
   for (const event of eventsOn(index)) {
-    const { status, links } = pointsLinks(await read(page(season, event)), season);
-    if (!links.length) continue;
-    const groups: StandingsGroup[] = [];
-    let issued = '';
+    const source = page(season, event);
+    const { status, links } = pointsLinks(await read(source), season);
     for (const { url, classId, kind } of links) {
+      if (found.has(`${classId}-${kind}`)) continue;
       const file = JSON.parse(await read(url)) as ImsaPointsFile;
       if (Number(file.championship.year) !== season) throw new Error(`IMSA standings: ${season} table is from ${file.championship.year}`);
-      groups.push(imsaStandingsGroup(file, classId, kind));
-      issued = [issued, issuedOn(file.championship.creation_date)].sort().at(-1)!;
+      found.set(`${classId}-${kind}`, { ...imsaStandingsGroup(file, classId, kind), issued: issuedOn(file.championship.creation_date), status, source });
     }
-    return {
-      seriesId: 'weathertech', season, mode: 'after-race', date: issued, status, source: page(season, event), groups,
-      notes: ['As IMSA publishes them after a race. They don’t move during one.'],
-    };
+    if (found.size >= TABLES) break;
   }
-  return null;
+  const groups = [...found.values()].sort((a, b) =>
+    CLASS_ORDER.indexOf(a.classId) - CLASS_ORDER.indexOf(b.classId) || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
+  if (!groups.length) return null;
+  const newest = groups.reduce((a, g) => (g.issued! > a.issued! ? g : a));
+  return {
+    seriesId: 'weathertech', season, mode: 'after-race', date: newest.issued!, status: newest.status!, source: newest.source!, groups,
+    notes: ['As IMSA publishes them after a race. They don’t move during one.'],
+  };
 }
 
 const file = () => join(config.dataDir, 'imsa', 'standings.json');

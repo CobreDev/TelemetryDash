@@ -17,9 +17,9 @@ describe('NASCAR replay', () => {
     expect(frames.map((f) => f.lap)).toEqual([0, 1, 2, 3, 4]);
     expect(frames[2]!.flag).toBe('yellow');
     expect(frames[2]!.rows).toEqual([
-      { car: 1, pos: 1, laps: 2, time: '30.000s' },
+      { car: 1, pos: 1, laps: 2, time: '30.000s', stops: 0 },
       { car: 0, pos: 2, laps: 2, time: '30.000s', pit: true, stops: 1 },
-      { car: 2, pos: null, laps: 1 },
+      { car: 2, pos: null, laps: 1, stops: 0 },
     ]);
     expect(frames[4]!.rows.map((r) => [r.car, r.pos])).toEqual([[1, 1], [0, null], [2, null]]);
   });

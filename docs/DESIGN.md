@@ -359,21 +359,22 @@ rows, `unavailable` and `reason`. The card is hidden then.
 - **When:** from 75% of the scheduled distance. Never in exhibitions, at restrictor-plate tracks
   (about 7.5 places off at 75%, no better than the running order), or when under half the running
   cars have a pace.
-- **How far off:** average places missed, on the 78 non-plate points races of 2025 (three series),
-  which weren't used to set it:
+- **How far off:** average places missed, on the 77 non-plate points races of 2025 (three series),
+  which weren't used to set it. Each point is judged as the server would have it then: the scheduled
+  distance, not how far the race went, and nothing once a race was over.
 
   | Distance run | Projected | Running order as it stood | Winner right |
   | --- | --- | --- | --- |
-  | 75% | 5.00 | 5.46 | 28% |
-  | 80% | 4.68 | 4.90 | 32% |
-  | 85% | 4.27 | 4.37 | 29% |
-  | 90% | 3.38 | 3.45 | 43% |
-  | 95% | 2.33 | 2.34 | 50% |
+  | 75% | 5.11 | 5.55 | 29% |
+  | 80% | 4.73 | 5.00 | 32% |
+  | 85% | 4.34 | 4.44 | 30% |
+  | 90% | 3.54 | 3.61 | 43% |
+  | 95% | 2.60 | 2.60 | 48% |
 
   Only slightly better than the running order (0.18 of a place on average); the range is the main
   thing it adds. The card shows the miss for the current distance.
 - **Likely:** the range the middle 80% of cars finished in from that place and distance in 2026. In
-  2025, 79% finished inside it.
+  2025, 78% finished inside it.
 - **Checking it again:** `DATA_DIR=<spare folder> npx tsx scripts/check-projection.mts 2025`.
   Three races a season are skipped, as their red-flag laps have no times.
 - **Not known:** a race cut short by rain is treated as going the full distance.
@@ -388,11 +389,17 @@ behind the leader, **Next** behind the place ahead, and bars show the gap to the
 - **NASCAR:** NASCAR's own points file; no points are worked out here. During a points race it's as
   they run, with ± from where they entered it, **This race** (points so far) and **Running**;
   otherwise it's after the last points race. Chase drivers come first, highlighted. No cutoff line:
-  the 2027 Chase sizes aren't confirmed.
+  the 2027 Chase sizes aren't confirmed. A driver who came in level on points with another has no ±:
+  NASCAR doesn't publish how that tie stood.
+- **NASCAR when live:** only while the session is running and both the feed and its points were read
+  in the last 3 minutes. If NASCAR stops answering, the last race's standings show, saying the
+  running race's can't be read. From the finish on, the race's own points show at once.
 - **IMSA:** the points files IMSA publishes with its results (imsa.results.alkamelcloud.com): drivers,
   teams and manufacturers for each class (LMP2 has no manufacturers' table). Official files are used
-  over provisional ones, and the page names the round, status and issue date. Equal places are
-  IMSA's (co-drivers share one). Before a season's first points, last season's final standings show.
+  over provisional and unofficial ones, and the page names the round, status and issue date. Each
+  table comes from the newest event that published it, so a class that skips a round keeps its
+  standings. Equal places are IMSA's (co-drivers share one). Before a season's first points, last
+  season's final standings show.
 - **IMSA as they run: not shown.** Its rules pages refuse automated reading, so the points for each
   place couldn't be confirmed from an official page.
 - **Refreshing:** IMSA's files are looked for every 6 hours (10 minutes after a failure); the last
