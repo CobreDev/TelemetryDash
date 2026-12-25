@@ -45,7 +45,7 @@ export function useImsaLive() {
   return { loaded: !!last, failed, data, now, age, state: liveState(data?.flag ?? null, age) };
 }
 
-function loadFavorites(): string[] {
+export function loadFavorites(): string[] {
   try {
     const saved: unknown = JSON.parse(load(FAVORITES) ?? '[]');
     return Array.isArray(saved) ? saved.filter((n) => typeof n === 'string') : [];

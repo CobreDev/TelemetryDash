@@ -251,7 +251,7 @@ const recordedAt = new Intl.DateTimeFormat('en-US', {
 });
 
 /** The next event with a countdown to its race, its next timed session, or its first day. */
-function NextEvent({ event, now }: { event: ImsaEvent; now: number }) {
+export function NextEvent({ event, now }: { event: ImsaEvent; now: number }) {
   const day = trackDate(now, event.zone);
   const sessions = event.sessions ?? [];
   const startOf = (session: ImsaScheduledSession) => 'startsAt' in session ? Date.parse(session.startsAt) : null;
@@ -286,7 +286,7 @@ export async function lastRecordedRace(): Promise<LastRace> {
 }
 
 /** Class winners of the most recent race this server recorded, if it saw the finish. */
-function LastRecordedRace() {
+export function LastRecordedRace() {
   const [state, setState] = useState<LastRace>({});
   useEffect(() => {
     let active = true;

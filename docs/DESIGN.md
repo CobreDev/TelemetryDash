@@ -258,6 +258,29 @@ or car as the row header.
 - **Wide screens (IMSA, 1500 px and up):** track weather sits beside the timing table.
 - **Radio bar:** fixed at the foot: play, the IMSA Radio link and the frequency at the track.
 
+## Big-screen mode (web)
+
+One screen for a TV or iPad across the room: no scrolling and no tabs, dark in both themes like
+the scoreboards. **Big screen** in the top bar turns it on (hidden under 700 px); **Exit big
+screen** or Escape leaves. It's kept in the address, so `?big&body=imsa` or `?big&body=nascar` can
+be bookmarked; which NASCAR series shows stays the server's pick. The radio bar isn't on it, so
+radio stops.
+
+It is drawn on a stage at least 1180 by 660 and scaled to fill the screen, so a 1080p and a 4K TV
+look the same. A row is never shorter than 29 stage pixels; cars that don't fit are counted as
+"+N more cars", not shrunk or scrolled.
+
+- **NASCAR, on track:** the header scoreboard (flag, stage, laps to go, lap bar, data age), then
+  the order in three columns read downwards: position, number art, surname, gap to the leader (in
+  practice, to the fastest), with the Pit and DVP tags, Chase tint and out rows of the tower.
+- **IMSA, on track:** the scoreboard (flag, time left, elapsed, data age), then a column per
+  class: class position, number plate, surname (every word after the first name), **class gap** and
+  Pit. With one or two classes, a long class takes a second column. A pinned car (★) below the cut
+  takes the last place that isn't pinned.
+- **Between races:** the next-up countdown. NASCAR adds qualifying or the starting lineup (time),
+  else the last race (how a car finished if it wasn't running at the end). IMSA adds the last
+  recorded class winners.
+
 ## IMSA car pages
 
 Live, entry-list, archive and recorded cars share one layout. From 1060 px it is two columns: the
