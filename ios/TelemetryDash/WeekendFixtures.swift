@@ -264,22 +264,33 @@ struct RaceServer: Equatable {
         base = url
     }
 
-    func data(_ path: String, series: Series = .imsa) async throws -> Data {
-        let (data, status) = try await response(path, series: series)
+    func data(_ path: String, series: Series = .imsa, download: Bool = false) async throws -> Data {
+        let (data, status) = try await response(path, series: series, download: download)
         guard status == 200 else { throw URLError(.badServerResponse) }
         return data
     }
 
     /// The body and status, for answers such as "no race scheduled" that arrive as 404.
-    func response(_ path: String, series: Series) async throws -> (Data, Int) {
-        try await fetch("series/\(series.rawValue)/\(path)")
+    func response(_ path: String, series: Series, download: Bool = false) async throws -> (Data, Int) {
+        try await fetch("series/\(series.rawValue)/\(path)", download: download)
     }
 
-    func fetch(_ path: String) async throws -> (Data, Int) {
+    /// A weak signal can trickle for minutes, so each request also has a total limit.
+    private static let quick = session(limit: 30)
+    /// The guide PDF and its pictures need longer.
+    private static let downloads = session(limit: 300)
+
+    private static func session(limit: TimeInterval) -> URLSession {
+        let configuration = URLSessionConfiguration.default
+        configuration.timeoutIntervalForResource = limit
+        return URLSession(configuration: configuration)
+    }
+
+    func fetch(_ path: String, download: Bool = false) async throws -> (Data, Int) {
         var request = URLRequest(url: base.appending(path: "api/v1/" + path))
         request.timeoutInterval = 15
         request.cachePolicy = .reloadIgnoringLocalCacheData
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await (download ? Self.downloads : Self.quick).data(for: request)
         return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
     }
 
@@ -359,13 +370,12 @@ enum GuideDownload {
         try files.createDirectory(at: staging.appending(path: "cars"), withIntermediateDirectories: true)
         defer { try? files.removeItem(at: staging) }
 
-        // Car numbers become file names, so anything but letters and digits is refused.
-        let cars = guide.cars.filter { !$0.isEmpty && $0.allSatisfy { $0.isLetter || $0.isNumber } }
+        let cars = guide.cars.filter(RaceServer.isSafeNumber)
         var names = cars.map { "cars/\($0).jpg" }
         if guide.pdf { names.append("guide.pdf") }
         var bytes = 0
         for (index, name) in names.enumerated() {
-            let data = try await server.data("guides/\(guide.id)/\(name)")
+            let data = try await server.data("guides/\(guide.id)/\(name)", download: true)
             try data.write(to: staging.appending(path: name))
             bytes += data.count
             progress(Double(index + 1) / Double(names.count))
@@ -377,11 +387,7 @@ enum GuideDownload {
 
         // Filed under the event it covers, which is what the app looks up.
         let destination = folder.appending(path: "guides/\(guide.event)", directoryHint: .isDirectory)
-        if files.fileExists(atPath: destination.path) {
-            _ = try files.replaceItemAt(destination, withItemAt: staging)
-        } else {
-            try files.moveItem(at: staging, to: destination)
-        }
+        try RaceServer.install(staging, at: destination)
         return guide.event
     }
 

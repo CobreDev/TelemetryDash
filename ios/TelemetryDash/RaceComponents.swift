@@ -336,7 +336,7 @@ struct CarDetail: View {
     private func timingNote(at now: Date) -> String {
         if let session = store.live?.live {
             let stale = store.isStale(session, at: now)
-            return "\(stale ? "Offline or stale · last" : "Live · updated") \(session.updated.formatted(date: .omitted, time: .standard))"
+            return "\(stale ? "Offline or stale · last" : "Live · updated") \(session.updated.formatted(date: stale ? .abbreviated : .omitted, time: .standard))"
         }
         return store.timingConnected ? "Demo timing" : "Demo timing · \(SampleStanding.offlineNote)"
     }
