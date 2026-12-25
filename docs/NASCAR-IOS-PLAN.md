@@ -12,7 +12,7 @@ Status: built 2026-12-24, not pushed; not yet tried on a live session. One app, 
 - No spotter guide pictures or PDF for NASCAR; number art only.
 - No in-app radio. The server only has the radio network's name.
 - The server only provides the next race weekend, not the full season.
-- Offline keeps the last data viewed. There is no "Save weekend" button.
+- "Save weekend" keeps schedule, qualifying, standings, running order or results and number art offline.
 - Pins are kept separately per series.
 
 ## Phases
