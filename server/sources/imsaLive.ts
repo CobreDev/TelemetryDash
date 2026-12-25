@@ -5,10 +5,10 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { ACTIVE_FOR, GONE_AFTER, isWeatherTechSession, STALE_AFTER, toLive, type FeedResults, type FeedSession } from '../../src/data/imsa/live';
 import { stintTracker } from '../../src/data/imsa/stints';
-import type { ImsaLive } from '../../src/data/imsa/types';
+import { SAME_SESSION, type ImsaLive } from '../../src/data/imsa/types';
 import { config } from '../config';
 import { alkamel } from './alkamel';
-import { latestFrame, recordingName, replaySession, SAME_SESSION } from './imsaRecordings';
+import { latestFrame, recordingName, replaySession } from './imsaRecordings';
 
 const ACTIVE_POLL = 10_000;
 const IDLE_POLL = 60_000;

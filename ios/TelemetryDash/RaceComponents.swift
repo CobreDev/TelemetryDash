@@ -191,17 +191,24 @@ struct FavoriteButton: View {
     let store: RaceStore
 
     var body: some View {
-        let pinned = store.favorites.contains(car.number)
-        Button {
-            store.toggleFavorite(car)
-        } label: {
+        StarButton(number: car.number, pinned: store.favorites.contains(car.number)) { store.toggleFavorite(car) }
+    }
+}
+
+struct StarButton: View {
+    let number: String
+    let pinned: Bool
+    let toggle: () -> Void
+
+    var body: some View {
+        Button(action: toggle) {
             Image(systemName: pinned ? "star.fill" : "star")
                 .foregroundStyle(pinned ? RacePalette.critical : RacePalette.quiet)
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(pinned ? "Unpin car \(car.number)" : "Pin car \(car.number)")
+        .accessibilityLabel(pinned ? "Unpin car \(number)" : "Pin car \(number)")
     }
 }
 

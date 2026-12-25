@@ -1,7 +1,7 @@
 // Watches the live sessions and sends alerts to the ntfy app, which can show them with
 // TelemetryDash closed. The iPhone chooses what it wants; the choice is kept in DATA_DIR.
 import { randomBytes } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { readFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ALERT_KINDS, alertDetector, type Alert, type AlertKind, type AlertState } from '../src/data/alerts';
 import { isRaceSession } from '../src/data/imsa/live';
@@ -9,6 +9,7 @@ import { flagFromFeed } from '../src/data/nascar/feed';
 import { config } from './config';
 import { imsaLive } from './sources/imsaLive';
 import { nascarOnTrack } from './sources/nascarLive';
+import { writeJson } from './writeJson';
 
 export interface AlertSettings {
   enabled: boolean;
@@ -50,13 +51,7 @@ export function changed(from: AlertSettings, patch: unknown): AlertSettings {
 let held: { path: string; settings: Promise<AlertSettings> } | undefined;
 let writing: Promise<unknown> = Promise.resolve();
 
-async function write(settings: AlertSettings) {
-  const path = file();
-  await mkdir(config.dataDir, { recursive: true });
-  // Write-then-rename so a crash never leaves half a file.
-  await writeFile(`${path}.tmp`, JSON.stringify(settings));
-  await rename(`${path}.tmp`, path);
-}
+const write = (settings: AlertSettings) => writeJson(file(), settings);
 
 export function alertSettings(): Promise<AlertSettings> {
   const path = file();

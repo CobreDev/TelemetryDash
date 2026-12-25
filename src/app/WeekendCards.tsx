@@ -20,11 +20,7 @@ export function ScheduleCard({ seriesId }: { seriesId: string }) {
   );
 }
 
-/** Midnight is the schedule's placeholder for a start time that hasn't been published. */
-const startText = (at: number) => {
-  const text = clockET(at);
-  return /^(12:00 AM|00:00)/.test(text) ? 'Time TBA' : text;
-};
+const startText = (s: ScheduleView['sessions'][number]) => (s.timed ? clockET(s.startsAt) : 'Time TBA');
 
 function ScheduleBody({ view }: { view: ScheduleView }) {
   const now = useNow();
@@ -33,13 +29,13 @@ function ScheduleBody({ view }: { view: ScheduleView }) {
     ? view.sessions.find((s) => s.kind === 'race')
     : view.sessions.find((s) => !s.cancelled && s.startsAt > now);
   const days = [...new Set(view.sessions.map((s) => s.day))];
-  const tba = next && startText(next.startsAt) === 'Time TBA';
+  const tba = next && !next.timed;
   return (
     <>
       <NextUp
         kicker={view.title}
         title={view.raceName}
-        detail={<>{view.venue}{next && <><br />{next.name} · {next.day} · {startText(next.startsAt)}</>}</>}
+        detail={<>{view.venue}{next && <><br />{next.name} · {next.day} · {startText(next)}</>}</>}
         left={next && countdown(now, trackDate(next.startsAt, 'America/New_York'), tba ? null : next.startsAt)}
         to={next && (next.kind === 'race' ? 'to the race' : `to ${next.name}`)}
       >
@@ -57,7 +53,7 @@ function ScheduleBody({ view }: { view: ScheduleView }) {
           <ul>
             {view.sessions.filter((s) => s.day === day).map((s) => (
               <li key={s.startsAt + s.name} className={[s.kind === 'race' && 'is-race', (s.done || s.cancelled) && 'is-done', s === next && 'is-next'].filter(Boolean).join(' ') || undefined}>
-                <span className="schedule-time">{s.cancelled ? 'Cancelled' : s.done ? 'Done' : startText(s.startsAt)}</span>
+                <span className="schedule-time">{s.cancelled ? 'Cancelled' : s.done ? 'Done' : startText(s)}</span>
                 <span className="schedule-name">{s.name}</span>
                 <span className="schedule-watch" title="Where to watch">{s.watch}</span>
               </li>

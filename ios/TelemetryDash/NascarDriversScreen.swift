@@ -134,17 +134,7 @@ struct PinButton: View {
     let store: RaceStore
 
     var body: some View {
-        let pinned = store.nascarPins[store.series]?.contains(number) == true
-        Button {
-            store.toggleNascarPin(number)
-        } label: {
-            Image(systemName: pinned ? "star.fill" : "star")
-                .foregroundStyle(pinned ? RacePalette.critical : RacePalette.quiet)
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(pinned ? "Unpin car \(number)" : "Pin car \(number)")
+        StarButton(number: number, pinned: store.nascarPins[store.series]?.contains(number) == true) { store.toggleNascarPin(number) }
     }
 }
 

@@ -360,7 +360,6 @@
 .imsa-driver-list, .imsa-sessions { list-style: none; margin: 5px 0 12px; padding: 0; }
 .imsa-driver-list li { border-bottom: 1px solid var(--border); padding: 6px 0; }
 .imsa-guide { display: block; width: 100%; height: 55vh; border: 1px solid var(--border); margin-top: 10px; }
-.imsa-report-details { margin-top: 12px; }
 .imsa-report { margin-block: 12px; }
 .imsa-report th, .imsa-report td { padding: 4px; }
 .imsa-report td:last-child { white-space: normal; }

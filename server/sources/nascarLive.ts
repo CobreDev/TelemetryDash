@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { easternToEpoch, withRaceLength, type FeedLapNotes, type FeedLapTimes, type FeedPitStop } from '../../src/data/nascar/feed';
 import { applySnapshot, backfillFromLapTimes, isRace as isRaceState, needsBackfill, toLapTimes, type FeedLiveSnapshot, type LiveState } from '../../src/data/nascar/live';
@@ -7,6 +7,7 @@ import { withChaseMarkers } from '../../src/data/nascar/names';
 import { weekendEndsAt } from '../../src/data/nascar/weekend';
 import type { FeedLivePoints } from '../../src/data/nascar/points';
 import { config } from '../config';
+import { writeJson } from '../writeJson';
 import { BASE, FEED_SERIES, raceById, timeLimit, trackInfo, UA, type RaceBundle } from './nascarReplay';
 
 // Polls NASCAR's live feed and keeps the current session's laps on disk (DATA_DIR/live), so a
@@ -51,11 +52,7 @@ const stateFile = () => join(config.dataDir, 'live', 'current.json');
 
 async function save() {
   if (!state) return;
-  const file = stateFile();
-  await mkdir(join(config.dataDir, 'live'), { recursive: true });
-  // Write-then-rename so a crash mid-write never leaves a corrupt file.
-  await writeFile(`${file}.tmp`, JSON.stringify({ state, pits, points, notes }));
-  await rename(`${file}.tmp`, file);
+  await writeJson(stateFile(), { state, pits, points, notes });
 }
 
 /** Deletes the saved race once it's over and its race weekend has ended (Monday 00:00 ET). */

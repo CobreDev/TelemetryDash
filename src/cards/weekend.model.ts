@@ -30,6 +30,8 @@ export interface ScheduleView {
     time: string;
     /** Start in ms epoch, for clients that want local time. */
     startsAt: number;
+    /** False when the schedule has only its midnight placeholder for the start. */
+    timed: boolean;
     done: boolean;
     /** Practice/qualifying that never ran: no timed results an hour after its start. */
     cancelled: boolean;
@@ -51,6 +53,9 @@ const timeFmt = new Intl.DateTimeFormat('en-US', { timeZone: ET, hour: 'numeric'
  * `runs` (the weekend feed's practice/qualifying results) mark sessions that never ran: the
  * nth practice is cancelled when fewer than n practice runs have times an hour after it began.
  */
+/** NASCAR writes midnight ET for a start time it hasn't published. */
+const hasTime = (startsAt: number) => timeFmt.format(startsAt) !== '12:00 AM';
+
 export function buildScheduleView(seriesId: string, race: FeedRace, now: number, runs?: FeedWeekendRun[]): ScheduleView {
   const timedRuns = (runType: number) => (runs ?? []).filter((r) => r.run_type === runType && runHasTimes(r)).length;
   const seen: Record<number, number> = {};
@@ -70,6 +75,7 @@ export function buildScheduleView(seriesId: string, race: FeedRace, now: number,
         day: day(startsAt),
         time: `${timeFmt.format(startsAt)} ET`,
         startsAt,
+        timed: hasTime(startsAt),
         done: startsAt + RUNS_FOR_MS[kind] < now,
         cancelled,
         watch: watch(kind),
@@ -79,7 +85,7 @@ export function buildScheduleView(seriesId: string, race: FeedRace, now: number,
   // No on-track times published yet: fall back to the race start from the season schedule.
   if (!sessions.length) {
     const startsAt = easternToEpoch(race.race_date);
-    sessions.push({ name: 'Race', kind: 'race', day: day(startsAt), time: `${timeFmt.format(startsAt)} ET`, startsAt, done: false, cancelled: false, watch: watch('race') });
+    sessions.push({ name: 'Race', kind: 'race', day: day(startsAt), time: `${timeFmt.format(startsAt)} ET`, startsAt, timed: hasTime(startsAt), done: false, cancelled: false, watch: watch('race') });
   }
   return {
     seriesId,

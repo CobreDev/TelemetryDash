@@ -2,16 +2,13 @@
 import { Fragment, useEffect, useState } from 'react';
 import { weatherAge, type WeatherView } from '../data/weather';
 import { api, ApiError } from './api';
+import { useNow } from './NextUp';
 
 const REFRESH = 5 * 60_000;
 
 export function WeatherCard({ seriesId }: { seriesId: string }) {
   const [state, setState] = useState<{ seriesId: string; view?: WeatherView; receivedAt?: number; failed: boolean; missing?: string }>({ seriesId, failed: false });
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
+  const now = useNow();
   useEffect(() => {
     let active = true;
     const refresh = () => api.weather(seriesId).then(

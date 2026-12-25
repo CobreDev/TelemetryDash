@@ -4,7 +4,7 @@ import {
   radioUrl, resultsUrl, trackDate, type ImsaEvent, type ImsaScheduledSession,
 } from '../data/imsa/calendar';
 import rosters from '../data/imsa/daytona-2027-entries.json';
-import type { ImsaCarReport, ImsaEntry, ImsaGuide, ImsaLive, ImsaLiveCar, ImsaRecordedRace, ImsaResult, ImsaSnapshot, ImsaWeekend } from '../data/imsa/types';
+import type { ImsaEntry, ImsaGuide, ImsaLive, ImsaLiveCar, ImsaRecordedRace, ImsaResult, ImsaSnapshot, ImsaWeekend } from '../data/imsa/types';
 import { weathertech } from '../series/profiles';
 import { themeVars } from '../tokens/tokens';
 import { api } from './api';
@@ -19,6 +19,7 @@ import { useTheme } from './useTheme';
 import { WeatherCard } from './WeatherCard';
 import { imsaWatch, watchSource } from '../data/imsa/watch';
 import './imsa.css';
+import { useOnce } from './useOnce';
 
 const officialEntries: Record<string, ImsaEntry[]> = rosters;
 const timingUrl = 'https://scoring.imsa.com/';
@@ -764,19 +765,9 @@ function CarDetails({ number, entry, timing, stale, status, session, zone, pictu
 }
 
 function CarReport({ number, classId }: { number: string; classId?: string }) {
-  const [report, setReport] = useState<ImsaCarReport>();
-  const [reportError, setReportError] = useState(false);
+  const { data: report, failed } = useOnce(api.imsaCarReport, number);
 
-  useEffect(() => {
-    let active = true;
-    api.imsaCarReport(number).then(
-      (data) => { if (active) setReport(data); },
-      () => { if (active) setReportError(true); },
-    );
-    return () => { active = false; };
-  }, [number]);
-
-  if (!report) return <p role="status">{reportError ? 'Race report unavailable.' : 'Loading race report…'}</p>;
+  if (!report) return <p role="status">{failed ? 'Race report unavailable.' : 'Loading race report…'}</p>;
   const timeline = report.stints.length ? reportTimeline(report.stints) : undefined;
   return <section aria-label="Race report" className="imsa-scroll">
     <h2>Race report</h2>

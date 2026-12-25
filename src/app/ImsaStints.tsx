@@ -1,13 +1,11 @@
 // A car's neighbours in class, and its stops and stints.
 import { useEffect, useState, type CSSProperties } from 'react';
-import type { ImsaBattle, ImsaCarHistory, ImsaLiveCar } from '../data/imsa/types';
+import { SAME_SESSION, type ImsaBattle, type ImsaCarHistory, type ImsaLiveCar } from '../data/imsa/types';
 import { api } from './api';
 import { CarNumber, classNameOf, classStyle } from './ImsaLive';
 import { driverColor, liveTimeline, Timeline } from './ImsaTimeline';
 import { load, store } from './storage';
 
-/** Longer than any race: a kept history further from the table than this is another year's. */
-const SAME_SESSION = 36 * 3600_000;
 const REFRESH = 30_000;
 
 /** The session a car's history belongs to; `key` is `event|session`. */

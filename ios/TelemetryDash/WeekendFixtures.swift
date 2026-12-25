@@ -277,7 +277,7 @@ struct LiveFeed: Decodable {
         }
         // The same session sent again without its flag is still over.
         guard session.flag == nil, session.event == done.event, session.session == done.session,
-              abs(session.updatedAt - done.updatedAt) < 36 * 3_600_000 else { return next }
+              abs(session.updatedAt - done.updatedAt) < ImsaPit.sameSessionMillis else { return next }
         var over = next
         over.live?.flag = done.flag
         over.live?.elapsed = session.elapsed ?? done.elapsed
@@ -306,15 +306,10 @@ struct RaceServer: Equatable {
         base = url
     }
 
-    func data(_ path: String, series: Series = .imsa, download: Bool = false) async throws -> Data {
-        let (data, status) = try await response(path, series: series, download: download)
+    func data(_ path: String, series: Series = .imsa) async throws -> Data {
+        let (data, status) = try await fetch("series/\(series.rawValue)/\(path)")
         guard status == 200 else { throw URLError(.badServerResponse) }
         return data
-    }
-
-    /// The body and status, for answers such as "no race scheduled" that arrive as 404.
-    func response(_ path: String, series: Series, download: Bool = false) async throws -> (Data, Int) {
-        try await fetch("series/\(series.rawValue)/\(path)", download: download)
     }
 
     /// A weak signal can trickle for minutes, so each request also has a total limit.

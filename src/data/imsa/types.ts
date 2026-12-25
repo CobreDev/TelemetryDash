@@ -152,3 +152,6 @@ export interface ImsaGuide {
   entries?: ImsaEntry[];
   sourceUrl?: string;
 }
+
+/** Longer than any race: updates further apart under one name are different sessions. */
+export const SAME_SESSION = 36 * 3600_000;

@@ -79,7 +79,7 @@ struct ImsaCarHistory: Decodable {
 
     /// Longer than any race: further apart, the same names are another year's session.
     func belongs(to live: LiveFeed.Session) -> Bool {
-        event == live.event && session == live.session && abs(live.updatedAt - updatedAt) < 36 * 3_600_000
+        event == live.event && session == live.session && abs(live.updatedAt - updatedAt) < ImsaPit.sameSessionMillis
     }
 }
 
@@ -196,4 +196,9 @@ struct StintSections: View {
         .background(RacePalette.panel)
         .accessibilityElement(children: .combine)
     }
+}
+
+extension ImsaPit {
+    /// Longer than any race: updates further apart under the same names are another session.
+    static let sameSessionMillis: Double = 36 * 3_600_000
 }

@@ -5,7 +5,7 @@ import { createGunzip } from 'node:zlib';
 import { matchImsaEvent } from '../../src/data/imsa/calendar';
 import { isRaceSession, isWeatherTechSession, toLive, type FeedResults, type FeedSession } from '../../src/data/imsa/live';
 import { stintTracker, type StintTracker } from '../../src/data/imsa/stints';
-import type { ImsaLive, ImsaRecordedRace } from '../../src/data/imsa/types';
+import { SAME_SESSION, type ImsaLive, ImsaRecordedRace } from '../../src/data/imsa/types';
 import { config } from '../config';
 
 type Recording = ImsaRecordedRace & { board: ImsaLive };
@@ -82,9 +82,6 @@ function raceFrame(frame: Frame) {
   const title = frame.results.S ?? '';
   return isWeatherTechSession(title) && isRaceSession(title) && frame.results.B!.length > 0;
 }
-
-/** Longer than any race: updates further apart under one name are different sessions. */
-export const SAME_SESSION = 36 * 3600_000;
 
 interface Run { first: number; last: Frame; stints: StintTracker }
 

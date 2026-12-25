@@ -1,21 +1,15 @@
-import { useEffect, useState } from 'react';
-import { api, type UpcomingRace } from './api';
+import { api } from './api';
 import { etParts } from './NoLive';
 import { TrackLogo } from './TrackLogo';
 import { TvLogo } from './TvLogo';
+import { useOnce } from './useOnce';
 
 /**
  * Header for a series with nothing live: its next race, laid out like the live header
  * (logo, name, location) with start time, length and stages where the lap counter goes.
  */
 export function UpcomingHeader({ seriesId }: { seriesId: string }) {
-  const [race, setRace] = useState<UpcomingRace | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    setRace(null);
-    setFailed(false);
-    api.upcoming(seriesId).then(setRace, () => setFailed(true));
-  }, [seriesId]);
+  const { data: race, failed } = useOnce(api.upcoming, seriesId);
 
   if (failed) return <span className="race-location">No upcoming race on the schedule</span>;
   if (!race) return null;

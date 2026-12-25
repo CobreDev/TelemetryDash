@@ -67,7 +67,7 @@ export function alertDetector() {
     let before = memory.get(state.seriesId);
     const alerts: Alert[] = [];
     const raise = (kind: AlertKind, text: string, car?: string) => {
-      const key = kind === 'lead' ? `${kind}/${car}` : `${kind}/${car ?? ''}`;
+      const key = `${kind}/${car ?? ''}`;
       if (now - (before!.sent.get(key) ?? -Infinity) < (kind === 'lead' ? LEAD_REPEAT : REPEAT)) return;
       before!.sent.set(key, now);
       alerts.push({ seriesId: state.seriesId, kind, text, ...(car && { car }) });
