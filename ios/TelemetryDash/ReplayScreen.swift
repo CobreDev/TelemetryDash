@@ -208,7 +208,8 @@ private struct ReplayPlayer: View {
             ForEach(races) { Text("\(RaceDayText.day($0.date)) · \($0.name)").tag($0.id) }
         }
         .frame(minHeight: 44)
-        if listCard.isKept(at: .now) {
+        // The saved replay's own note says the same when both are old.
+        if savedFrom == nil, listCard.isKept(at: .now) {
             AgeNote(what: "Race list", date: listCard.checked, failed: true, reason: listCard.problem)
         }
         if replay != nil {
