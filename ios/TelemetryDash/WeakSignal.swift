@@ -117,6 +117,8 @@ struct NascarSaved: Codable {
     let savedAt: Date
     let schedule, qualifying, chase, results: Bool
     let pictures, bytes: Int
+    /// Absent from copies saved before these were kept.
+    var weather, watch: Bool?
 
     var summary: String {
         var parts: [String] = []
@@ -124,6 +126,8 @@ struct NascarSaved: Codable {
         if qualifying { parts.append("qualifying") }
         if chase { parts.append("Chase standings") }
         parts.append(results ? "last results" : "running order")
+        if weather == true { parts.append("track weather") }
+        if watch == true { parts.append("where to watch") }
         parts.append("\(pictures) car numbers")
         return "Saved \(savedAt.formatted(date: .abbreviated, time: .shortened)): \(parts.joined(separator: ", ")), "
             + ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file) + "."
@@ -132,10 +136,14 @@ struct NascarSaved: Codable {
     /// Fetches everything the NASCAR screens show into a staging folder, then swaps it in.
     static func save(_ series: Series, from server: RaceServer, after held: NascarWeekend,
                      in root: URL = URL.applicationSupportDirectory, get: RaceGet,
-                     progress: (Double) -> Void) async throws -> (weekend: NascarWeekend, timing: NascarTiming) {
+                     progress: (Double) -> Void) async throws
+        -> (weekend: NascarWeekend, timing: NascarTiming, conditions: TrackConditions) {
         let (weekend, failure) = await RaceServer.nascarWeekend(series, after: held, get: get)
         if let failure { throw failure }
         let timing = try await RaceServer.nascarTiming(series, get: get)
+        let (conditions, lost) = await RaceServer.conditions(
+            series, after: server.keptConditions(series, in: root) ?? TrackConditions(), get: get)
+        if let lost { throw lost }
 
         let files = FileManager.default
         var folder = server.folder(in: root)
@@ -175,10 +183,12 @@ struct NascarSaved: Codable {
         }
         let info = NascarSaved(savedAt: .now, schedule: weekend.schedule != nil, qualifying: weekend.qualifying != nil,
                                chase: weekend.chase != nil, results: timing.results != nil,
-                               pictures: art.count, bytes: bytes)
+                               pictures: art.count, bytes: bytes,
+                               weather: conditions.weather != nil, watch: conditions.watch != nil)
         try JSONEncoder().encode(info).write(to: staging.appending(path: "saved.json"))
         try RaceServer.install(staging, at: destination)
-        return (weekend, timing)
+        server.keep(conditions, series, in: root)
+        return (weekend, timing, conditions)
     }
 }
 

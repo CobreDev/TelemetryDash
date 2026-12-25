@@ -33,6 +33,8 @@ struct NascarSchedule: Codable {
         let startsAt: Double
         let done: Bool
         let cancelled: Bool
+        /// The network, or "Not listed"; absent from older servers.
+        var watch: String?
 
         var date: Date { Date(timeIntervalSince1970: startsAt / 1000) }
         /// Until NASCAR publishes a time, a race is listed at midnight.

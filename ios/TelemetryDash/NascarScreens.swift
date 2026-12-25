@@ -21,14 +21,22 @@ struct NascarScheduleScreen: View {
                         AgeNote(what: "Schedule", date: checked)
                     }
                     chaseRow(mode: mode, select: select)
+                    ConditionsRows(store: store, path: store.nascarPath, mode: mode, select: select)
                     NascarOfflineSection(store: store)
                 } else {
                     ProgressView("Loading…").frame(maxWidth: .infinity)
                 }
             }
-            .refreshable { await store.loadNascar(store.series) }
+            .refreshable {
+                await store.loadNascar(store.series)
+                await store.loadConditions(store.series)
+            }
         } detail: { selected in
-            if selected == "chase", let chase = weekend?.chase {
+            if selected == "weather" {
+                WeatherScreen(store: store)
+            } else if selected == "watch" {
+                WatchScreen(store: store)
+            } else if selected == "chase", let chase = weekend?.chase {
                 ChaseList(chase: chase, checked: weekend?.chaseChecked, failed: weekend?.problem != nil)
             } else if let qualifying = weekend?.qualifying {
                 QualifyingList(qualifying: qualifying, label: weekend?.qualifyingLabel() ?? qualifying.label,
@@ -94,6 +102,7 @@ struct NascarScheduleScreen: View {
             Divider()
         }
         chaseRow(mode: mode, select: select)
+        ConditionsRows(store: store, path: store.nascarPath, mode: mode, select: select)
         NascarOfflineSection(store: store)
         Text("On track").font(.headline).accessibilityAddTraits(.isHeader)
         ForEach(schedule.reminders(for: store.series), id: \.id) { id, session in
@@ -103,6 +112,9 @@ struct NascarScheduleScreen: View {
                     Text("\(session.day) · \(session.hasTime ? session.time : "Time TBA")\(session.cancelled ? " · Cancelled" : session.done ? " · Done" : "")")
                         .font(.subheadline.monospacedDigit())
                         .foregroundStyle(RacePalette.quiet)
+                    if let watch = session.watch {
+                        Label("TV: \(watch)", systemImage: "tv").font(.subheadline)
+                    }
                 }
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: 0)

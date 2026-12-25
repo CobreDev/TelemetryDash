@@ -312,6 +312,13 @@ struct CarDetail: View {
                 }
                 .font(.caption)
                     .foregroundStyle(RacePalette.quiet)
+
+                if let live = standing.live, let session = store.live?.live {
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        StintSections(battle: live.battle, pit: live.pit,
+                                      stale: store.isStale(session, at: context.date))
+                    }
+                }
             }
 
             Text("Drivers").font(.headline).accessibilityAddTraits(.isHeader)

@@ -63,6 +63,8 @@ final class RaceStore {
     var nascarPath: [String] = []
     private(set) var nascarTiming: [Series: NascarTiming] = [:]
     var nascarTimingPath: [String] = []
+    /// Track weather and where to watch, for every series.
+    private(set) var conditions: [Series: TrackConditions] = [:]
     var nascarDriversPath: [String] = []
     var nascarQuery = ""
     /// Pinned car numbers, kept apart for each NASCAR series.
@@ -155,6 +157,9 @@ final class RaceStore {
             nascarTiming[series] = timing
         }
         nascarSaveProblem = [:]
+        for series in Series.allCases {
+            conditions[series] = server?.keptConditions(series)
+        }
         weekendID = nil
         downloadProblem = nil
         serverStatus = nil
@@ -312,6 +317,35 @@ final class RaceStore {
         return next.problem == nil
     }
 
+    /// Weather and coverage. False when the server couldn't be reached.
+    @discardableResult
+    func loadConditions(_ series: Series) async -> Bool {
+        await once("conditions/\(series.rawValue)") { await self.fetchConditions(series) }
+    }
+
+    private func fetchConditions(_ series: Series) async -> Bool {
+        guard let server else { return false }
+        let (next, failure) = await RaceServer.conditions(series, after: conditions[series] ?? TrackConditions()) {
+            try await server.fetch($0)
+        }
+        guard server == self.server else { return false }
+        conditions[series] = next
+        server.keep(next, series)
+        return failure == nil
+    }
+
+    /// What Save weekend keeps besides its own files, with the forecast's age.
+    func keptAlso(_ series: Series) -> String? {
+        let held = conditions[series]
+        var parts: [String] = []
+        if let asOf = held?.weatherAsOf {
+            parts.append("track weather from \(asOf.formatted(date: .abbreviated, time: .shortened))")
+        }
+        if held?.watch != nil { parts.append("where to watch") }
+        if live?.live?.cars.isEmpty == false { parts.append("the last live timing") }
+        return parts.isEmpty ? nil : "Also kept: \(parts.joined(separator: ", "))."
+    }
+
     func saveNascar(_ series: Series) async {
         guard series != .imsa, let server, downloading == nil else { return }
         let id = "nascar/\(series.rawValue)"
@@ -324,6 +358,7 @@ final class RaceStore {
             if server == self.server {
                 nascar[series] = copy.weekend
                 nascarTiming[series] = copy.timing
+                conditions[series] = copy.conditions
                 if copy.weekend.problem == nil, let schedule = copy.weekend.schedule {
                     await updateReminders(series, with: schedule)
                 }
@@ -373,6 +408,8 @@ final class RaceStore {
         let key = savedKey(weekend)
         do {
             guard await refresh() else { throw URLError(.cannotConnectToHost) }
+            guard await loadConditions(.imsa) else { throw URLError(.networkConnectionLost) }
+            await pollLive()
             if try await GuideDownload.save(for: weekend.id, from: server, progress: { [weak self] value in
                 self?.downloading = (weekend.id, value)
             }) == nil {
@@ -612,6 +649,13 @@ struct RaceDashboard: View {
                 await store.loadNascarTiming(store.series)
                 let live = store.nascarTiming[store.series]?.isLive == true
                 try? await Task.sleep(for: .seconds(live ? 10 : 60))
+            }
+        }
+        // The server keeps a forecast ten minutes; a failed read is tried again sooner.
+        .task(id: "\(scenePhase == .active) \(store.series) \(store.server?.base.absoluteString ?? "")") {
+            while scenePhase == .active, store.server != nil, !Task.isCancelled {
+                let read = await store.loadConditions(store.series)
+                try? await Task.sleep(for: .seconds(read ? 300 : 60))
             }
         }
         // Live timing is only fetched while the app is on screen.
