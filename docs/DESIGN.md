@@ -173,7 +173,7 @@ Overview  Pace  Pit road  Strategy  Fuel  Compare  Chase
   from where they entered the race; hovering shows the entering position and points. Off-week the
   card is **Chase standings** after the last race, with a Finish column.
 - **Between races:** Next race (titled **Weekend schedule** once the first session has started:
-  TV and radio, then sessions in ET, done ones muted, **Cancelled** when a session never ran), Last
+  TV and radio, then sessions in ET with where to watch each, done ones muted, **Cancelled** when a session never ran), Track weather, Last
   race results, and Chase standings. Wide screens show the three side by side; phones show one
   column with Chase last. From the day after a series' race, the Next race card also sits above
   that race's results.
@@ -279,6 +279,53 @@ caution.
   for future races; per-car status codes are undocumented (1 running, 2 briefly on pit road, 3 and
   6 out; the server logs new ones);
   `is_on_track: false` means on pit road. No GPS or timing-loop data is public.
+
+## IMSA stints and battles
+
+Built by the server from the leaderboard, which gives each car's current driver, pit stop count
+and pit road flag. A restarted server rebuilds them from that session's recordings. Times are
+epoch ms and run to the last update, not the clock on the wall.
+
+- **Pit stops:** IMSA's own count. A visit to pit road that doesn't raise it (a drive-through, a
+  flickering flag) isn't a stop.
+- **Stint:** from pit exit to the next pit entry, within one 10-second poll. The first stint
+  starts when the race did (from the race clock), if the car had no stops when first seen.
+- **In car:** time since the current driver got in, running over stints where they stayed aboard.
+- **Start not seen:** if the server joined late, or updates stopped for over 60 seconds around a
+  stop, the start is unknown. It reads "12m+" (at least that long) and the history says
+  "Not seen". Stints missed entirely are counted and noted.
+- **Driver changes:** times the named driver differs from the last one named. "At least" when any
+  stint went unseen. A blank name changes nothing; a new name must hold 15 seconds.
+- **Next stop (estimate):** this stint's start plus the median of the car's last five full stints
+  of 10 minutes or more. Needs two; races only; none while the car is in the pits. It doesn't
+  allow for cautions, damage or drive-time rules.
+- **Ahead / Behind:** the cars next to it in class, in races only. The feed's time while they're
+  on the same lap; "2 laps" when the lap counts differ by two or more, or what the feed says
+  when it reports laps. A one-lap difference with a time is the car ahead having crossed the
+  line first. No value means the feed doesn't settle it.
+
+## Track weather
+
+For the track of the series' next (or current) event, from Open-Meteo (free for non-commercial
+use, credit required), fetched only by the server and kept 10 minutes. Times are the track's.
+If Open-Meteo stops answering, the last forecast stays up with its age, marked out of date after
+30 minutes. Events more than two days off are labelled as current conditions.
+
+- **Now:** temperature (°F), sky, wind and gusts (mph).
+- **Hourly:** temperature and chance of rain for the next 24 hours.
+- **Rain:** "Raining now", or the first hour in the next 48 with a 50% chance or 0.02 in.
+- **Sunset:** the next one. **Overnight low:** the lowest hour of the next (or current) night.
+- **Radar:** a link to RainViewer's map centred on the track. No track temperature: there's no
+  source for it.
+
+## Where to watch
+
+- **IMSA:** from the 2027 coverage announcement of December 3, 2026, using NBC Sports' copy.
+  Races and qualifying have a platform; practice and the Roar weren't mentioned and read
+  **Not announced**. An encore isn't counted as live coverage. The announcement's Detroit date
+  (May 30) conflicts with IMSA's calendar, so no date is shown for that window.
+- **NASCAR:** the race's network from the schedule feed. The feed names none for practice and
+  qualifying, which read **Not listed**.
 
 ## Branding and legal
 

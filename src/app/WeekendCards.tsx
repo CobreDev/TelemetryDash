@@ -61,6 +61,7 @@ function ScheduleBody({ view }: { view: ScheduleView }) {
               <tr key={s.startsAt + s.name} className={[s.kind === 'race' && 'is-race', (s.done || s.cancelled) && 'is-done', s.cancelled && 'is-cancelled'].filter(Boolean).join(' ') || undefined}>
                 <td className="left nowrap schedule-day">{day}</td>
                 <td className="left">{s.name}</td>
+                <td className="schedule-watch" title="Where to watch">{s.watch}</td>
                 <td className="nowrap">{s.cancelled ? 'Cancelled' : s.done ? 'Done' : clockET(s.startsAt)}</td>
               </tr>
             );
