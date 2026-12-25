@@ -130,7 +130,8 @@ struct ReplayScreen: View {
         let races = listed + (kept[store.series] ?? []).filter { saved in !listed.contains { $0.id == saved.id } }
         Group {
             if let race = races.first(where: { $0.id == choice }) ?? races.first {
-                ReplayPlayer(store: store, race: race, races: races, listCard: card, choice: $choice)
+                ReplayPlayer(store: store, race: race, races: races, listCard: card, choice: $choice,
+                             saved: { await rescan() })
                     // A new race starts at its first lap.
                     .id("\(store.series.rawValue)/\(race.id)")
             } else {
@@ -162,11 +163,16 @@ struct ReplayScreen: View {
     }
 
     private func load() async {
+        await rescan()
+        await store.loadCard(listPath, as: ReplayList.self, race: nil)
+    }
+
+    /// Saving one replay can drop another, so the phone's list is read again after each.
+    private func rescan() async {
         let series = store.series
         if let server = store.server {
             kept[series] = await RaceServer.keptRaces(in: server.replayFolder(series))
         }
-        await store.loadCard(listPath, as: ReplayList.self, race: nil)
     }
 }
 
@@ -176,6 +182,8 @@ private struct ReplayPlayer: View {
     let races: [ReplayList.Race]
     let listCard: RaceCard<ReplayList>
     @Binding var choice: String?
+    /// A replay was just written to the phone.
+    let saved: () async -> Void
 
     @State private var replay: Replay?
     /// When the replay on screen was read; nil once the server has answered this time.
@@ -348,6 +356,7 @@ private struct ReplayPlayer: View {
             guard !Task.isCancelled else { return }
             replay = fresh
             savedFrom = nil
+            await saved()
         } catch {
             if !Task.isCancelled { problem = RaceServer.problem(reading: error) }
         }

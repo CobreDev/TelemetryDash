@@ -11,17 +11,19 @@ const driver = (id: number, points: number, earned: number, place = id) => ({
 const race = (id: number, name: string) =>
   ({ race_id: id, race_name: name, race_date: '2027-03-07T15:00:00', race_season: 2027, race_type_id: 1, scheduled_laps: 200, actual_laps: null });
 
-const now = vi.hoisted(() => ({ bundle: null as unknown, feed: 'reading' as 'reading' | 'stalled' | 'idle', posted: undefined as unknown }));
+const now = vi.hoisted(() => ({ bundle: null as unknown, feed: 'reading' as 'reading' | 'stalled' | 'idle', posted: undefined as unknown, seen: undefined as unknown }));
 vi.mock('./sources/nascarLive', () => ({
   liveBundle: async () => now.bundle,
   liveStatus: () => null,
   raceFinishedLive: () => undefined,
   livePointsState: () => now.feed,
+  seenFinish: () => now.seen,
 }));
 vi.mock('./sources/nascarReplay', async (original) => ({
   ...(await original<typeof import('./sources/nascarReplay')>()),
   finishedRaces: async () => [race(1, 'The last race')],
   racePoints: async (_: number, r: { race_id: number }) => (r.race_id === 1 ? [driver(1, 80, 40), driver(2, 70, 30)] : now.posted),
+  raceById: async () => ({ ...race(3, 'Seen to finish'), race_date: new Date().toISOString().slice(0, 19) }),
 }));
 
 const running = (atLap: number) => ({
@@ -30,7 +32,7 @@ const running = (atLap: number) => ({
 });
 const get = async () => (await (await app.request('/api/v1/series/cup/standings')).json()) as StandingsView;
 
-beforeEach(() => Object.assign(now, { bundle: running(100), feed: 'reading', posted: undefined }));
+beforeEach(() => Object.assign(now, { bundle: running(100), feed: 'reading', posted: undefined, seen: undefined }));
 
 describe('NASCAR standings', () => {
   it('shows the running race while its points are being read', async () => {
@@ -51,11 +53,18 @@ describe('NASCAR standings', () => {
     expect(view.notes.join()).not.toMatch(/can’t be read/);
   });
 
-  it('keeps a finished race’s points, then takes the published file', async () => {
+  it('takes a finished race’s published points, never the ones read during it', async () => {
     Object.assign(now, { bundle: running(200), feed: 'idle' });
-    expect(await get()).toMatchObject({ mode: 'after-race', groups: [{ after: 'This race', rows: [{ points: '120' }, { points: '90' }] }] });
+    const waiting = await get();
+    expect(waiting).toMatchObject({ mode: 'after-race', groups: [{ after: 'The last race' }] });
+    expect(waiting.notes[0]).toMatch(/aren’t in yet/);
     now.posted = [driver(1, 91, 11), driver(2, 125, 55)];
     expect(await get()).toMatchObject({ groups: [{ after: 'This race', rows: [{ points: '125' }, { points: '91' }] }] });
+  });
+
+  it('remembers a finish after another series takes the feed', async () => {
+    Object.assign(now, { bundle: null, seen: { raceId: 3, points: [driver(1, 99, 9)] } });
+    expect(await get()).toMatchObject({ mode: 'after-race', groups: [{ after: 'Seen to finish', rows: [{ points: '99' }] }] });
   });
 
   it('gives no movement to drivers who came in level', async () => {

@@ -393,7 +393,8 @@ behind the leader, **Next** behind the place ahead, and bars show the gap to the
   NASCAR doesn't publish how that tie stood.
 - **NASCAR when live:** only while the session is running and both the feed and its points were read
   in the last 3 minutes. If NASCAR stops answering, the last race's standings show, saying the
-  running race's can't be read. From the finish on, the race's own points show at once.
+  running race's can't be read. After the finish only points read since it count, shown at once
+  and remembered if another series takes the feed; until then the page says they aren't in.
 - **IMSA:** the points files IMSA publishes with its results (imsa.results.alkamelcloud.com): drivers,
   teams and manufacturers for each class (LMP2 has no manufacturers' table). Official files are used
   over provisional and unofficial ones, and the page names the round, status and issue date. Each

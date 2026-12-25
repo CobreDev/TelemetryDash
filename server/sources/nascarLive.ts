@@ -41,6 +41,10 @@ let notes: { raceId: number; data: FeedLapNotes } | undefined;
 let extrasAt = 0;
 /** Last time NASCAR's live points were read. */
 let pointsAt = 0;
+/** When the running session was first seen at full distance. */
+let finishAt = 0;
+/** Each series' last race seen to finish, with NASCAR's points as read after it. */
+let finals: Partial<Record<number, { raceId: number; points: FeedLivePoints[] }>> = {};
 let backfillAt = 0;
 let lastFeedChange = 0;
 /** Scheduled start of the race being recorded (from the schedule; ms epoch). */
@@ -56,6 +60,8 @@ const seenStatus = new Set<number>([1]);
 const isFinished = (s: LiveState) => isRaceState(s) && s.lap >= s.lapsInRace;
 
 const stateFile = () => join(config.dataDir, 'live', 'current.json');
+/** Kept apart from the session: it outlives it. */
+const finalsFile = () => join(config.dataDir, 'live', 'finals.json');
 
 async function save() {
   if (!state) return;
@@ -75,7 +81,22 @@ async function clearIfFinished() {
   await rm(stateFile(), { force: true });
 }
 
+/** Keeps a finished race's points once they've been read since the finish. */
+async function keepFinal() {
+  if (!state || !isFinished(state)) {
+    finishAt = 0;
+    return;
+  }
+  finishAt ||= Date.now();
+  if (!points?.length || pointsAt < finishAt) return;
+  const kept = { raceId: state.raceId, points };
+  if (JSON.stringify(finals[state.seriesId]) === JSON.stringify(kept)) return;
+  finals[state.seriesId] = kept;
+  await writeJson(finalsFile(), finals);
+}
+
 async function load() {
+  finals = await readFile(finalsFile(), 'utf8').then((text) => JSON.parse(text) as typeof finals, () => ({}));
   try {
     const saved = JSON.parse(await readFile(stateFile(), 'utf8'));
     state = saved.state;
@@ -144,17 +165,21 @@ async function poll(): Promise<number> {
       points = undefined;
       extrasAt = 0;
       pointsAt = 0;
+      finishAt = 0;
     }
     if (next !== state && next.updatedAt !== state?.updatedAt) lastFeedChange = dataAt = Date.now();
     state = next;
-    if (Date.now() - extrasAt > EXTRAS_MS) {
-      extrasAt = Date.now();
-      await refreshExtras(state);
-    }
-    await save();
   } else if (res.status !== 304) {
     throw new Error(`live feed ${res.status}`);
   }
+  // Points and stops can move while the running order doesn't (a 304), as under a red flag.
+  const extras = !!state && (res.status === 200 || isActive()) && Date.now() - extrasAt > EXTRAS_MS;
+  if (extras) {
+    extrasAt = Date.now();
+    await refreshExtras(state!);
+  }
+  if (extras || res.status === 200) await save();
+  await keepFinal();
   await clearIfFinished();
   if (state && isRaceState(state) && scheduled?.raceId !== state.raceId) {
     const race = await raceById(state.seriesId, state.raceId).catch(() => undefined);
@@ -199,8 +224,11 @@ export async function startLiveCollector() {
  */
 export function livePointsState(now = Date.now()): 'reading' | 'stalled' | 'idle' {
   if (!isActive(now)) return 'idle';
-  return now - lastPolledOk < POINTS_STALE_MS && extrasAt - pointsAt < POINTS_STALE_MS ? 'reading' : 'stalled';
+  return now - lastPolledOk < POINTS_STALE_MS && now - pointsAt < POINTS_STALE_MS ? 'reading' : 'stalled';
 }
+
+/** The series' last race seen to finish and its points from after the finish, if still held. */
+export const seenFinish = (feedSeries: number) => finals[feedSeries];
 
 const SERIES_BY_FEED = Object.fromEntries(Object.entries(FEED_SERIES).map(([id, n]) => [n, id]));
 
