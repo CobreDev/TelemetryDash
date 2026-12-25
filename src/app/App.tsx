@@ -3,6 +3,7 @@ import { BODIES, type BodyId } from '../series/bodies';
 import { seriesList } from '../series/profiles';
 import { neutrals, themeVars } from '../tokens/tokens';
 import { api } from './api';
+import { BigImsa, BigNascar } from './BigScreen';
 import { ChaseTab } from './ChaseTab';
 import { CompareTab } from './CompareTab';
 import { FuelTab } from './FuelTab';
@@ -15,6 +16,7 @@ import { RaceHeader } from './RaceHeader';
 import { SeriesStripes } from './SeriesStripes';
 import { load, store } from './storage';
 import { StrategyTab } from './StrategyTab';
+import { bodyFromUrl, useBigScreen } from './useBigScreen';
 import { LiveContext, useSeriesApi } from './useApi';
 import { useLiveStatus, type LiveState } from './useLiveStatus';
 import { useTheme } from './useTheme';
@@ -39,15 +41,21 @@ type TabId = (typeof TABS)[number]['id'];
 
 /** Owns what's live and shares it with every view. */
 export function App() {
-  const [body, setBody] = useState<BodyId>(() => load(KEYS.body) === 'imsa' ? 'imsa' : 'nascar');
+  const [body, setBody] = useState<BodyId>(() => bodyFromUrl() ?? (load(KEYS.body) === 'imsa' ? 'imsa' : 'nascar'));
+  const [big, setBig] = useBigScreen(body);
   const chooseBody = (next: BodyId) => {
     store(KEYS.body, next);
     setBody(next);
   };
 
-  return body === 'imsa'
-    ? <ImsaDashboard bodySwitch={<BodySwitch body={body} onChange={chooseBody} />} />
-    : <NascarApp bodySwitch={<BodySwitch body={body} onChange={chooseBody} />} />;
+  const controls = (
+    <div className="bar-controls">
+      <button type="button" className="big-button" onClick={() => setBig(true)}>Big screen</button>
+      <BodySwitch body={body} onChange={chooseBody} />
+    </div>
+  );
+  if (body === 'imsa') return big ? <BigImsa onExit={() => setBig(false)} /> : <ImsaDashboard bodySwitch={controls} />;
+  return <NascarApp bodySwitch={controls} exitBig={big ? () => setBig(false) : undefined} />;
 }
 
 function BodySwitch({ body, onChange }: { body: BodyId; onChange: (body: BodyId) => void }) {
@@ -63,11 +71,11 @@ function BodySwitch({ body, onChange }: { body: BodyId; onChange: (body: BodyId)
   );
 }
 
-function NascarApp({ bodySwitch }: { bodySwitch: React.ReactNode }) {
+function NascarApp({ bodySwitch, exitBig }: { bodySwitch: React.ReactNode; exitBig?: () => void }) {
   const status = useLiveStatus();
   return (
     <LiveContext.Provider value={{ liveSeriesId: status.live?.active ? status.live.seriesId : null, liveDataAt: status.live?.dataAt }}>
-      <Dashboard status={status} bodySwitch={bodySwitch} />
+      <Dashboard status={status} bodySwitch={bodySwitch} exitBig={exitBig} />
     </LiveContext.Provider>
   );
 }
@@ -98,7 +106,7 @@ function useHomeSeries(setSeriesId: (id: string) => void) {
   return ready;
 }
 
-function Dashboard({ status, bodySwitch }: { status: LiveState; bodySwitch: React.ReactNode }) {
+function Dashboard({ status, bodySwitch, exitBig }: { status: LiveState; bodySwitch: React.ReactNode; exitBig?: () => void }) {
   const [seriesId, setSeriesId] = useState(load(KEYS.series) ?? 'cup');
   const [tab, setTab] = useState<TabId>(() => TABS.find((t) => t.id === load(KEYS.tab))?.id ?? 'overview');
   const homeReady = useHomeSeries(setSeriesId);
@@ -118,6 +126,7 @@ function Dashboard({ status, bodySwitch }: { status: LiveState; bodySwitch: Reac
   const barColors = brand && ({ '--bar-bg': brand.barBg, '--bar-fg': brand.barFg, '--bar-muted': brand.barMuted, '--bar-highlight': brand.highlight } as CSSProperties);
 
   if (!homeReady) return <div className="dash" style={theme} aria-busy />;
+  if (exitBig) return <BigNascar seriesId={seriesId} profile={profile} barColors={barColors} card={card} cardError={cardError} status={status} onExit={exitBig} />;
   return (
     <div className="dash" style={theme}>
       <header className="topbar" style={barColors}>
