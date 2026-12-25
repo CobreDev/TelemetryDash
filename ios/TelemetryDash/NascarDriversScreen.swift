@@ -26,6 +26,9 @@ struct NascarDriversScreen: View {
                         ProgressView("Loading…").frame(maxWidth: .infinity)
                     }
                 } else {
+                    if let timing = store.nascarTiming[store.series] {
+                        AgeNote(what: "Drivers", date: timing.asOf, failed: timing.problem != nil)
+                    }
                     HStack(spacing: 8) {
                         Image(systemName: "magnifyingglass")
                             .foregroundStyle(RacePalette.quiet)
@@ -123,14 +126,12 @@ struct NumberArt: View {
         }
         .frame(height: height)
         .accessibilityLabel("Car \(number)")
-        .task(id: "\(store.series.rawValue)/\(number)") { await load() }
+        .task(id: "\(store.series.rawValue)/\(number)/\(store.savedRevision)") { await load() }
     }
 
     private func load() async {
         image = nil
-        // Numbers become file names.
-        guard let server = store.server, !number.isEmpty,
-              number.allSatisfy({ $0.isLetter || $0.isNumber }) else { return }
+        guard let server = store.server, RaceServer.isSafeNumber(number) else { return }
         let series = store.series
         let file = server.nascarFile(series, "badges/\(number).png")
         let saved = UIImage(contentsOfFile: file.path)

@@ -17,7 +17,11 @@ struct NascarScheduleScreen: View {
                                            description: Text("Add your server in Settings to see NASCAR."))
                 } else if let problem = weekend?.problem {
                     ContentUnavailableView("No schedule", systemImage: "calendar", description: Text(problem))
+                    if let checked = weekend?.checked {
+                        AgeNote(what: "Schedule", date: checked)
+                    }
                     chaseRow(mode: mode, select: select)
+                    NascarOfflineSection(store: store)
                 } else {
                     ProgressView("Loading…").frame(maxWidth: .infinity)
                 }
@@ -25,9 +29,10 @@ struct NascarScheduleScreen: View {
             .refreshable { await store.loadNascar(store.series) }
         } detail: { selected in
             if selected == "chase", let chase = weekend?.chase {
-                ChaseList(chase: chase)
+                ChaseList(chase: chase, checked: weekend?.chaseChecked, failed: weekend?.problem != nil)
             } else if let qualifying = weekend?.qualifying {
-                QualifyingList(qualifying: qualifying)
+                QualifyingList(qualifying: qualifying, label: weekend?.qualifyingLabel() ?? qualifying.label,
+                               checked: weekend?.checked, failed: weekend?.problem != nil)
             } else {
                 ContentUnavailableView("Qualifying not posted", systemImage: "stopwatch")
             }
@@ -46,6 +51,7 @@ struct NascarScheduleScreen: View {
                             .font(.subheadline)
                             .foregroundStyle(RacePalette.quiet)
                     }
+                    AgeNote(what: "Standings", date: weekend?.chaseChecked)
                 }
             }
             .buttonStyle(.plain)
@@ -68,6 +74,7 @@ struct NascarScheduleScreen: View {
         if let problem = weekend?.problem {
             Label(problem, systemImage: "wifi.slash").font(.subheadline)
         }
+        AgeNote(what: "Schedule", date: weekend?.checked, failed: weekend?.problem != nil)
         if let problem = store.reminderProblem {
             Text(problem).font(.subheadline)
         }
@@ -77,7 +84,7 @@ struct NascarScheduleScreen: View {
             } label: {
                 RaceRow {
                     Text(qualifying.title).font(.headline)
-                    Text(qualifying.pole ?? qualifying.label)
+                    Text(qualifying.pole ?? weekend?.qualifyingLabel() ?? qualifying.label)
                         .font(.subheadline)
                         .foregroundStyle(RacePalette.quiet)
                 }
@@ -87,6 +94,7 @@ struct NascarScheduleScreen: View {
             Divider()
         }
         chaseRow(mode: mode, select: select)
+        NascarOfflineSection(store: store)
         Text("On track").font(.headline).accessibilityAddTraits(.isHeader)
         ForEach(schedule.reminders(for: store.series), id: \.id) { id, session in
             HStack {
@@ -111,10 +119,14 @@ struct NascarScheduleScreen: View {
 
 private struct QualifyingList: View {
     let qualifying: NascarQualifying
+    let label: String
+    let checked: Date?
+    let failed: Bool
 
     var body: some View {
         RaceScroll {
-            EventHeader(label: qualifying.label, title: qualifying.title) {
+            EventHeader(label: label, title: qualifying.title) {
+                AgeNote(what: "Qualifying", date: checked, failed: failed)
                 if let pole = qualifying.pole {
                     Text(pole).font(.subheadline)
                 }

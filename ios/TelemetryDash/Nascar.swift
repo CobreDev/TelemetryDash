@@ -192,12 +192,17 @@ struct NascarTiming: Codable {
     var checked = Date.now
     /// False once the server's feed has stopped moving, as in a race suspended overnight.
     var running = true
+    /// Read back from the phone and not yet replaced by the server.
+    var cached: Bool?
 
     var isLive: Bool { order != nil && status?.final == false && running }
 
+    /// When the server last had this.
+    var asOf: Date { checked.addingTimeInterval(-feedAge) }
+
     /// Flags and laps can stand still for minutes, so only the server's feed checks count.
     func isStale(at now: Date) -> Bool {
-        problem != nil || !running || feedAge + now.timeIntervalSince(checked) > 90
+        cached == true || problem != nil || !running || feedAge + now.timeIntervalSince(checked) > 90
     }
 }
 
@@ -208,6 +213,16 @@ struct NascarWeekend: Codable {
     var chase: NascarChase?
     /// Why there is no schedule, or why the one on screen may be old.
     var problem: String?
+    /// When the schedule and qualifying, and the standings, were last fetched.
+    var checked: Date?
+    var chaseChecked: Date?
+
+    /// A kept copy of a live session is no longer live.
+    func qualifyingLabel(at now: Date = .now) -> String? {
+        guard let qualifying else { return nil }
+        let old = problem != nil || now.timeIntervalSince(checked ?? .distantPast) > 90
+        return qualifying.status == "live" && old ? "Last seen, not live" : qualifying.label
+    }
 }
 
 /// The last copy of each NASCAR screen and its number art, kept per server for no signal.

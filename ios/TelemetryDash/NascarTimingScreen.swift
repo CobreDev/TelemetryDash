@@ -58,7 +58,8 @@ struct NascarTimingScreen: View {
                     .font(.subheadline.bold())
                 Text(status.lapTitle).font(.headline.monospacedDigit())
                 if !status.final, let checked = timing?.checked {
-                    Text("Updated \(checked.formatted(date: .omitted, time: .standard))")
+                    // A kept copy can be days old, so it carries its date.
+                    Text("Updated \((timing?.asOf ?? checked).formatted(date: stale ? .abbreviated : .omitted, time: .standard))")
                         .font(.subheadline.monospacedDigit())
                         .foregroundStyle(RacePalette.quiet)
                 }
@@ -78,6 +79,9 @@ struct NascarTimingScreen: View {
         }
         if let problem = timing?.problem {
             Label(problem, systemImage: "wifi.slash").font(.subheadline)
+        }
+        if let timing {
+            AgeNote(what: "Results", date: timing.asOf, failed: timing.problem != nil)
         }
         pinnedFirst(results.rows, rest: "Results") { row in
             driverRow(row, position: row.position, detail: "\(row.status) · \(row.points) pts",
@@ -147,6 +151,9 @@ struct DriverStats: View {
                        systemImage: "star") { store.toggleNascarPin(row.carNumber) }
                     .frame(minHeight: 44)
             }
+            if let timing = store.nascarTiming[store.series] {
+                AgeNote(what: "Timing", date: timing.asOf, failed: timing.problem != nil)
+            }
             ForEach(stats, id: \.0) { label, value in
                 LabeledContent(label) { Text(value).font(.headline.monospacedDigit()) }
                     .frame(minHeight: 36)
@@ -158,10 +165,14 @@ struct DriverStats: View {
 
 struct ChaseList: View {
     let chase: NascarChase
+    let checked: Date?
+    let failed: Bool
 
     var body: some View {
         RaceScroll {
-            EventHeader(label: "Chase", title: chase.title) { EmptyView() }
+            EventHeader(label: "Chase", title: chase.title) {
+                AgeNote(what: "Standings", date: checked, failed: failed)
+            }
             ForEach(chase.rows, id: \.rank) { row in
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(row.rank). #\(row.carNumber) \(row.firstName) \(row.lastName)").font(.headline)

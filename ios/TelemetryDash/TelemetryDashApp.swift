@@ -54,6 +54,7 @@ final class RaceStore {
             nascarDriversPath = []
             nascarQuery = ""
             reminderProblem = nil
+            nascarSaveProblem = [:]
             // The radio's only button is on the IMSA timing tab.
             if series != .imsa { stopRadio() }
         }
@@ -75,6 +76,12 @@ final class RaceStore {
     private(set) var serverStatus: String?
     private(set) var live: LiveFeed?
     private(set) var liveFailed = false
+    /// When the season on screen was fetched; nil while it is the app's own.
+    private(set) var seasonDate: Date?
+    private(set) var seasonFailed = false
+    private(set) var nascarSaveProblem: [Series: String] = [:]
+    /// Requests in progress, so a slow link doesn't collect copies of the same one.
+    @ObservationIgnored private var inFlight: [String: Task<Bool, Never>] = [:]
     private(set) var downloading: (weekend: String, progress: Double)?
     private(set) var downloadProblem: String?
     /// Bumped after saved files change, so views read them again.
@@ -138,16 +145,26 @@ final class RaceStore {
         carsPath = []
         schedulePath = []
         nascarPath = []
-        nascar = [:]
         nascarTimingPath = []
-        nascarTiming = [:]
         nascarDriversPath = []
+        // What this server last sent for NASCAR, never as live until it answers again.
+        for series in Series.allCases where series != .imsa {
+            nascar[series] = server?.kept(series, "weekend.json")
+            var timing: NascarTiming? = server?.kept(series, "timing.json")
+            timing?.cached = true
+            nascarTiming[series] = timing
+        }
+        nascarSaveProblem = [:]
         weekendID = nil
         downloadProblem = nil
         serverStatus = nil
         GuideAssets.clearCache()
-        live = nil
-        liveFailed = false
+        // The last session seen, marked old until a poll succeeds.
+        live = server.flatMap { try? Data(contentsOf: $0.folder().appending(path: "live.json")) }
+            .flatMap { try? JSONDecoder().decode(LiveFeed.self, from: $0) }
+        liveFailed = live != nil
+        seasonDate = nil
+        seasonFailed = false
         weekends = bundled.weekends
         radioStream = bundled.radio
         GuideAssets.savedFolder = server?.folder()
@@ -155,6 +172,7 @@ final class RaceStore {
         if let file = server?.folder().appending(path: "season.json"),
            let data = try? Data(contentsOf: file), let season = try? Season(feed: data) {
             apply(season)
+            seasonDate = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         }
         fillRosters()
         savedRevision += 1
@@ -189,14 +207,32 @@ final class RaceStore {
         await refresh()
     }
 
+    /// Joins the request already running under this name instead of starting another.
+    private func once(_ name: String, _ work: @escaping () async -> Bool) async -> Bool {
+        let key = "\(server?.base.absoluteString ?? "")|\(name)"
+        if let running = inFlight[key] { return await running.value }
+        let task = Task {
+            defer { inFlight[key] = nil }
+            return await work()
+        }
+        inFlight[key] = task
+        return await task.value
+    }
+
     @discardableResult
     func refresh() async -> Bool {
+        await once("events") { await self.fetchSeason() }
+    }
+
+    private func fetchSeason() async -> Bool {
         guard let server else { return false }
         do {
             let data = try await server.data("events")
             let season = try Season(feed: data)
             guard server == self.server else { return false }
             apply(season)
+            seasonDate = .now
+            seasonFailed = false
             await updateReminders()
             let folder = server.folder()
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -205,6 +241,7 @@ final class RaceStore {
             return true
         } catch {
             guard server == self.server else { return false }
+            seasonFailed = true
             serverStatus = RaceServer.problem(error)
             return false
         }
@@ -212,98 +249,104 @@ final class RaceStore {
 
     /// One poll of live timing. A failure keeps the last standings on screen.
     func pollLive() async {
-        guard let server else { return }
+        _ = await once("live") { await self.fetchLive() }
+    }
+
+    private func fetchLive() async -> Bool {
+        guard let server else { return false }
         do {
-            let feed = try JSONDecoder().decode(LiveFeed.self, from: await server.data("live"))
-            guard server == self.server else { return }
+            let data = try await server.data("live")
+            let feed = try JSONDecoder().decode(LiveFeed.self, from: data)
+            guard server == self.server else { return false }
             live = feed
             liveFailed = false
+            // Only a session with cars replaces the standings kept for no signal.
+            if feed.live?.cars.isEmpty == false {
+                server.keep(data, at: server.folder().appending(path: "live.json"))
+            }
+            return true
         } catch {
-            if !Task.isCancelled { liveFailed = true }
+            if server == self.server { liveFailed = true }
+            return false
         }
     }
 
     /// The next NASCAR race weekend and its qualifying. A failure keeps what's on screen.
     func loadNascar(_ series: Series) async {
-        guard series != .imsa, let server else { return }
-        if nascar[series] == nil { nascar[series] = server.kept(series, "weekend.json") }
-        var next = nascar[series] ?? NascarWeekend()
-        // Standings outlast the schedule: in the off-season they are all there is.
-        var chase = next.chase
-        if let (data, status) = try? await server.response("chase/standings", series: series) {
-            if status == 200 { chase = try? JSONDecoder().decode(NascarChase.self, from: data) }
-            if status == 404 { chase = nil }
+        guard series != .imsa else { return }
+        _ = await once("weekend/\(series.rawValue)") { await self.fetchNascar(series) }
+    }
+
+    private func fetchNascar(_ series: Series) async -> Bool {
+        guard let server else { return false }
+        let (next, failure) = await RaceServer.nascarWeekend(series, after: nascar[series] ?? NascarWeekend()) {
+            try await server.fetch($0)
         }
-        do {
-            let (data, status) = try await server.response("schedule", series: series)
-            if status == 200 {
-                next.schedule = try JSONDecoder().decode(NascarSchedule.self, from: data)
-                next.problem = nil
-                let (body, found) = try await server.response("qualifying", series: series)
-                if found == 200 {
-                    next.qualifying = try JSONDecoder().decode(NascarQualifying.self, from: body)
-                } else if found == 404 {
-                    next.qualifying = nil
-                }
-            } else if status == 404, String(decoding: data, as: UTF8.self).contains("no upcoming race") {
-                next = NascarWeekend(problem: "No upcoming race on the schedule yet.")
-            } else {
-                next.problem = RaceServer.problem(URLError(.badServerResponse))
-            }
-        } catch {
-            if Task.isCancelled { return }
-            next.problem = error is DecodingError
-                ? "The server sent something this app can't read." : RaceServer.problem(error)
-        }
-        guard server == self.server else { return }
-        next.chase = chase
+        guard server == self.server else { return false }
         nascar[series] = next
         server.keep(next, series, "weekend.json")
         if next.problem == nil, let schedule = next.schedule {
             await updateReminders(series, with: schedule)
         }
+        return failure == nil
     }
 
     /// One poll of a NASCAR series: the running order, or the last results between sessions.
     func loadNascarTiming(_ series: Series) async {
-        guard series != .imsa, let server else { return }
-        if nascarTiming[series] == nil { nascarTiming[series] = server.kept(series, "timing.json") }
-        var next = nascarTiming[series] ?? NascarTiming()
+        guard series != .imsa else { return }
+        _ = await once("timing/\(series.rawValue)") { await self.fetchNascarTiming(series) }
+    }
+
+    private func fetchNascarTiming(_ series: Series) async -> Bool {
+        guard let server else { return false }
+        var next: NascarTiming
         do {
-            let decoder = JSONDecoder()
-            let (data, code) = try await server.response("cards/pace-rankings", series: series)
-            // 409 means nothing is running.
-            guard code == 200 || code == 409 else { throw URLError(.badServerResponse) }
-            var status: NascarStatus?
-            var order: NascarOrder?
-            var feedAge = 0.0
-            var running = true
-            if code == 200 {
-                status = try decoder.decode(NascarStatus.self, from: data)
-                order = try decoder.decode(NascarOrder.self, from: await server.data("overview", series: series))
-                if status?.final == false {
-                    let feed = try decoder.decode(NascarFeed.self, from: await server.fetch("live").0)
-                    feedAge = feed.age
-                    running = feed.isRunning(series)
-                    // A practice or qualifying that has ended gives way to the last results.
-                    if order?.mode == "practice", !running { order = nil }
-                }
-            }
-            if let status, let order {
-                next = NascarTiming(status: status, order: order, feedAge: feedAge, running: running)
-            } else {
-                let results = try decoder.decode(NascarResults.self,
-                                                 from: await server.data("results", series: series))
-                next = NascarTiming(results: results)
-            }
+            next = try await RaceServer.nascarTiming(series) { try await server.fetch($0) }
         } catch {
-            if Task.isCancelled { return }
-            next.problem = error is DecodingError
-                ? "The server sent something this app can't read." : RaceServer.problem(error)
+            next = nascarTiming[series] ?? NascarTiming()
+            next.problem = RaceServer.problem(reading: error)
         }
-        guard server == self.server else { return }
+        guard server == self.server else { return false }
         nascarTiming[series] = next
         server.keep(next, series, "timing.json")
+        return next.problem == nil
+    }
+
+    func saveNascar(_ series: Series) async {
+        guard series != .imsa, let server, downloading == nil else { return }
+        let id = "nascar/\(series.rawValue)"
+        downloading = (id, 0)
+        nascarSaveProblem[series] = nil
+        do {
+            let copy = try await NascarSaved.save(series, from: server, after: nascar[series] ?? NascarWeekend(),
+                                                  get: { try await server.fetch($0) },
+                                                  progress: { downloading = (id, $0) })
+            if server == self.server {
+                nascar[series] = copy.weekend
+                nascarTiming[series] = copy.timing
+                if copy.weekend.problem == nil, let schedule = copy.weekend.schedule {
+                    await updateReminders(series, with: schedule)
+                }
+            }
+        } catch {
+            if server == self.server { nascarSaveProblem[series] = "Save stopped. Any earlier copy is unchanged." }
+        }
+        downloading = nil
+        savedRevision += 1
+    }
+
+    func savedNascar(_ series: Series) -> NascarSaved? {
+        _ = savedRevision
+        return server?.kept(series, "saved.json")
+    }
+
+    /// Removes the saved art; the last schedule and timing seen stay, as IMSA's calendar does.
+    func removeSavedNascar(_ series: Series) {
+        guard let server else { return }
+        for name in ["saved.json", "badges"] {
+            try? FileManager.default.removeItem(at: server.nascarFile(series, name))
+        }
+        savedRevision += 1
     }
 
     func toggleNascarPin(_ number: String) {

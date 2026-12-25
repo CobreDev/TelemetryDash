@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+import UIKit
 @testable import TelemetryDash
 
 struct NascarTests {
@@ -66,5 +67,92 @@ struct NascarStalenessTests {
         let json = #"{"live":{"seriesId":"cup","polledAt":1000,"active":false},"now":41000}"#
         let feed = try JSONDecoder().decode(NascarFeed.self, from: Data(json.utf8))
         #expect(feed.age == 40 && !feed.isRunning(.cup))
+    }
+}
+
+/// Stands in for the server: a path ending decides the answer, and `down` cuts the signal there.
+private struct FakeServer {
+    var race = "Daytona 500"
+    var down: String?
+    var missing: [String] = []
+
+    func get(_ path: String) async throws -> (Data, Int) {
+        if let down, path.hasSuffix(down) { throw URLError(.notConnectedToInternet) }
+        if missing.contains(where: path.hasSuffix) { return (Data(#"{"error":"no upcoming race"}"#.utf8), 404) }
+        if path.hasSuffix(".png") {
+            let square = UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).pngData { _ in }
+            return (square, 200)
+        }
+        if path.hasSuffix("chase/standings") {
+            return (Data(#"{"title":"Chase","rows":[]}"#.utf8), 200)
+        }
+        if path.hasSuffix("schedule") {
+            return (Data(#"{"title":"Next","raceName":"\#(race)","venue":"V","sessions":[{"name":"Race","kind":"race","day":"Sun","time":"2:30 PM ET","startsAt":4102444800000,"done":false,"cancelled":false}]}"#.utf8), 200)
+        }
+        if path.hasSuffix("qualifying") { return (Data(), 404) }
+        if path.hasSuffix("pace-rankings") { return (Data(), 409) }
+        if path.hasSuffix("results") {
+            return (Data(#"{"raceName":"Last","venue":"V","date":"Nov 8","summary":"","rows":[{"position":1,"carNumber":"5","firstName":"K","lastName":"L","markers":[],"highlight":false,"start":"1","led":"0","status":"Running","points":"40"}]}"#.utf8), 200)
+        }
+        return (Data(), 500)
+    }
+}
+
+struct NascarSaveWeekendTests {
+    @MainActor private func save(_ fake: FakeServer, _ server: RaceServer, in root: URL,
+                                 after held: NascarWeekend = NascarWeekend()) async throws {
+        _ = try await NascarSaved.save(.cup, from: server, after: held, in: root,
+                                       get: fake.get, progress: { _ in })
+    }
+
+    @Test @MainActor func aFailedReplacementKeepsTheWholeEarlierCopy() async throws {
+        let server = try #require(RaceServer("save.local"))
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: root) }
+        func saved() throws -> (race: String?, pictures: Int) {
+            let weekend = try JSONDecoder().decode(
+                NascarWeekend.self, from: Data(contentsOf: server.nascarFile(.cup, "weekend.json", in: root)))
+            let info = try JSONDecoder().decode(
+                NascarSaved.self, from: Data(contentsOf: server.nascarFile(.cup, "saved.json", in: root)))
+            return (weekend.schedule?.raceName, info.pictures)
+        }
+
+        try await save(FakeServer(), server, in: root)
+        #expect(try saved() == ("Daytona 500", 1))
+
+        // The signal drops at each step in turn, including on the last picture.
+        for step in ["chase/standings", "schedule", "results", ".png"] {
+            await #expect(throws: URLError.self) {
+                try await save(FakeServer(race: "Atlanta", down: step), server, in: root)
+            }
+            #expect(try saved() == ("Daytona 500", 1))
+        }
+
+        // A picture the server no longer has is carried over from the earlier copy.
+        try await save(FakeServer(race: "Atlanta", missing: ["5.png"]), server, in: root)
+        #expect(try saved() == ("Atlanta", 1))
+    }
+
+    @Test @MainActor func aRaceStillToComeSurvivesAnEmptySchedule() async throws {
+        let held = await RaceServer.nascarWeekend(.cup, after: NascarWeekend(), get: FakeServer().get).weekend
+        let (next, failure) = await RaceServer.nascarWeekend(.cup, after: held,
+                                                             get: FakeServer(missing: ["schedule"]).get)
+        #expect(failure == nil && next.problem != nil)
+        #expect(next.schedule?.raceName == "Daytona 500" && next.checked == held.checked)
+    }
+
+    @Test @MainActor func keptLiveQualifyingSaysSo() async {
+        var held = await RaceServer.nascarWeekend(.cup, after: NascarWeekend(), get: FakeServer().get).weekend
+        held.qualifying = NascarQualifying(status: "live", title: "Q", label: "Live", pole: nil,
+                                           timed: true, rows: [], notes: [])
+        #expect(held.qualifyingLabel() == "Live")
+        #expect(held.qualifyingLabel(at: .now.addingTimeInterval(100)) == "Last seen, not live")
+    }
+
+    @Test func aCopyReadBackIsNeverLive() {
+        var timing = NascarTiming()
+        #expect(!timing.isStale(at: .now))
+        timing.cached = true
+        #expect(timing.isStale(at: .now))
     }
 }

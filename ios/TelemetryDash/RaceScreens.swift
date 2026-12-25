@@ -11,6 +11,7 @@ struct RaceSchedule: View {
                 Text("WeatherTech weekends")
                     .font(.title2.bold())
                     .accessibilityAddTraits(.isHeader)
+                SeasonAge(what: "Schedule", store: store)
                 ForEach(weekends) { weekend in
                     Button {
                         select(weekend.id)
@@ -58,6 +59,7 @@ struct WeekendDetail: View {
             .buttonStyle(.borderedProminent)
             .tint(RacePalette.action)
 
+            SeasonAge(what: "Schedule", store: store)
             offline
 
             if let problem = store.reminderProblem {
@@ -153,6 +155,7 @@ struct RaceCars: View {
                     EventHeader(label: weekend.track, title: weekend.name) {
                         Text("The entry list and spotter guide are pending.")
                             .foregroundStyle(RacePalette.quiet)
+                        SeasonAge(what: "Entry list", store: store)
                     }
                     if let archive {
                         Button("Browse \(archive.name) cars", systemImage: "car") { store.browse(archive) }
@@ -167,6 +170,7 @@ struct RaceCars: View {
                         Text(weekend.name)
                             .font(.title2.bold())
                             .accessibilityAddTraits(.isHeader)
+                        SeasonAge(what: "Entry list", store: store)
                     }
                     searchField
                     // An active class filter stays on screen so it can't silently narrow results.
