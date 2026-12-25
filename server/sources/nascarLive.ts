@@ -131,6 +131,12 @@ async function poll(): Promise<number> {
       }
     }
     const next = applySnapshot(state, snap, Date.now());
+    // A new session starts without the last one's stops and points, and asks for its own now.
+    if (state && next.key !== state.key) {
+      pits = [];
+      points = undefined;
+      extrasAt = 0;
+    }
     if (next !== state && next.updatedAt !== state?.updatedAt) lastFeedChange = dataAt = Date.now();
     state = next;
     if (Date.now() - extrasAt > EXTRAS_MS) {

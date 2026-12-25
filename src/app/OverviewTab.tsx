@@ -3,6 +3,7 @@ import { BattlesCard } from './BattlesCard';
 import { CarNumber } from './CarNumber';
 import { ChaseCard, ChaseStandingsCard } from './ChaseCard';
 import { PenaltiesCard } from './PenaltiesCard';
+import { ProjectionCard } from './ProjectionCard';
 import { RaceControlCard } from './RaceControlCard';
 import { nascarPins, usePins } from './pins';
 import { DataError } from './NoLive';
@@ -160,6 +161,7 @@ export function OverviewTab({ seriesId, showNextRace, final }: { seriesId: strin
       {/* Right column, the same 420px as off-week: race control above the Chase standings. */}
       <div className="overview-side">
         {!practice && <BattlesCard seriesId={seriesId} />}
+        {!practice && <ProjectionCard seriesId={seriesId} />}
         {!practice && <RaceControlCard seriesId={seriesId} />}
         {!practice && <PenaltiesCard seriesId={seriesId} />}
         <ChaseCard seriesId={seriesId} />

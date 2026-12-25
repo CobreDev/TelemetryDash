@@ -242,7 +242,6 @@ export function imsaPreview(event: ImsaEvent, { entries, previous }: {
     notes: [
       ...(entries?.length && event.entryRevision ? [`Entries are from IMSA’s pre-event list of ${shortDay(event.entryRevision)}.`] : []),
       ...(winners.length ? [] : ['No earlier winners for this event are available here.']),
-      'IMSA points standings aren’t available here.',
     ],
   };
 }

@@ -21,6 +21,7 @@ import { ReplayTab } from './ReplayTab';
 import { SeriesStripes } from './SeriesStripes';
 import { MyDriversTab } from './MyDriversTab';
 import { load, store } from './storage';
+import { StandingsTab } from './StandingsTab';
 import { StrategyTab } from './StrategyTab';
 import { bodyFromUrl, useBigScreen } from './useBigScreen';
 import { LiveContext, useSeriesApi } from './useApi';
@@ -42,6 +43,7 @@ const TABS = [
   { id: 'fuel', label: 'Fuel' },
   { id: 'compare', label: 'Compare' },
   { id: 'rankings', label: 'Rankings' },
+  { id: 'standings', label: 'Standings' },
   { id: 'chase', label: 'Chase' },
   { id: 'preview', label: 'Next race' },
   { id: 'recap', label: 'Recap' },
@@ -175,6 +177,7 @@ function Dashboard({ status, bodySwitch, exitBig }: { status: LiveState; bodySwi
         {tab === 'fuel' && <FuelTab seriesId={seriesId} />}
         {tab === 'compare' && <CompareTab seriesId={seriesId} key={seriesId} />}
         {tab === 'rankings' && <RankingsTab seriesId={seriesId} />}
+        {tab === 'standings' && <StandingsTab seriesId={seriesId} key={seriesId} />}
         {tab === 'chase' && <ChaseTab seriesId={seriesId} key={seriesId} />}
         {tab === 'preview' && <RacePreviewView seriesId={seriesId} />}
         {tab === 'recap' && <RaceRecapView seriesId={seriesId} />}
