@@ -130,10 +130,10 @@ struct ClassBattle: View {
 
     var body: some View {
         VStack(spacing: 2) {
-            rival("Ahead", battle.ahead, none: "No car ahead in class")
+            rival("Ahead", battle.ahead, none: "Leads the class")
             BattleRow(title: "This car", number: car.number, raceClass: car.classId, name: driver,
                       value: position.map { "P\($0)" } ?? "—", stale: stale, highlighted: true)
-            rival("Behind", battle.behind, none: "No car behind in class")
+            rival("Behind", battle.behind, none: "No car behind")
         }
     }
 
@@ -280,12 +280,12 @@ struct StintTimeline: View {
                 Text("Stint \(blocks.first?.number ?? 1)")
                 Spacer(minLength: 8)
                 if let last = blocks.last {
-                    Text(last.current ? stale ? "At last update" : "Now" : "Stint \(last.number)")
+                    Text(last.current && !stale ? "Now" : "Stint \(last.number)")
                 }
             }
             .font(.tower(.caption, .heavy))
             if blocks.contains(where: { $0.seconds == nil }) {
-                Text("Hatched: length not known, so its width doesn't show time.").font(.caption)
+                Text("Hatched: length not known, not to scale.").font(.caption)
             }
         }
         .foregroundStyle(RacePalette.quiet)

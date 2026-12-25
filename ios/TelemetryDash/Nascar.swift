@@ -108,7 +108,7 @@ struct NascarStatus: Codable {
         case "red": "Red flag"
         case "white": "White flag"
         case "checkered": "Checkered flag"
-        case "stage-green", "stage-yellow": "Stage complete"
+        case "stage-green", "stage-yellow": "End of stage"
         default: "No flag"
         }
     }
@@ -218,6 +218,9 @@ struct NascarWeekend: Codable {
     /// When the schedule and qualifying, and the standings, were last fetched.
     var checked: Date?
     var chaseChecked: Date?
+
+    /// The last read failed. Between seasons "no upcoming race" is an answer, not a failure.
+    var unreachable: Bool { problem.map { !$0.hasPrefix("No upcoming race") } ?? false }
 
     /// A kept copy of a live session is no longer live.
     func qualifyingLabel(at now: Date = .now) -> String? {

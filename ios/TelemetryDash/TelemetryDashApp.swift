@@ -357,7 +357,7 @@ final class RaceStore {
         let held = conditions[series]
         var parts: [String] = []
         if let asOf = held?.weatherAsOf {
-            parts.append("track weather from \(asOf.formatted(date: .abbreviated, time: .shortened))")
+            parts.append("track weather from \(Stamp.text(asOf))")
         }
         if held?.watch != nil { parts.append("where to watch") }
         if live?.live?.cars.isEmpty == false { parts.append("the last live timing") }
@@ -382,7 +382,7 @@ final class RaceStore {
                 }
             }
         } catch {
-            if server == self.server { nascarSaveProblem[series] = "Save stopped. Any earlier copy is unchanged." }
+            if server == self.server { nascarSaveProblem[series] = "Save stopped. Earlier copy kept." }
         }
         downloading = nil
         savedRevision += 1
@@ -431,12 +431,12 @@ final class RaceStore {
             if try await GuideDownload.save(for: weekend.id, from: server, progress: { [weak self] value in
                 self?.downloading = (weekend.id, value)
             }) == nil {
-                if server == self.server { downloadProblem = "The server has no spotter guide to save yet." }
+                if server == self.server { downloadProblem = "No spotter guide to save yet." }
             } else {
                 defaults.set(true, forKey: key)
             }
         } catch {
-            if server == self.server { downloadProblem = "Save stopped. Any earlier copy is unchanged." }
+            if server == self.server { downloadProblem = "Save stopped. Earlier copy kept." }
         }
         downloading = nil
         GuideAssets.clearCache()
@@ -700,36 +700,14 @@ struct RaceDashboard: View {
         }
         .sheet(isPresented: $showsSettings) {
             NavigationStack {
-                Form {
-                    Section("TelemetryDash server") {
-                        TextField("192.168.1.20:8080", text: $address)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .keyboardType(.URL)
-                            .submitLabel(.go)
-                            .onSubmit { connect() }
-                            .accessibilityLabel("Server address")
-                        Button("Test connection") { connect() }
-                        if let status = store.serverStatus {
-                            Text(status).font(.footnote)
+                SettingsScreen(store: store, address: $address, connect: connect)
+                    .navigationTitle("Settings")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showsSettings = false }
                         }
                     }
-                    if store.server == nil {
-                        Section("Timing demo") {
-                            Toggle("Simulated connection", isOn: $store.timingConnected)
-                        }
-                    }
-                    Section("IMSA Radio") {
-                        Link("Open official player", destination: URL(string: "https://www.imsa.com/imsa-radio")!)
-                    }
-                }
-                .navigationTitle("Settings")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { showsSettings = false }
-                    }
-                }
             }
             .tint(RacePalette.critical)
         }
@@ -742,5 +720,53 @@ struct RaceDashboard: View {
     private func openSettings() {
         address = store.serverAddress
         showsSettings = true
+    }
+}
+
+private struct SettingsScreen: View {
+    @Bindable var store: RaceStore
+    @Binding var address: String
+    let connect: () -> Void
+
+    var body: some View {
+        RaceScroll(spacing: 8) {
+            PageHeading("TelemetryDash server")
+            TextField("192.168.1.20:8080", text: $address)
+                .font(.title3.monospacedDigit())
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.URL)
+                .submitLabel(.go)
+                .onSubmit(connect)
+                .accessibilityLabel("Server address")
+                .padding(.leading, 17)
+                .padding(.trailing, 12)
+                .frame(minHeight: 52)
+                .panel(edge: RacePalette.line)
+            Button(action: connect) {
+                Text("Connect")
+                    .font(.tower(.headline, .bold))
+                    .frame(maxWidth: .infinity, minHeight: 36)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(RacePalette.action)
+            if let status = store.serverStatus {
+                Label(status, systemImage: status.hasPrefix("Connected") ? "checkmark.circle.fill"
+                        : status == "Connecting…" ? "arrow.triangle.2.circlepath" : "exclamationmark.triangle.fill")
+                    .font(.footnote)
+            }
+            if store.server == nil {
+                PageHeading("Timing demo")
+                Toggle("Simulated connection", isOn: $store.timingConnected)
+                    .padding(.leading, 17)
+                    .padding(.trailing, 12)
+                    .padding(.vertical, 10)
+                    .panel(edge: RacePalette.line)
+            }
+            Text("Timing data from public NASCAR feeds; unofficial")
+                .font(.footnote)
+                .foregroundStyle(RacePalette.quiet)
+                .padding(.top, 12)
+        }
     }
 }

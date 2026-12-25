@@ -52,6 +52,8 @@ struct RaceWeekend: Identifiable {
     var frequency: String?
     /// The end of the last day at the track.
     var ends: Date = .distantPast
+    /// The first day at the track.
+    var starts: Date = .distantPast
 
     func cars(matching query: String, raceClass: RaceClass? = nil) -> [CarEntry] {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -106,6 +108,7 @@ enum WeekendFixtures {
         var trackCalendar = Calendar(identifier: .gregorian)
         trackCalendar.timeZone = trackTimeZone
         let sebringRaceDay = trackCalendar.date(from: DateComponents(year: 2027, month: 3, day: 20))!
+        let sebringStart = trackCalendar.date(from: DateComponents(year: 2027, month: 3, day: 17, hour: 12))!
 
         return [
             RaceWeekend(
@@ -122,7 +125,8 @@ enum WeekendFixtures {
                 entries: daytona.entries.sorted(by: CarEntry.listOrder),
                 guide: daytona.guideUrl,
                 frequency: "107.9 FM",
-                ends: trackCalendar.date(from: DateComponents(year: 2026, month: 1, day: 26))!
+                ends: trackCalendar.date(from: DateComponents(year: 2026, month: 1, day: 26))!,
+                starts: daytona.sessions.map(\.startsAt).min() ?? .distantPast
             ),
             RaceWeekend(
                 id: "sebring-2027",
@@ -138,7 +142,8 @@ enum WeekendFixtures {
                 entries: [],
                 guide: nil,
                 frequency: "100.9 FM",
-                ends: trackCalendar.date(from: DateComponents(year: 2027, month: 3, day: 21))!
+                ends: trackCalendar.date(from: DateComponents(year: 2027, month: 3, day: 21))!,
+                starts: sebringStart
             )
         ]
     }
@@ -206,7 +211,8 @@ struct Season {
                 sessions: sessions,
                 entries: event.entries.compactMap(\.value).sorted(by: CarEntry.listOrder),
                 guide: nil, frequency: event.frequency,
-                ends: last.addingTimeInterval(24 * 3600)
+                ends: last.addingTimeInterval(24 * 3600),
+                starts: first
             )
         }
     }

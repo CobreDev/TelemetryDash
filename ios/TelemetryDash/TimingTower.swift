@@ -121,7 +121,8 @@ struct ScoreHeader<Extra: View>: View {
                         }
                     }
                 }
-                extra
+                // The panel is dark in both themes, so adaptive colors in it must be too.
+                extra.environment(\.colorScheme, .dark)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -142,7 +143,7 @@ struct ScoreHeader<Extra: View>: View {
             Label(band.uppercased(), systemImage: stale ? "wifi.slash" : symbol)
                 .font(.tower(.subheadline, .black))
             if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
-            Text(label.uppercased()).font(.tower(.caption, .heavy))
+            if !label.isEmpty { Text(label.uppercased()).font(.tower(.caption, .heavy)) }
         }
         .foregroundStyle(ink)
         .padding(.horizontal, flag == .checkered && !stale ? 8 : 0)
@@ -287,6 +288,10 @@ struct TowerRow<Plate: View, Pin: View>: View {
     @ViewBuilder let pin: Pin
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Counts position changes seen while this row was up, and whether the last was a gain.
+    @State private var moves = 0
+    @State private var gained = false
     @ScaledMetric(relativeTo: .title2) private var positionWidth: CGFloat = 34
     @ScaledMetric(relativeTo: .headline) private var plateWidth: CGFloat = 46
     @ScaledMetric(relativeTo: .title2) private var valueWidth: CGFloat = 82
@@ -316,6 +321,20 @@ struct TowerRow<Plate: View, Pin: View>: View {
             if pinned { RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.55), lineWidth: 1.5) }
         }
         .shadow(color: .black.opacity(pinned ? 0.25 : 0), radius: 5, y: 3)
+        .keyframeAnimator(initialValue: 0.0, trigger: moves) { row, strength in
+            row.overlay {
+                (gained ? TowerFlag.green.fill : TowerFlag.red.fill).opacity(strength).allowsHitTesting(false)
+            }
+        } keyframes: { _ in
+            LinearKeyframe(0.3, duration: 0.2)
+            LinearKeyframe(0.3, duration: 0.8)
+            LinearKeyframe(0, duration: 0.8)
+        }
+        .onChange(of: position) { old, new in
+            guard !reduceMotion, !stale, let before = Int(old), let after = Int(new) else { return }
+            gained = after < before
+            moves += 1
+        }
         .padding(.bottom, pinned ? 5 : 2)
     }
 

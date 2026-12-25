@@ -9,20 +9,14 @@ struct NascarScheduleScreen: View {
     var body: some View {
         RaceBrowser(title: "Schedule", series: $store.series, path: $store.nascarPath,
                     openSettings: openSettings) { mode, select in
-            RaceScroll {
+            RaceScroll(spacing: 8, margin: 10) {
                 if let schedule = weekend?.schedule {
                     content(schedule, mode: mode, select: select)
                 } else if store.server == nil {
-                    ContentUnavailableView("No server", systemImage: "network.slash",
-                                           description: Text("Add your server in Settings to see NASCAR."))
+                    EmptyPanel(title: "No server", symbol: "network.slash",
+                               message: "Add your server in Settings to see NASCAR.")
                 } else if let problem = weekend?.problem {
-                    ContentUnavailableView("No schedule", systemImage: "calendar", description: Text(problem))
-                    if let checked = weekend?.checked {
-                        AgeNote(what: "Schedule", date: checked)
-                    }
-                    chaseRow(mode: mode, select: select)
-                    ConditionsRows(store: store, path: store.nascarPath, mode: mode, select: select)
-                    NascarOfflineSection(store: store)
+                    empty(problem, mode: mode, select: select)
                 } else {
                     ProgressView("Loading…").frame(maxWidth: .infinity)
                 }
@@ -37,94 +31,139 @@ struct NascarScheduleScreen: View {
             } else if selected == "watch" {
                 WatchScreen(store: store)
             } else if selected == "chase", let chase = weekend?.chase {
-                ChaseList(chase: chase, checked: weekend?.chaseChecked, failed: weekend?.problem != nil)
+                ChaseList(chase: chase, checked: weekend?.chaseChecked, failed: weekend?.unreachable == true,
+                          store: store)
             } else if let qualifying = weekend?.qualifying {
                 QualifyingList(qualifying: qualifying, label: weekend?.qualifyingLabel() ?? qualifying.label,
-                               checked: weekend?.checked, failed: weekend?.problem != nil)
+                               checked: weekend?.checked, failed: weekend?.problem != nil, store: store)
             } else {
                 ContentUnavailableView("Qualifying not posted", systemImage: "stopwatch")
             }
         }
     }
 
+    /// No schedule: between seasons, or the server couldn't be read.
+    @ViewBuilder private func empty(_ problem: String, mode: RacePaneLayout.Mode,
+                                    select: @escaping (String) -> Void) -> some View {
+        let offSeason = problem.hasPrefix("No upcoming race")
+        EmptyPanel(title: offSeason ? "No upcoming race" : "No schedule", symbol: "calendar",
+                   message: offSeason ? nil : problem)
+        if offSeason {
+            LastWinner(store: store)
+        }
+        if let checked = weekend?.checked {
+            AgeNote(what: "Schedule", date: checked, failed: !offSeason)
+        }
+        chaseRow(mode: mode, select: select)
+        ConditionsRows(store: store, path: store.nascarPath, mode: mode, select: select, hidesMissing: offSeason)
+        // Between seasons only a copy already saved is worth a section.
+        if !offSeason || store.savedNascar(store.series) != nil {
+            NascarOfflineSection(store: store)
+        }
+    }
+
     @ViewBuilder private func chaseRow(mode: RacePaneLayout.Mode, select: @escaping (String) -> Void) -> some View {
         if let chase = weekend?.chase {
-            Button {
-                select("chase")
-            } label: {
-                RaceRow {
-                    Text(chase.title).font(.headline)
-                    if let leader = chase.rows.first {
-                        Text("Leader: #\(leader.carNumber) \(leader.lastName), \(leader.points) pts")
-                            .font(.subheadline)
-                            .foregroundStyle(RacePalette.quiet)
+            LinkPanel(edge: TowerFlag.amber, open: store.nascarPath.last == "chase" && mode != .single,
+                      action: { select("chase") }) {
+                Text(chase.title).font(.tower(.headline, .bold))
+                if let leader = chase.rows.first {
+                    HStack(spacing: 8) {
+                        ArtPlate(number: leader.carNumber, store: store)
+                        Text("Leader: \(leader.lastName), \(leader.points) pts")
+                            .font(.tower(.subheadline, .semibold))
+                            .monospacedDigit()
                     }
-                    AgeNote(what: "Standings", date: weekend?.chaseChecked)
                 }
+                AgeNote(what: "Standings", date: weekend?.chaseChecked)
             }
-            .buttonStyle(.plain)
-            .openRow(store.nascarPath.last == "chase", in: mode)
-            Divider()
         }
     }
 
     @ViewBuilder private func content(_ schedule: NascarSchedule, mode: RacePaneLayout.Mode,
                                       select: @escaping (String) -> Void) -> some View {
-        EventHeader(label: schedule.title, title: schedule.raceName) {
-            Text(schedule.venue).foregroundStyle(RacePalette.quiet)
-            if let tv = schedule.tv {
-                Label("TV: \(tv.name)", systemImage: "tv").font(.subheadline)
-            }
-            if let radio = schedule.radio {
-                Label("Radio: \(radio)", systemImage: "radio").font(.subheadline)
-            }
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            let start = schedule.nextStart(after: context.date)
+            let countdown = start.flatMap { Countdown(to: $0, from: context.date) }
+            ScoreHeader(label: store.series.title, title: schedule.raceName, band: schedule.title,
+                        symbol: "calendar", figure: countdown?.figure,
+                        figureLabel: start.flatMap { countdown?.label($0.name) },
+                        details: [schedule.venue, schedule.tv.map { "TV: \($0.name)" },
+                                  schedule.radio.map { "Radio: \($0)" }].compactMap { $0 })
         }
-        if let problem = weekend?.problem {
-            Label(problem, systemImage: "wifi.slash").font(.subheadline)
-        }
-        AgeNote(what: "Schedule", date: weekend?.checked, failed: weekend?.problem != nil)
+        let problem = weekend?.problem
+        AgeNote(what: "Schedule", date: weekend?.checked, failed: problem != nil, reason: problem)
         if let problem = store.reminderProblem {
             Text(problem).font(.subheadline)
         }
-        if let qualifying = weekend?.qualifying {
-            Button {
-                select("qualifying")
-            } label: {
-                RaceRow {
-                    Text(qualifying.title).font(.headline)
-                    Text(qualifying.pole ?? weekend?.qualifyingLabel() ?? qualifying.label)
-                        .font(.subheadline)
-                        .foregroundStyle(RacePalette.quiet)
+        PageHeading("On track")
+        ForEach(days(schedule), id: \.day) { day in
+            Text(day.day.uppercased())
+                .font(.tower(.footnote, .heavy))
+                .foregroundStyle(RacePalette.quiet)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, 4)
+            VStack(spacing: 2) {
+                ForEach(day.sessions, id: \.id) { id, session in
+                    row(id, session, race: schedule.raceName)
                 }
             }
-            .buttonStyle(.plain)
-            .openRow(store.nascarPath.last == "qualifying", in: mode)
-            Divider()
+        }
+        if let qualifying = weekend?.qualifying {
+            LinkPanel(edge: RacePalette.line, open: store.nascarPath.last == "qualifying" && mode != .single,
+                      action: { select("qualifying") }) {
+                Text(qualifying.title).font(.tower(.headline, .bold))
+                Text(qualifying.pole ?? weekend?.qualifyingLabel() ?? qualifying.label)
+                    .font(.tower(.subheadline, .semibold))
+                    .foregroundStyle(RacePalette.quiet)
+            }
+            .padding(.top, 8)
         }
         chaseRow(mode: mode, select: select)
         ConditionsRows(store: store, path: store.nascarPath, mode: mode, select: select)
         NascarOfflineSection(store: store)
-        Text("On track").font(.headline).accessibilityAddTraits(.isHeader)
-        ForEach(schedule.reminders(for: store.series), id: \.id) { id, session in
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(session.name).font(.headline)
-                    Text("\(session.day) · \(session.hasTime ? session.time : "Time TBA")\(session.cancelled ? " · Cancelled" : session.done ? " · Done" : "")")
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(RacePalette.quiet)
-                    if let watch = session.watch {
-                        Label("TV: \(watch)", systemImage: "tv").font(.subheadline)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                Spacer(minLength: 0)
-                if !session.cancelled, session.hasTime, session.date.timeIntervalSinceNow > 15 * 60 {
-                    ReminderButton(name: session.name, on: store.reminders.contains(id)) {
-                        Task { await store.toggleReminder(id, session: session, race: schedule.raceName) }
-                    }
+    }
+
+    private func days(_ schedule: NascarSchedule)
+        -> [(day: String, sessions: [(id: String, session: NascarSchedule.Session)])] {
+        var days: [(day: String, sessions: [(id: String, session: NascarSchedule.Session)])] = []
+        for entry in schedule.reminders(for: store.series) {
+            if days.last?.day == entry.session.day {
+                days[days.count - 1].sessions.append(entry)
+            } else {
+                days.append((entry.session.day, [entry]))
+            }
+        }
+        return days
+    }
+
+    private func row(_ id: String, _ session: NascarSchedule.Session, race: String) -> some View {
+        let state = session.cancelled ? "Cancelled" : session.done ? "Final" : nil
+        let time = session.hasTime ? session.time.replacingOccurrences(of: " ET", with: "") : "TBA"
+        let spoken = [session.name, state, session.day, session.hasTime ? session.time : "Time TBA",
+                      session.watch.map { "TV: \($0)" }].compactMap { $0 }.joined(separator: ", ")
+        return SessionRow(time: time, zone: session.hasTime ? "ET" : "", name: session.name, state: state,
+                          watch: session.watch, race: session.kind == "race", spoken: spoken) {
+            if !session.cancelled, session.hasTime, session.date.timeIntervalSinceNow > 15 * 60 {
+                ReminderButton(name: session.name, on: store.reminders.contains(id)) {
+                    Task { await store.toggleReminder(id, session: session, race: race) }
                 }
             }
-            Divider()
+        }
+    }
+}
+
+/// The winner of the last race the server sent results for.
+struct LastWinner: View {
+    let store: RaceStore
+
+    var body: some View {
+        let timing = store.nascarTiming[store.series]
+        if let results = timing?.results, let winner = results.rows.first(where: { $0.position == 1 }) {
+            WinnerPanel(winner: winner, race: results.raceName, date: results.date,
+                        old: timing?.problem != nil || timing?.cached == true, store: store)
+        } else {
+            NoteLine("Last winner: Not known")
         }
     }
 }
@@ -134,33 +173,25 @@ private struct QualifyingList: View {
     let label: String
     let checked: Date?
     let failed: Bool
+    let store: RaceStore
 
     var body: some View {
-        RaceScroll {
-            EventHeader(label: label, title: qualifying.title) {
+        RaceScroll(spacing: 8, margin: 10) {
+            ScoreHeader(label: "", title: qualifying.title, band: label, symbol: "stopwatch", stale: failed,
+                        details: [qualifying.pole].compactMap { $0 }) {
                 AgeNote(what: "Qualifying", date: checked, failed: failed)
-                if let pole = qualifying.pole {
-                    Text(pole).font(.subheadline)
-                }
             }
-            ForEach(qualifying.rows) { row in
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text("\(row.position)")
-                        .font(.headline.monospacedDigit())
-                        .frame(minWidth: 28, alignment: .trailing)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("#\(row.carNumber) \(row.name)").font(.headline)
-                        if qualifying.timed {
-                            Text("\(row.time) · \(row.speed) mph · \(row.gap)")
-                                .font(.subheadline.monospacedDigit())
-                                .foregroundStyle(RacePalette.quiet)
-                        }
-                        if row.highlight { ChaseBadge() }
-                    }
-                    Spacer(minLength: 0)
+            VStack(spacing: 2) {
+                ForEach(qualifying.rows) { row in
+                    let detail = [qualifying.timed ? "\(row.speed) mph" : nil, row.highlight ? "Chase" : nil]
+                        .compactMap { $0 }.joined(separator: " · ")
+                    let spoken = ["Position \(row.position)", "car \(row.carNumber)", row.name,
+                                  qualifying.timed ? "\(row.time), \(row.speed) miles per hour, gap \(row.gap)" : nil,
+                                  row.highlight ? "in the Chase" : nil].compactMap { $0 }.joined(separator: ", ")
+                    StandingRow(position: row.position, number: row.carNumber, name: row.name, chase: row.highlight,
+                                detail: detail, value: qualifying.timed ? row.time : "",
+                                caption: qualifying.timed ? row.gap : "", label: spoken, store: store)
                 }
-                .accessibilityElement(children: .combine)
-                Divider()
             }
             ForEach(qualifying.notes, id: \.self) { note in
                 Text(note).font(.caption).foregroundStyle(RacePalette.quiet)

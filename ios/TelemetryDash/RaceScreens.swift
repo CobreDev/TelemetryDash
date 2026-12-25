@@ -7,24 +7,31 @@ struct RaceSchedule: View {
 
     var body: some View {
         RaceBrowser(title: "Schedule", series: $store.series, path: $store.schedulePath, openSettings: openSettings) { mode, select in
-            RaceScroll {
-                ConditionsRows(store: store, path: store.schedulePath, mode: mode, select: select)
-                Text("WeatherTech weekends")
-                    .font(.title2.bold())
-                    .accessibilityAddTraits(.isHeader)
-                SeasonAge(what: "Schedule", store: store)
-                ForEach(weekends) { weekend in
+            RaceScroll(spacing: 10, margin: 10) {
+                let next = store.upcoming()
+                if let next {
                     Button {
-                        select(weekend.id)
+                        select(next.id)
                     } label: {
-                        RaceRow {
-                            Text(weekend.name).font(.headline)
-                            Text(weekend.dates).font(.subheadline).foregroundStyle(RacePalette.quiet)
-                        }
+                        WeekendHeader(weekend: next, next: true)
+                            .accessibilityElement(children: .combine)
                     }
                     .buttonStyle(.plain)
-                    .openRow(store.schedulePath.last == weekend.id, in: mode)
-                    Divider()
+                    .accessibilityAddTraits(store.schedulePath.last == next.id && mode != .single ? .isSelected : [])
+                } else {
+                    EmptyPanel(title: "No upcoming race", symbol: "calendar")
+                }
+                ConditionsRows(store: store, path: store.schedulePath, mode: mode, select: select)
+                PageHeading("Season")
+                SeasonAge(what: "Schedule", store: store)
+                VStack(spacing: 0) {
+                    ForEach(weekends) { weekend in
+                        SeasonRow(weekend: weekend, next: weekend.id == next?.id,
+                                  first: weekend.id == weekends.first?.id, last: weekend.id == weekends.last?.id,
+                                  open: store.schedulePath.last == weekend.id && mode != .single) {
+                            select(weekend.id)
+                        }
+                    }
                 }
             }
             .refreshable {
@@ -45,6 +52,116 @@ struct RaceSchedule: View {
     }
 }
 
+/// A weekend's scoreboard: how long until it starts, or that it is over.
+struct WeekendHeader: View {
+    let weekend: RaceWeekend
+    var label = ""
+    /// The server can't be reached, so this is from the last calendar read.
+    var offline = false
+    /// This is the season's next event, not just one still to come.
+    var next = false
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            let start = weekend.nextStart(after: context.date)
+            let countdown = start.flatMap { Countdown(to: $0, from: context.date) }
+            let over = weekend.ends <= context.date
+            ScoreHeader(label: label, title: weekend.name, flag: over ? .checkered : .none,
+                        band: offline ? "Can't reach your server"
+                            : over ? "Final" : countdown == nil ? "Race weekend" : next ? "Next event" : "Upcoming",
+                        symbol: "calendar", stale: offline,
+                        figure: countdown?.figure,
+                        figureLabel: start.flatMap { countdown?.label($0.name) },
+                        details: [weekend.dates, weekend.track])
+        }
+    }
+}
+
+/// One weekend on the season's timeline.
+private struct SeasonRow: View {
+    let weekend: RaceWeekend
+    let next: Bool
+    let first: Bool
+    let last: Bool
+    let open: Bool
+    let select: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .title2) private var dateWidth: CGFloat = 46
+
+    var body: some View {
+        let past = weekend.ends <= .now
+        let large = dynamicTypeSize.isAccessibilitySize
+        let layout = large
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 10))
+        Button(action: select) {
+            layout {
+                date
+                    .frame(width: large ? nil : dateWidth, alignment: .leading)
+                if !large {
+                    // The season's line, with a dot for this weekend.
+                    VStack(spacing: 0) {
+                        Rectangle().fill(first ? .clear : RacePalette.line).frame(width: 2)
+                        Circle()
+                            .fill(next ? RacePalette.action : past ? RacePalette.quiet : RacePalette.background)
+                            .strokeBorder(next ? RacePalette.action : RacePalette.quiet, lineWidth: 2)
+                            .frame(width: next ? 14 : 10, height: next ? 14 : 10)
+                        Rectangle().fill(last ? .clear : RacePalette.line).frame(width: 2)
+                    }
+                    .frame(width: 14)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    if next || past {
+                        Text(next ? "NEXT" : "FINAL")
+                            .font(.tower(.caption, .heavy))
+                            .foregroundStyle(next ? RacePalette.critical : RacePalette.quiet)
+                    }
+                    Text(weekend.name)
+                        .font(.tower(next ? .title3 : .headline, next ? .black : .bold))
+                        .foregroundStyle(past ? RacePalette.quiet : .primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(weekend.dates).font(.tower(.footnote, .medium)).foregroundStyle(RacePalette.quiet)
+                }
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if !large {
+                    Image(systemName: "chevron.forward").font(.caption.bold())
+                        .foregroundStyle(RacePalette.quiet)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.top, large ? 14 : 0)
+            .frame(minHeight: 56)
+            .fixedSize(horizontal: false, vertical: true)
+            .background(open ? RacePalette.line.opacity(0.5) : .clear, in: .rect(cornerRadius: 6))
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel([next ? "Next" : past ? "Final" : nil, weekend.name, weekend.dates]
+                .compactMap { $0 }.joined(separator: ", "))
+            .accessibilityAddTraits(.isButton)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(open ? .isSelected : [])
+    }
+
+    private var date: some View {
+        var month = Date.FormatStyle.dateTime.month(.abbreviated)
+        var day = Date.FormatStyle.dateTime.day()
+        month.timeZone = weekend.timeZone
+        day.timeZone = weekend.timeZone
+        // Side by side at large text, so the date reads as the heading of the row below it.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: -3))
+        return layout {
+            Text(weekend.starts.formatted(month).uppercased())
+                .font(.tower(.caption, .heavy))
+                .foregroundStyle(RacePalette.quiet)
+            Text(weekend.starts.formatted(day)).font(.tower(.title2, .black)).monospacedDigit()
+        }
+    }
+}
+
 struct WeekendDetail: View {
     let weekend: RaceWeekend
     let store: RaceStore
@@ -53,17 +170,12 @@ struct WeekendDetail: View {
     var body: some View {
         let conditions = store.conditions[.imsa]
         let coverage = conditions?.watch?.events.first { $0.eventId == weekend.id }
-        RaceScroll {
-            EventHeader(label: weekend.track, title: weekend.name) {
-                Text(weekend.dates).foregroundStyle(RacePalette.quiet)
-                if let zone = weekend.timeZone.localizedName(for: .generic, locale: .current) {
-                    Label(zone, systemImage: "clock").font(.subheadline).foregroundStyle(RacePalette.quiet)
-                }
-            }
+        RaceScroll(spacing: 8, margin: 10) {
+            WeekendHeader(weekend: weekend, next: weekend.id == store.upcoming()?.id)
 
             Button(action: browse) {
                 Label("Browse cars", systemImage: "car")
-                    .font(.headline)
+                    .font(.tower(.headline, .bold))
                     .frame(minHeight: 36)
                     .frame(maxWidth: .infinity)
             }
@@ -73,46 +185,29 @@ struct WeekendDetail: View {
             SeasonAge(what: "Schedule", store: store)
             offline
 
+            PageHeading("On track")
             if let problem = store.reminderProblem {
                 Text(problem).font(.subheadline)
             }
-            Text("On track").font(.headline).accessibilityAddTraits(.isHeader)
             if weekend.sessions.isEmpty {
-                Text("Session times are not published yet.").foregroundStyle(RacePalette.quiet)
+                Text("Session times TBA").foregroundStyle(RacePalette.quiet)
             }
-            ForEach(weekend.sessions) { session in
-                HStack {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(session.name).font(.headline)
-                        Text(weekend.trackDate(session))
-                            .font(.subheadline.monospacedDigit())
-                            .foregroundStyle(RacePalette.quiet)
-                        if let watch = coverage?.watch(for: session.name,
-                                                       at: session.hasPublishedTime ? session.date : nil) {
-                            Label("TV: \(watch)", systemImage: "tv").font(.subheadline)
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
-                    Spacer(minLength: 0)
-                    if session.hasPublishedTime, session.date.timeIntervalSinceNow > 15 * 60 {
-                        ReminderButton(name: session.name,
-                                       on: store.reminders.contains("\(weekend.id)/\(session.id)")) {
-                            Task { await store.toggleReminder(session, in: weekend) }
-                        }
+            ForEach(weekend.days(), id: \.day) { day in
+                Text(day.day.uppercased())
+                    .font(.tower(.footnote, .heavy))
+                    .foregroundStyle(RacePalette.quiet)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.top, 4)
+                VStack(spacing: 2) {
+                    ForEach(day.sessions) { session in
+                        row(session, watch: coverage?.watch(for: session.name,
+                                                            at: session.hasPublishedTime ? session.date : nil))
                     }
                 }
-                Divider()
             }
-            if let coverage {
-                Text("Coverage").font(.headline).accessibilityAddTraits(.isHeader)
-                ForEach(Array(coverage.broadcasts.enumerated()), id: \.offset) { _, show in
-                    Text([show.title, show.when, show.watch].filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.subheadline)
-                }
-                if let note = coverage.note {
-                    Text(note).font(.caption).foregroundStyle(RacePalette.quiet)
-                }
-                AgeNote(what: "Coverage", date: conditions?.watchChecked, failed: conditions?.watchFailed == true)
+            // Pre-race and broadcast windows are on Where to watch; this dates the TV lines above.
+            if coverage != nil {
+                AgeNote(what: "TV listings", date: conditions?.watchChecked, failed: conditions?.watchFailed == true)
             }
             Link(destination: weekend.source) {
                 Label(weekend.sourceTitle, systemImage: "arrow.up.right")
@@ -121,38 +216,64 @@ struct WeekendDetail: View {
         }
     }
 
-    @ViewBuilder private var offline: some View {
-        Text("Offline").font(.headline).accessibilityAddTraits(.isHeader)
-        if store.server == nil {
-            Text("Add your server in Settings to save this weekend's car art and guide.")
-                .font(.subheadline)
-                .foregroundStyle(RacePalette.quiet)
-        } else if let downloading = store.downloading, downloading.weekend == weekend.id {
-            ProgressView("Saving…", value: downloading.progress)
-        } else {
-            if let saved = store.saved(weekend) {
-                Text("Saved \(saved.savedAt.formatted(date: .abbreviated, time: .shortened)): schedule, entry list, "
-                     + "\(saved.pictures) pictures\(saved.hasPDF ? " and the PDF" : "") from the \(saved.label) guide, "
-                     + ByteCountFormatter.string(fromByteCount: Int64(saved.bytes), countStyle: .file) + ".")
-                    .font(.subheadline)
-                    .foregroundStyle(RacePalette.quiet)
-                if let kept = store.keptAlso(.imsa) {
-                    Text(kept).font(.subheadline).foregroundStyle(RacePalette.quiet)
+    private func row(_ session: RaceSession, watch: String?) -> some View {
+        let time = weekend.trackTime(session)
+        let state = weekend.ends <= .now ? "Final" : nil
+        let spoken = [session.name, state, weekend.trackDate(session), watch.map { "TV: \($0)" }]
+            .compactMap { $0 }.joined(separator: ", ")
+        return SessionRow(time: time.time, zone: time.zone, name: session.name, state: state, watch: watch,
+                          race: session.isRace, spoken: spoken) {
+            if session.hasPublishedTime, session.date.timeIntervalSinceNow > 15 * 60 {
+                ReminderButton(name: session.name, on: store.reminders.contains("\(weekend.id)/\(session.id)")) {
+                    Task { await store.toggleReminder(session, in: weekend) }
                 }
-                Button("Remove saved files", systemImage: "trash") { store.removeSaved(weekend) }
-                    .frame(minHeight: 44)
-                    .disabled(store.downloading != nil)
-            }
-            Button(store.saved(weekend) == nil ? "Save weekend" : "Update saved copy",
-                   systemImage: "arrow.down.circle") {
-                Task { await store.save(weekend) }
-            }
-            .frame(minHeight: 44)
-            .disabled(store.downloading != nil)
-            if let problem = store.downloadProblem {
-                Text(problem).font(.subheadline)
             }
         }
+    }
+
+    @ViewBuilder private var offline: some View {
+        PageHeading("For no signal")
+        VStack(alignment: .leading, spacing: 4) {
+            if store.server == nil {
+                Text("Add your server in Settings to save for no signal.")
+                    .font(.subheadline)
+                    .foregroundStyle(RacePalette.quiet)
+                    .padding(.vertical, 8)
+            } else if let downloading = store.downloading, downloading.weekend == weekend.id {
+                ProgressView("Saving…", value: downloading.progress)
+                    .padding(.vertical, 8)
+            } else {
+                if let saved = store.saved(weekend) {
+                    Text("Saved \(Stamp.text(saved.savedAt)): schedule, entry list, "
+                         + "\(saved.pictures) pictures\(saved.hasPDF ? " and the PDF" : "") from the \(saved.label) guide, "
+                         + ByteCountFormatter.string(fromByteCount: Int64(saved.bytes), countStyle: .file) + ".")
+                        .font(.subheadline)
+                        .foregroundStyle(RacePalette.quiet)
+                        .padding(.top, 8)
+                    if let kept = store.keptAlso(.imsa) {
+                        Text(kept).font(.subheadline).foregroundStyle(RacePalette.quiet)
+                    }
+                    Button("Remove saved files", systemImage: "trash") { store.removeSaved(weekend) }
+                        .frame(minHeight: 44)
+                        .disabled(store.downloading != nil)
+                }
+                Button(store.saved(weekend) == nil ? "Save weekend" : "Update saved copy",
+                       systemImage: "arrow.down.circle") {
+                    Task { await store.save(weekend) }
+                }
+                .font(.tower(.headline, .bold))
+                .frame(minHeight: 44)
+                .disabled(store.downloading != nil)
+                if let problem = store.downloadProblem {
+                    Text(problem).font(.subheadline).padding(.bottom, 8)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, 17)
+        .padding(.trailing, 12)
+        .padding(.vertical, 2)
+        .panel(edge: RacePalette.line)
     }
 }
 
@@ -163,9 +284,33 @@ extension RaceWeekend {
         guard session.hasPublishedTime else {
             return "\(session.date.formatted(day)) · Time TBA"
         }
-        var time = Date.FormatStyle().hour().minute().timeZone(.specificName(.short))
+        var time = Date.FormatStyle().hour().minute().timeZone(.genericName(.short))
         time.timeZone = timeZone
         return "\(session.date.formatted(day)) · \(session.date.formatted(time))"
+    }
+
+    /// The session's time and zone apart, for the large time on its row.
+    func trackTime(_ session: RaceSession) -> (time: String, zone: String) {
+        guard session.hasPublishedTime else { return ("TBA", "") }
+        var time = Date.FormatStyle().hour().minute()
+        time.timeZone = timeZone
+        return (session.date.formatted(time), timeZone.localizedName(for: .shortGeneric, locale: .current) ?? "")
+    }
+
+    /// Sessions grouped by the day at the track, in time order.
+    func days() -> [(day: String, sessions: [RaceSession])] {
+        var style = Date.FormatStyle().weekday(.abbreviated).month(.abbreviated).day()
+        style.timeZone = timeZone
+        var days: [(day: String, sessions: [RaceSession])] = []
+        for session in sessions.sorted(by: { $0.date < $1.date }) {
+            let day = session.date.formatted(style)
+            if days.last?.day == day {
+                days[days.count - 1].sessions.append(session)
+            } else {
+                days.append((day, [session]))
+            }
+        }
+        return days
     }
 }
 
@@ -180,28 +325,27 @@ struct RaceCars: View {
     var body: some View {
         RaceBrowser(title: "Cars", series: $store.series, path: $store.carsPath, openSettings: openSettings) { mode, select in
             if weekend.entries.isEmpty {
-                RaceScroll {
-                    EventHeader(label: weekend.track, title: weekend.name) {
-                        Text("The entry list and spotter guide are pending.")
-                            .foregroundStyle(RacePalette.quiet)
-                        SeasonAge(what: "Entry list", store: store)
-                    }
+                RaceScroll(spacing: 8, margin: 10) {
+                    WeekendHeader(weekend: weekend)
+                    EmptyPanel(title: "No entry list or spotter guide yet", symbol: "car")
+                    SeasonAge(what: "Entry list", store: store)
                     if let archive {
                         Button("Browse \(archive.name) cars", systemImage: "car") { store.browse(archive) }
                             .frame(minHeight: 44)
                     }
                 }
             } else {
-                RaceScroll {
+                RaceScroll(spacing: 8, margin: 10) {
                     // A short screen with the keyboard up only has room for search and results.
                     let compactSearch = searching && (verticalSizeClass == .compact || mode == .tabletop)
                     if !compactSearch {
                         Text(weekend.name)
-                            .font(.title2.bold())
+                            .font(.tower(.title2, .black))
                             .accessibilityAddTraits(.isHeader)
                         SeasonAge(what: "Entry list", store: store)
                     }
-                    searchField
+                    SearchField(prompt: "Car number, team, or driver", text: $store.query,
+                                identifier: "car-search", focus: $searching)
                     // An active class filter stays on screen so it can't silently narrow results.
                     if !compactSearch || store.carsClass != nil {
                         ClassFilters(raceClass: $store.carsClass)
@@ -217,22 +361,17 @@ struct RaceCars: View {
                             ContentUnavailableView.search(text: store.query)
                         }
                     }
-                    ForEach(cars) { car in
-                        Button {
-                            select(car)
-                        } label: {
-                            RaceRow {
-                                CarArtTitle(car: car, weekend: weekend, archive: archive)
-                                Text(car.team).font(.headline)
-                                Text("\(car.classId.title) · \(car.vehicle)")
-                                    .font(.subheadline)
-                                    .foregroundStyle(RacePalette.quiet)
-                            }
+                    let pinned = cars.filter { store.favorites.contains($0.number) }
+                    if !pinned.isEmpty {
+                        PageHeading("Pinned cars")
+                        grid(pinned, mode: mode, select: select)
+                    }
+                    ForEach(RaceClass.allCases, id: \.self) { raceClass in
+                        let group = cars.filter { $0.classId == raceClass && !store.favorites.contains($0.number) }
+                        if !group.isEmpty {
+                            ClassHeading(raceClass: raceClass, leader: nil, stale: false)
+                            grid(group, mode: mode, select: select)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Car \(car.number), \(car.team), \(car.classId.title), \(car.vehicle)")
-                        .openRow(store.carsPath.last == car, in: mode)
-                        Divider()
                     }
                 }
             }
@@ -242,31 +381,62 @@ struct RaceCars: View {
             } else if !weekend.entries.isEmpty {
                 ContentUnavailableView("Choose a car", systemImage: "car")
             } else {
-                ContentUnavailableView("Spotter guide pending", systemImage: "photo")
+                ContentUnavailableView("No spotter guide yet", systemImage: "photo")
             }
         }
     }
 
-    private var searchField: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").foregroundStyle(RacePalette.quiet).accessibilityHidden(true)
-            TextField("Car number, team, or driver", text: $store.query)
-                .focused($searching)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .accessibilityIdentifier("car-search")
-            if !store.query.isEmpty {
-                Button("Clear search", systemImage: "xmark.circle.fill") { store.query = "" }
-                    .labelStyle(.iconOnly)
-                    .frame(minWidth: 44, minHeight: 44)
+    private func grid(_ cars: [CarEntry], mode: RacePaneLayout.Mode,
+                      select: @escaping (CarEntry) -> Void) -> some View {
+        PictureGrid(minimum: 160) {
+            ForEach(cars) { car in
+                CarCard(car: car, weekend: weekend, archive: archive, store: store,
+                        open: store.carsPath.last == car && mode != .single) { select(car) }
             }
         }
-        .padding(.horizontal, 12)
-        .frame(minHeight: 48)
-        .background(RacePalette.panel, in: .rect(cornerRadius: 10))
-        .overlay {
-            RoundedRectangle(cornerRadius: 10).strokeBorder(RacePalette.line)
-                .allowsHitTesting(false)
+    }
+}
+
+/// A car in the grid: its plate, picture and team, with the pin beside the plate.
+private struct CarCard: View {
+    let car: CarEntry
+    let weekend: RaceWeekend
+    let archive: RaceWeekend?
+    let store: RaceStore
+    let open: Bool
+    let select: () -> Void
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            Button(action: select) {
+                VStack(alignment: .leading, spacing: 5) {
+                    NumberPlate(number: car.number, raceClass: car.classId, style: .title3)
+                        .frame(minHeight: 36)
+                        .padding(.trailing, 44)
+                    LiveryThumbnail(car: car, weekend: weekend, archive: archive)
+                    Text(car.team)
+                        .font(.tower(.headline, .bold))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(car.vehicle)
+                        .font(.tower(.footnote, .medium))
+                        .foregroundStyle(RacePalette.quiet)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .multilineTextAlignment(.leading)
+                .padding(8)
+                .padding(.top, 4)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .panel(open: open)
+                .overlay(alignment: .top) { car.classId.color.frame(height: 4).accessibilityHidden(true) }
+                .contentShape(Rectangle())
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Car \(car.number), \(car.team), \(car.classId.title), \(car.vehicle)")
+                .accessibilityAddTraits(open ? [.isButton, .isSelected] : .isButton)
+            }
+            .buttonStyle(.plain)
+            FavoriteButton(car: car, store: store)
+                .padding(.top, 8)
+                .padding(.trailing, 2)
         }
     }
 }
@@ -345,7 +515,12 @@ struct RaceTiming: View {
                 if mode == .single || store.timingPath.last != nil {
                     sessionHeader(at: context.date)
                 }
-                ClassFilters(raceClass: $store.timingClass)
+                // With no session there are no cars to filter.
+                let idle = store.server != nil && session == nil
+                let raceClass = idle ? nil : store.timingClass
+                if !idle {
+                    ClassFilters(raceClass: $store.timingClass)
+                }
                 let all = timed
                 // Only a feed that gives overall positions can be listed by them.
                 let ranked = all.contains { $0.standing?.live?.position != nil }
@@ -358,10 +533,10 @@ struct RaceTiming: View {
                     .pickerStyle(.segmented)
                     .padding(.top, 8)
                 }
-                let standings = ordered(all.filter { store.timingClass == nil || $0.car.classId == store.timingClass },
+                let standings = ordered(all.filter { raceClass == nil || $0.car.classId == raceClass },
                                         overall: overall)
                 // Pinned cars stay listed even when there is no timing for them.
-                let untimed = (weekend?.cars(matching: "", raceClass: store.timingClass) ?? []).filter { car in
+                let untimed = (weekend?.cars(matching: "", raceClass: raceClass) ?? []).filter { car in
                     store.favorites.contains(car.number) && !all.contains { $0.car.number == car.number }
                 }
                 let pinned: [(car: CarEntry, standing: SampleStanding?)] =
@@ -437,21 +612,25 @@ struct RaceTiming: View {
 
     @ViewBuilder private func sessionHeader(at now: Date) -> some View {
         if let session {
-            let age = max(0, Int(now.timeIntervalSince(session.updated)))
             let stale = store.isStale(session, at: now)
-            ScoreHeader(label: stale ? "Last standings" : "Live", title: session.event,
+            ScoreHeader(label: stale ? "" : "Live", title: session.event,
                         flag: TowerFlag(session.flag),
-                        band: stale ? "Offline or stale" : session.flag ?? "No flag", stale: stale,
+                        band: stale ? "Out of date" : session.flag ?? "No flag", stale: stale,
                         figure: stale ? session.updated.formatted(date: .omitted, time: .shortened) : session.remaining,
-                        figureLabel: stale ? "Last update" : "Remaining",
-                        details: [session.session,
-                                  "Updated \(age < 60 ? "\(age)s ago" : session.updated.formatted(date: .abbreviated, time: .shortened))"])
+                        figureLabel: stale ? "Last update" : "Left",
+                        details: [session.session, "Updated \(Stamp.age(session.updated, now: now))"])
         } else if store.server != nil {
-            let next = store.upcoming()
-            ScoreHeader(label: "No session running", title: next?.name ?? "IMSA WeatherTech",
-                        band: store.liveFailed ? "Can't reach your server" : "Next event",
-                        symbol: "calendar", stale: store.liveFailed,
-                        details: next.map { [$0.dates, $0.track] } ?? [])
+            VStack(spacing: 8) {
+                if let next = store.upcoming(at: now) {
+                    WeekendHeader(weekend: next, label: "No session running", offline: store.liveFailed, next: true)
+                } else {
+                    ScoreHeader(label: "No session running", title: "IMSA WeatherTech",
+                                band: store.liveFailed ? "Can't reach your server" : "No upcoming race",
+                                symbol: "calendar", stale: store.liveFailed)
+                }
+                // The server sends no IMSA results to the app.
+                NoteLine("Last winner: Not known")
+            }
         } else {
             let connected = store.timingConnected
             ScoreHeader(label: "Daytona · Race demo", title: "Rolex 24 at Daytona",
@@ -469,7 +648,7 @@ struct RaceTiming: View {
     }
 
     private var radio: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 4) {
             Button(store.radioPlaying ? "Pause IMSA Radio" : "Play IMSA Radio",
                    systemImage: store.radioPlaying ? "pause.fill" : "play.fill") {
                 store.toggleRadio()
@@ -488,6 +667,11 @@ struct RaceTiming: View {
             }
             .frame(minHeight: 44)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, 17)
+        .padding(.trailing, 12)
+        .padding(.vertical, 4)
+        .panel(edge: RacePalette.line)
     }
 
     private func carRow(_ item: TowerCar, pinned: Bool, overall: Bool, stale: Bool, mode: RacePaneLayout.Mode,
@@ -536,35 +720,25 @@ private struct TowerCar: Identifiable {
     let standing: SampleStanding?
 }
 
-extension View {
-    /// Marks the row whose detail is open; only visible when the list and detail share the screen.
-    func openRow(_ isOpen: Bool, in mode: RacePaneLayout.Mode) -> some View {
-        background {
-            if isOpen && mode != .single {
-                // Extends past the row so the text isn't flush with the highlight's edge.
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(RacePalette.line.opacity(0.35))
-                    .padding(-8)
-            }
-        }
-        .accessibilityAddTraits(isOpen ? .isSelected : [])
-    }
-}
-
-struct RaceRow<Content: View>: View {
-    var symbol = "chevron.forward"
-    @ViewBuilder let content: Content
+/// A broadcast or session and the channels carrying it.
+struct CoverageRow: View {
+    let title: String
+    var when = ""
+    let watch: String
 
     var body: some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 5) { content }
-            Spacer(minLength: 0)
-            Image(systemName: symbol).font(.caption.bold())
-                .foregroundStyle(RacePalette.quiet)
-                .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(.tower(.headline, .bold)).fixedSize(horizontal: false, vertical: true)
+            if !when.isEmpty {
+                Text(when).font(.tower(.footnote, .medium)).monospacedDigit().foregroundStyle(RacePalette.quiet)
+            }
+            ChannelTags(watch: watch)
         }
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .contentShape(Rectangle())
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, 17)
+        .padding(.trailing, 12)
+        .padding(.vertical, 8)
+        .panel(edge: RacePalette.line)
         .accessibilityElement(children: .combine)
     }
 }

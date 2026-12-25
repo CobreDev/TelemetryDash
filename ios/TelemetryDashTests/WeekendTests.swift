@@ -124,3 +124,37 @@ struct WeekendTests {
         #expect(GuideAssets.sources(for: other, weekend: sebring, archive: daytona) == ["sebring-2027"])
     }
 }
+
+struct CountdownTests {
+    private let zone = TimeZone(identifier: "America/New_York")!
+
+    private func date(_ text: String) throws -> Date { try Date(text, strategy: .iso8601) }
+
+    @Test func aDayWithoutATimeCountsOnlyDays() throws {
+        let start = NextStart(name: "Race", date: try date("2027-03-20T12:00:00-04:00"), timed: false, zone: zone)
+        #expect(Countdown(to: start, from: try date("2027-03-18T23:00:00-04:00"))?.figure == "2")
+        #expect(Countdown(to: start, from: try date("2027-03-20T18:00:00-04:00"))?.label("Race") == "Race")
+        #expect(Countdown(to: start, from: try date("2027-03-21T01:00:00-04:00")) == nil)
+    }
+
+    @Test func aPublishedTimeCountsDownToIt() throws {
+        let start = NextStart(name: "Race", date: try date("2027-01-30T13:40:00-05:00"), timed: true, zone: zone)
+        #expect(Countdown(to: start, from: try date("2027-01-20T23:00:00-05:00"))?.figure == "10")
+        #expect(Countdown(to: start, from: try date("2027-01-29T13:00:00-05:00"))?.figure == "24h 40m")
+        #expect(Countdown(to: start, from: try date("2027-01-30T13:39:30-05:00"))?.label("Race") == "min to Race")
+        #expect(Countdown(to: start, from: try date("2027-01-30T13:40:00-05:00")) == nil)
+    }
+
+    @Test func theRaceIsCountedToAheadOfEarlierSessions() throws {
+        let json = #"""
+        {"version":1,"radio":{},"events":[{"id":"x-2027","name":"X","track":"T","starts":"2027-04-16",
+        "ends":"2027-04-17","zone":"America/New_York","url":"https://example.com",
+        "sessions":[{"name":"Practice","startsAt":"2027-04-16T09:00:00-04:00"},
+        {"name":"Race","startsAt":"2027-04-17T12:00:00-04:00","race":true}],"entries":[]}]}
+        """#
+        let weekend = try #require(Season(feed: Data(json.utf8)).weekends.first)
+        #expect(weekend.nextStart(after: try date("2027-04-01T00:00:00-04:00"))?.name == "Race")
+        #expect(weekend.nextStart(after: try date("2027-04-17T13:00:00-04:00")) == nil)
+        #expect(weekend.days().map(\.sessions.count) == [1, 1])
+    }
+}

@@ -1,57 +1,66 @@
 import MapKit
 import SwiftUI
 
-/// The two rows that open track weather and where to watch, or a quiet line while there's neither.
+/// The panels that open track weather and where to watch, or a quiet line while there's neither.
 struct ConditionsRows: View {
     let store: RaceStore
     let path: [String]
     let mode: RacePaneLayout.Mode
     let select: (String) -> Void
+    /// Between seasons there is nothing to wait for, so what is missing is left unsaid.
+    var hidesMissing = false
 
     var body: some View {
         if store.server != nil {
             let held = store.conditions[store.series] ?? TrackConditions()
             TimelineView(.periodic(from: .now, by: 30)) { context in
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 8) {
                     if let weather = held.weather {
                         let old = held.weatherIsOld(at: context.date)
-                        row("weather") {
-                            Text("Track weather").font(.headline)
-                            Text(old ? "\(weather.track) · last forecast"
-                                 : "\(weather.current.temperature) · \(weather.current.conditions) · \(weather.rain.text)")
-                                .font(.subheadline)
+                        LinkPanel(edge: WeatherScreen.rainColor, open: isOpen("weather"), action: { select("weather") }) {
+                            Text("Track weather".uppercased())
+                                .font(.tower(.caption, .heavy))
                                 .foregroundStyle(RacePalette.quiet)
-                            AgeNote(what: "Weather", date: held.weatherAsOf, failed: held.weatherFailed)
+                                .accessibilityLabel("Track weather")
+                            if old {
+                                Text("\(weather.track) · last forecast").font(.tower(.headline, .bold))
+                            } else {
+                                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                    Text(weather.current.temperature)
+                                        .font(.tower(.largeTitle, .black))
+                                        .monospacedDigit()
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(weather.current.conditions).font(.tower(.headline, .bold))
+                                        Text(weather.rain.text)
+                                            .font(.tower(.footnote, .medium))
+                                            .foregroundStyle(RacePalette.quiet)
+                                    }
+                                }
+                            }
+                            AgeNote(what: "Weather", date: held.weatherAsOf, failed: old)
                         }
-                    } else {
-                        quiet("Track weather", checked: held.weatherChecked, failed: held.weatherFailed)
+                    } else if !hidesMissing {
+                        quiet("Track weather", none: "No weather yet",
+                              checked: held.weatherChecked, failed: held.weatherFailed)
                     }
                     if held.watch != nil {
-                        row("watch") {
-                            Text("Where to watch").font(.headline)
+                        LinkPanel(edge: RacePalette.line, open: isOpen("watch"), action: { select("watch") }) {
+                            Label("Where to watch", systemImage: "tv").font(.tower(.headline, .bold))
                             AgeNote(what: "Coverage", date: held.watchChecked, failed: held.watchFailed)
                         }
-                    } else {
-                        quiet("Where to watch", checked: held.watchChecked, failed: held.watchFailed)
+                    } else if !hidesMissing {
+                        quiet("Where to watch", none: "No coverage listed yet",
+                              checked: held.watchChecked, failed: held.watchFailed)
                     }
                 }
             }
         }
     }
 
-    @ViewBuilder private func row(_ id: String, @ViewBuilder content: () -> some View) -> some View {
-        Button {
-            select(id)
-        } label: {
-            RaceRow { content() }
-        }
-        .buttonStyle(.plain)
-        .openRow(path.last == id, in: mode)
-        Divider()
-    }
+    private func isOpen(_ id: String) -> Bool { path.last == id && mode != .single }
 
-    private func quiet(_ what: String, checked: Date?, failed: Bool) -> some View {
-        Text(failed ? "\(what) couldn't be loaded." : checked == nil ? "\(what) loading…" : "\(what) isn't available yet.")
+    private func quiet(_ what: String, none: String, checked: Date?, failed: Bool) -> some View {
+        Text(failed ? "\(what) couldn't be loaded." : checked == nil ? "\(what) loading…" : none)
             .font(.subheadline)
             .foregroundStyle(RacePalette.quiet)
     }
@@ -59,25 +68,26 @@ struct ConditionsRows: View {
 
 struct WeatherScreen: View {
     let store: RaceStore
+    static let rainColor = Color(red: 0.16, green: 0.47, blue: 0.86)
 
     var body: some View {
         let held = store.conditions[store.series] ?? TrackConditions()
-        RaceScroll {
+        RaceScroll(spacing: 8, margin: 10) {
             if let weather = held.weather {
                 TimelineView(.periodic(from: .now, by: 30)) { context in
                     forecast(weather, held: held, at: context.date)
                 }
-                Text("Radar").font(.headline).accessibilityAddTraits(.isHeader)
+                PageHeading("Radar")
                 RadarSection(weather: weather)
                 TimelineView(.periodic(from: .now, by: 60)) { context in
-                    hours(weather.hours(after: context.date))
+                    hours(weather, old: held.weatherIsOld(at: context.date), at: context.date)
                 }
                 Link(destination: weather.attribution.url) {
                     Label(weather.attribution.text, systemImage: "arrow.up.right").font(.subheadline)
                 }
                 .frame(minHeight: 44)
             } else {
-                ContentUnavailableView("No weather yet", systemImage: "cloud.sun")
+                EmptyPanel(title: "No weather yet", symbol: "cloud.sun")
             }
         }
         .refreshable { await store.loadConditions(store.series) }
@@ -85,59 +95,119 @@ struct WeatherScreen: View {
 
     @ViewBuilder private func forecast(_ weather: WeatherReport, held: TrackConditions, at now: Date) -> some View {
         let old = held.weatherIsOld(at: now)
-        VStack(alignment: .leading, spacing: 14) {
-            EventHeader(label: weather.track, title: weather.eventName) {
+        VStack(alignment: .leading, spacing: 2) {
+            ScoreHeader(label: "", title: weather.eventName,
+                        band: old ? "Out of date forecast" : "Track weather", symbol: "cloud.sun.fill", stale: old,
+                        figure: weather.current.temperature, figureLabel: weather.current.conditions,
+                        details: [weather.track, "Wind \(weather.current.wind)", "Gusts \(weather.current.gusts)"]) {
                 if let note = weather.note {
-                    Text(note).font(.subheadline)
+                    Text(note).font(.footnote)
                 }
-                Text(old ? "Forecast conditions, not current" : "Now")
-                    .font(.subheadline.bold())
-                Text("\(weather.current.temperature) · \(weather.current.conditions)")
-                    .font(.title2.bold().monospacedDigit())
-                Text("Wind \(weather.current.wind), gusts \(weather.current.gusts)")
-                    .font(.subheadline.monospacedDigit())
-                AgeNote(what: "Weather", date: held.weatherAsOf, failed: held.weatherFailed)
-                if old {
-                    Label("Out of date", systemImage: "exclamationmark.triangle").font(.subheadline.bold())
-                }
+                AgeNote(what: "Weather", date: held.weatherAsOf, failed: old, marked: true)
             }
-            fact("Rain", old ? "As of that forecast: \(weather.rain.text)" : weather.rain.text)
+            .padding(.bottom, 6)
+            fact("Rain", old ? "As of that forecast: \(weather.rain.text)" : weather.rain.text, symbol: "cloud.rain")
             if let sunset = weather.sunset, sunset.at / 1000 > now.timeIntervalSince1970 {
-                fact("Sunset", sunset.text)
+                fact("Sunset", sunset.text, symbol: "sunset")
             }
             if let low = weather.overnightLow, low.at / 1000 > now.timeIntervalSince1970 - 3600 {
-                fact("Overnight low", low.text)
+                fact("Overnight low", low.text, symbol: "thermometer.low")
             }
         }
     }
 
-    private func fact(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.caption).foregroundStyle(RacePalette.quiet)
-            Text(value).font(.headline.monospacedDigit())
-            Divider()
+    private func fact(_ title: String, _ value: String, symbol: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).foregroundStyle(RacePalette.quiet).frame(minWidth: 26)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title.uppercased()).font(.tower(.caption, .heavy)).foregroundStyle(RacePalette.quiet)
+                Text(value).font(.tower(.headline, .bold)).monospacedDigit()
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
         }
-        .accessibilityElement(children: .combine)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .panel()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title), \(value)")
     }
 
-    @ViewBuilder private func hours(_ hours: [WeatherReport.Hour]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("By the hour, track time").font(.headline).accessibilityAddTraits(.isHeader)
+    @ViewBuilder private func hours(_ weather: WeatherReport, old: Bool, at now: Date) -> some View {
+        let hours = weather.hours(after: now)
+        VStack(alignment: .leading, spacing: 2) {
+            PageHeading("By the hour, track time")
             if hours.isEmpty {
                 Text("The hours in this forecast have passed.").foregroundStyle(RacePalette.quiet)
+            } else {
+                Text("Bars show the chance of rain.").font(.caption).foregroundStyle(RacePalette.quiet)
+                    .padding(.bottom, 4)
             }
             ForEach(hours, id: \.at) { hour in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("\(hour.label) · \(hour.temperature) · \(hour.conditions)")
-                        .font(.subheadline.weight(.semibold).monospacedDigit())
-                    Text("Rain \(hour.rainChanceText) · Wind \(hour.wind)")
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(RacePalette.quiet)
-                    Divider()
+                HourRow(hour: hour, muted: old)
+                // Sunset sits on the line where it falls.
+                if let sunset = weather.sunset, sunset.at >= hour.at, sunset.at < hour.at + 3_600_000 {
+                    Label("Sunset \(sunset.text)", systemImage: "sunset.fill")
+                        .font(.tower(.subheadline, .heavy))
+                        .foregroundStyle(.black)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 5)
+                        .background(TowerFlag.amber, in: .rect(cornerRadius: 3))
                 }
-                .accessibilityElement(children: .combine)
             }
         }
+    }
+}
+
+/// One forecast hour with its chance of rain as a bar.
+private struct HourRow: View {
+    let hour: WeatherReport.Hour
+    let muted: Bool
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .headline) private var labelWidth: CGFloat = 52
+
+    var body: some View {
+        let large = dynamicTypeSize.isAccessibilitySize
+        let layout = large
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 8))
+        VStack(alignment: .leading, spacing: 3) {
+            layout {
+                Text(hour.label).font(.tower(.headline, .black)).frame(width: large ? nil : labelWidth, alignment: .leading)
+                Text(hour.temperature).font(.tower(.headline, .bold)).frame(width: large ? nil : labelWidth, alignment: .leading)
+                GeometryReader { geometry in
+                    ZStack(alignment: .leading) {
+                        Color.primary.opacity(0.1)
+                        WeatherScreen.rainColor.opacity(muted ? 0.45 : 1)
+                            .frame(width: geometry.size.width * share)
+                    }
+                }
+                .frame(height: 10)
+                .clipShape(.rect(cornerRadius: 3))
+                Text(hour.rainChanceText)
+                    .font(.tower(.subheadline, .heavy))
+                    .frame(width: large ? nil : labelWidth, alignment: .trailing)
+            }
+            .monospacedDigit()
+            Text("\(hour.conditions) · Wind \(hour.wind)")
+                .font(.tower(.footnote, .medium))
+                .foregroundStyle(RacePalette.quiet)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .panel()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(hour.label), \(hour.temperature), \(hour.conditions), "
+                            + "chance of rain \(share > 0 || hour.rainChanceText == "0%" ? hour.rainChanceText : "not known"), "
+                            + "wind \(hour.wind)")
+    }
+
+    /// The server words the chance as "40%", or a dash when there is none.
+    private var share: Double {
+        min(1, (Double(hour.rainChanceText.filter(\.isNumber)) ?? 0) / 100)
     }
 }
 
@@ -146,18 +216,20 @@ struct WatchScreen: View {
 
     var body: some View {
         let held = store.conditions[store.series] ?? TrackConditions()
-        RaceScroll {
+        RaceScroll(spacing: 8, margin: 10) {
             if let guide = held.watch {
-                Text("Where to watch").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Text("Where to watch").font(.tower(.title2, .black)).accessibilityAddTraits(.isHeader)
                 AgeNote(what: "Coverage", date: held.watchChecked, failed: held.watchFailed)
                 ForEach(upcoming(guide.events), id: \.eventId) { event in
-                    EventHeader(label: event.track, title: event.name) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        PageHeading(event.name)
+                        Text(event.track).font(.tower(.footnote, .medium)).foregroundStyle(RacePalette.quiet)
+                            .padding(.bottom, 2)
                         ForEach(Array(event.broadcasts.enumerated()), id: \.offset) { _, show in
-                            line(show.title, [show.when, show.watch].filter { !$0.isEmpty }.joined(separator: " · "))
+                            CoverageRow(title: show.title, when: show.when, watch: show.watch)
                         }
-                        if !event.broadcasts.isEmpty { Divider() }
                         ForEach(Array(event.sessions.enumerated()), id: \.offset) { _, session in
-                            line(session.name, session.watch)
+                            CoverageRow(title: session.name, watch: session.watch)
                         }
                         if let note = event.note {
                             Text(note).font(.caption).foregroundStyle(RacePalette.quiet)
@@ -169,7 +241,7 @@ struct WatchScreen: View {
                 }
                 .frame(minHeight: 44)
             } else {
-                ContentUnavailableView("No coverage listed yet", systemImage: "tv")
+                EmptyPanel(title: "No coverage listed yet", symbol: "tv")
             }
         }
         .refreshable { await store.loadConditions(store.series) }
@@ -181,14 +253,6 @@ struct WatchScreen: View {
         return events.filter { event in
             store.weekends.first { $0.id == event.eventId }.map { $0.ends > .now } ?? true
         }
-    }
-
-    private func line(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.subheadline.weight(.semibold))
-            Text(value).font(.subheadline).foregroundStyle(RacePalette.quiet)
-        }
-        .accessibilityElement(children: .combine)
     }
 }
 

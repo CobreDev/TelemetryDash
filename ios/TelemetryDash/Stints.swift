@@ -63,7 +63,7 @@ struct ImsaPit: Decodable {
     var stopsText: String { "\(stops) \(stops == 1 ? "stop" : "stops")" }
     var driverChangesText: String {
         if driverChangesComplete { return "\(driverChanges)" }
-        return driverChanges == 0 ? "Not known" : "at least \(driverChanges)"
+        return driverChanges == 0 ? "Not known" : "At least \(driverChanges)"
     }
     var summary: String {
         "\(stint.text == "In pit" ? "In pit" : "Stint \(stint.text)") · \(stopsText)"
@@ -122,11 +122,11 @@ struct StintSections: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let battle {
-                PageHeading(stale ? "Class battle at last update" : "Class battle")
+                PageHeading("Class battle")
                 ClassBattle(battle: battle, car: car, driver: driver, position: position, stale: stale)
             }
             if let pit {
-                PageHeading(stale ? "Pit and stints at last update" : "Pit and stints")
+                PageHeading("Stints")
                 Figures(items: figures(pit), stale: stale)
                 if let next = pit.nextStop {
                     VStack(alignment: .leading, spacing: 2) {
@@ -137,7 +137,7 @@ struct StintSections: View {
                     note("Estimated from this car's last \(next.basedOnStints) stints. Cautions, damage and drive-time rules can change it.")
                 }
                 if pit.stint.atLeast || pit.inCar?.atLeast == true {
-                    note("+ means at least: the start wasn't seen.")
+                    note("“+” means at least that long. The start wasn't seen.")
                 }
                 // Older servers send the history with the car.
                 let history = pit.history.isEmpty ? fetched?.history ?? [] : pit.history
@@ -166,9 +166,9 @@ struct StintSections: View {
     }
 
     private func figures(_ pit: ImsaPit) -> [(label: String, value: String)] {
-        var figures = [("Pit stops", "\(pit.stops)"), ("Current stint", pit.stint.text)]
-        if let inCar = pit.inCar { figures.append(("Time in car", inCar.text)) }
-        figures.append(("Driver changes", pit.driverChangesText))
+        var figures = [("Pit stops", "\(pit.stops)"), ("This stint", pit.stint.text)]
+        if let inCar = pit.inCar { figures.append(("In car", inCar.text)) }
+        figures.append(("Driver changes seen", pit.driverChangesText))
         return figures.map { (label: $0.0, value: $0.1) }
     }
 

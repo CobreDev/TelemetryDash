@@ -33,40 +33,8 @@ struct RaceScroll<Content: View>: View {
             .padding(.vertical, 16)
             .frame(maxWidth: .infinity)
         }
+        .background(RacePalette.background)
         .scrollDismissesKeyboard(.interactively)
-    }
-}
-
-struct EventHeader<Status: View>: View {
-    let label: String
-    let title: String
-    @ViewBuilder let status: Status
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(label.uppercased())
-                .font(.caption.weight(.bold))
-                .tracking(0.8)
-                .foregroundStyle(RacePalette.quiet)
-            Text(title)
-                .font(.title.bold())
-                .accessibilityAddTraits(.isHeader)
-            status
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(alignment: .top) {
-            RoundedRectangle(cornerRadius: 15)
-                .fill(RacePalette.panel)
-                .strokeBorder(RacePalette.line)
-        }
-        .overlay(alignment: .top) {
-            Capsule()
-                .fill(RacePalette.critical)
-                .frame(height: 3)
-                .padding(.horizontal, 14)
-                .accessibilityHidden(true)
-        }
     }
 }
 
@@ -152,42 +120,7 @@ struct FavoriteButton: View {
     }
 }
 
-/// Number plate and name, stacked at accessibility text sizes so names don't break mid-word.
-struct CarTitle: View {
-    let car: CarEntry
-    let name: String
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    var body: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
-        layout {
-            NumberPlate(car: car)
-            Text(name).font(.headline)
-        }
-    }
-}
-
-/// Number plate beside the guide art, stacked at accessibility text sizes.
-struct CarArtTitle: View {
-    let car: CarEntry
-    let weekend: RaceWeekend
-    let archive: RaceWeekend?
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    var body: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-            : AnyLayout(HStackLayout(spacing: 10))
-        layout {
-            NumberPlate(car: car)
-            LiveryThumbnail(car: car, weekend: weekend, archive: archive)
-        }
-    }
-}
-
-/// The guide art scaled down for list rows, cached so scrolling doesn't re-read the files.
+/// The guide art scaled down for the grid, cached so scrolling doesn't re-read the files.
 struct LiveryThumbnail: View {
     let car: CarEntry
     let weekend: RaceWeekend
@@ -195,13 +128,21 @@ struct LiveryThumbnail: View {
     static let cache = NSCache<NSString, UIImage>()
 
     var body: some View {
-        if let image = thumbnail {
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 96)
-                .accessibilityHidden(true)
-        }
+        // The guide draws its art on white, about three times as wide as it is tall.
+        Color.white
+            .aspectRatio(3, contentMode: .fit)
+            .overlay {
+                if let image = thumbnail {
+                    Image(uiImage: image).resizable().scaledToFit().padding(3)
+                } else {
+                    ZStack {
+                        car.classId.color.opacity(0.25)
+                        Image(systemName: "car.side").font(.title2).foregroundStyle(.black.opacity(0.5))
+                    }
+                }
+            }
+            .clipShape(.rect(cornerRadius: 4))
+            .accessibilityHidden(true)
     }
 
     private var thumbnail: UIImage? {
@@ -209,9 +150,8 @@ struct LiveryThumbnail: View {
         if let cached = Self.cache.object(forKey: key) { return cached }
         guard let full = GuideAssets.image(for: car, weekend: weekend, archive: archive)?.image,
               full.size.width > 0 else { return nil }
-        let size = CGSize(width: 96, height: 96 * full.size.height / full.size.width)
-        guard let small = full.preparingThumbnail(of: CGSize(width: size.width * 3, height: size.height * 3))
-        else { return full }
+        let size = CGSize(width: 600, height: 600 * full.size.height / full.size.width)
+        guard let small = full.preparingThumbnail(of: size) else { return full }
         Self.cache.setObject(small, forKey: key)
         return small
     }
@@ -290,10 +230,13 @@ struct CarDetail: View {
                     let stale = store.live?.live.map { store.isStale($0, at: context.date) }
                         ?? !store.timingConnected
                     VStack(alignment: .leading, spacing: 10) {
+                        if stale { StaleBanner(detail: timingNote(at: context.date)) }
                         Figures(items: figures(standing), stale: stale)
-                        Text(timingNote(at: context.date))
-                            .font(.caption)
-                            .foregroundStyle(RacePalette.quiet)
+                        if !stale {
+                            Text(timingNote(at: context.date))
+                                .font(.caption)
+                                .foregroundStyle(RacePalette.quiet)
+                        }
                         if let live = standing.live, let session = store.live?.live {
                             StintSections(car: car, driver: standing.driver,
                                           position: standing.position > 0 ? standing.position : nil,
@@ -341,7 +284,8 @@ struct CarDetail: View {
     private func timingNote(at now: Date) -> String {
         if let session = store.live?.live {
             let stale = store.isStale(session, at: now)
-            return "\(stale ? "Offline or stale · last" : "Live · updated") \(session.updated.formatted(date: stale ? .abbreviated : .omitted, time: .standard))"
+            return stale ? Stamp.updated(session.updated, now: now)
+                : "Live · updated \(session.updated.formatted(date: .omitted, time: .standard))"
         }
         return store.timingConnected ? "Demo timing" : "Demo timing · \(SampleStanding.offlineNote)"
     }

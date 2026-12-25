@@ -17,10 +17,10 @@ struct NascarTimingScreen: View {
                 } else if let results = timing?.results {
                     finished(results, mode: mode, select: select)
                 } else if store.server == nil {
-                    ContentUnavailableView("No server", systemImage: "network.slash",
-                                           description: Text("Add your server in Settings to see NASCAR."))
+                    EmptyPanel(title: "No server", symbol: "network.slash",
+                               message: "Add your server in Settings to see NASCAR.")
                 } else if let problem = timing?.problem {
-                    ContentUnavailableView("No timing", systemImage: "stopwatch", description: Text(problem))
+                    EmptyPanel(title: "No timing", symbol: "stopwatch", message: problem)
                 } else {
                     ProgressView("Loading…").frame(maxWidth: .infinity)
                 }
@@ -56,12 +56,13 @@ struct NascarTimingScreen: View {
         let practice = order.mode == "practice"
         let figure = status.figure
         // A kept copy can be days old, so it carries its date.
-        let updated = status.final ? nil : (timing?.checked).map { checked in
-            "Updated \((timing?.asOf ?? checked).formatted(date: stale ? .abbreviated : .omitted, time: .standard))"
+        let updated = status.final ? nil : (timing?.asOf).map { asOf in
+            "Updated \(stale ? Stamp.text(asOf, now: now) : asOf.formatted(date: .omitted, time: .standard))"
         }
         let details = (figure == nil ? [status.lapTitle] : status.details) + [updated].compactMap { $0 }
-        ScoreHeader(label: stale ? "Last standings" : status.final ? "Final" : "Live", title: status.header.raceName,
-                    flag: TowerFlag(status.flag), band: lost ? "Offline or stale" : status.flagTitle, stale: stale,
+        ScoreHeader(label: lost ? "" : stale ? "Out of date" : status.final ? "Final" : "Live",
+                    title: status.header.raceName,
+                    flag: TowerFlag(status.flag), band: lost ? "Out of date" : status.flagTitle, stale: stale,
                     figure: figure?.value,
                     figureLabel: figure.map { stale ? "\($0.label) · last seen" : $0.label },
                     details: details)
@@ -74,18 +75,31 @@ struct NascarTimingScreen: View {
         }
     }
 
+    /// How long until the next race, when the schedule has been read.
+    @ViewBuilder private var nextRace: some View {
+        let weekend = store.nascar[store.series]
+        if let schedule = weekend?.schedule, let start = schedule.nextStart() {
+            NextRacePanel(race: schedule.raceName, start: start)
+        } else if weekend?.schedule == nil, weekend?.problem?.hasPrefix("No upcoming race") == true {
+            NoteLine("No upcoming race")
+        }
+    }
+
     @ViewBuilder private func finished(_ results: NascarResults, mode: RacePaneLayout.Mode,
                                        select: @escaping (String) -> Void) -> some View {
         let old = timing?.problem != nil
         ScoreHeader(label: "Last race · \(results.date)", title: results.raceName,
-                    flag: .checkered, band: old ? "Not updated" : "Final", stale: old,
+                    flag: .checkered, band: old ? "Out of date" : "Final", stale: old,
                     details: [results.venue, results.summary])
-        if let problem = timing?.problem {
-            Label(problem, systemImage: "wifi.slash").font(.subheadline).padding(.top, 8)
-        }
         if let timing {
-            AgeNote(what: "Results", date: timing.asOf, failed: timing.problem != nil).padding(.top, 8)
+            AgeNote(what: "Results", date: timing.asOf, failed: old, reason: timing.problem, marked: true)
+                .padding(.top, 8)
         }
+        VStack(spacing: 2) {
+            nextRace
+            LastWinner(store: store)
+        }
+        .padding(.top, 8)
         tower(results.rows, list: "results", value: "Points", rest: "Results", stale: old) { line in
             driverRow(line, position: line.row.position, stale: old, mode: mode, select: select,
                       detail: line.row.status, value: line.row.points, caption: "pts",
@@ -183,12 +197,6 @@ protocol ChaseMarked {
 extension NascarOrder.Row: ChaseMarked {}
 extension NascarResults.Row: ChaseMarked {}
 
-struct ChaseBadge: View {
-    var body: some View {
-        Text("In the Chase").font(.caption.bold()).foregroundStyle(RacePalette.critical)
-    }
-}
-
 struct DriverStats: View {
     let row: any NascarDriver
     /// Where they run or finished. The Drivers list has none.
@@ -210,11 +218,11 @@ struct DriverStats: View {
                     $0.problem != nil || ($0.status?.final == false && $0.isStale(at: context.date))
                 } ?? false
                 VStack(alignment: .leading, spacing: 14) {
+                    if stale, let timing { StaleBanner(detail: Stamp.updated(timing.asOf, now: context.date)) }
                     hero(stale: stale)
                     if let timing {
-                        AgeNote(what: "Timing", date: timing.asOf, failed: timing.problem != nil)
+                        if !stale { AgeNote(what: "Timing", date: timing.asOf) }
                         if !stats.isEmpty {
-                            if stale { PageHeading("At last update") }
                             Figures(items: stats.map { (label: $0.0, value: $0.1) }, stale: stale)
                         }
                     }
@@ -257,8 +265,8 @@ struct DriverStats: View {
     }
 
     private func positionFigure(_ position: Int, stale: Bool) -> some View {
-        let caption = finished ? "Finished" : stale ? "Position · last seen" : "Position"
-        let spoken = finished ? "Finished position" : stale ? "Last seen position" : "Position"
+        let caption = finished ? "Final position" : stale ? "Position · last seen" : "Position"
+        let spoken = finished ? "Final position" : stale ? "Last seen position" : "Position"
         return VStack(alignment: .leading, spacing: -6) {
             Text("P\(position)")
                 .font(.system(size: min(positionSize, 120), weight: .black).width(.condensed))
@@ -292,22 +300,28 @@ struct ChaseList: View {
     let chase: NascarChase
     let checked: Date?
     let failed: Bool
+    let store: RaceStore
 
     var body: some View {
-        RaceScroll {
-            EventHeader(label: "Chase", title: chase.title) {
+        let shares = PointsBar.shares(chase.rows.map(\.points))
+        RaceScroll(spacing: 8, margin: 10) {
+            ScoreHeader(label: "", title: chase.title, band: "Chase", symbol: "trophy.fill", stale: failed) {
                 AgeNote(what: "Standings", date: checked, failed: failed)
             }
-            ForEach(chase.rows, id: \.rank) { row in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("\(row.rank). #\(row.carNumber) \(row.firstName) \(row.lastName)").font(.headline)
-                    Text("\(row.points) pts · \(row.rank == 1 ? "Leader" : "\(row.gap) to leader") · \(row.earned) last race")
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(RacePalette.quiet)
+            VStack(spacing: 2) {
+                ForEach(Array(zip(chase.rows, shares)), id: \.0.rank) { row, share in
+                    let name = "\(row.firstName) \(row.lastName)"
+                    let behind = row.rank == 1 ? "Leader" : row.gap
+                    StandingRow(position: row.rank, number: row.carNumber, name: name,
+                                detail: "\(row.earned) last race", value: row.points, caption: behind, share: share,
+                                label: "Position \(row.rank), car \(row.carNumber), \(name), \(row.points) points, "
+                                    + "\(row.rank == 1 ? "leader" : "\(row.gap) to leader"), \(row.earned) last race",
+                                store: store)
                 }
-                .accessibilityElement(children: .combine)
-                Divider()
             }
+            Text("Bars start just below last place, not at zero.")
+                .font(.caption)
+                .foregroundStyle(RacePalette.quiet)
         }
     }
 }

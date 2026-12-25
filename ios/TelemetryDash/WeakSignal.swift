@@ -7,6 +7,9 @@ import SwiftUI
 typealias RaceGet = (String) async throws -> (Data, Int)
 
 extension RaceServer {
+    /// Why there is no schedule between seasons; screens say this once, as their title.
+    static let noRace = "No upcoming race."
+
     /// Reads one NASCAR weekend over what is already held. Whatever fails keeps its earlier
     /// value and age, and is returned so Save weekend can refuse a partial copy.
     static func nascarWeekend(_ series: Series, after held: NascarWeekend,
@@ -46,12 +49,12 @@ extension RaceServer {
             } else if status == 404, String(decoding: data, as: UTF8.self).contains("no upcoming race") {
                 // The server also answers this when it can't reach NASCAR, so a race still to come is kept.
                 if next.schedule?.sessions.contains(where: { !$0.done && !$0.cancelled && $0.date > .now }) == true {
-                    next.problem = "The server lists no upcoming race right now."
+                    next.problem = "No upcoming race listed."
                 } else {
                     next.schedule = nil
                     next.qualifying = nil
                     next.checked = .now
-                    next.problem = "No upcoming race on the schedule yet."
+                    next.problem = RaceServer.noRace
                 }
             } else {
                 throw URLError(.badServerResponse)
@@ -129,7 +132,7 @@ struct NascarSaved: Codable {
         if weather == true { parts.append("track weather") }
         if watch == true { parts.append("where to watch") }
         parts.append("\(pictures) car numbers")
-        return "Saved \(savedAt.formatted(date: .abbreviated, time: .shortened)): \(parts.joined(separator: ", ")), "
+        return "Saved \(Stamp.text(savedAt)): \(parts.joined(separator: ", ")), "
             + ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file) + "."
     }
 
@@ -197,13 +200,22 @@ struct AgeNote: View {
     let what: String
     let date: Date?
     var failed = false
+    /// Why it couldn't be replaced, said on the same line.
+    var reason: String?
+    /// The screen already says "Out of date" above this.
+    var marked = false
 
     var body: some View {
-        let when = date.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "an unknown time"
-        Label(failed ? "Not updated · \(what.lowercased()) from \(when)" : "\(what) updated \(when)",
-              systemImage: failed ? "wifi.slash" : "clock")
-            .font(.subheadline)
+        Label(text, systemImage: failed ? "wifi.slash" : "clock")
+            .font(.footnote)
             .foregroundStyle(RacePalette.quiet)
+    }
+
+    private var text: String {
+        let age = date.map { "updated \(Stamp.text($0))" } ?? "age not known"
+        guard failed else { return "\(what) \(age)" }
+        let line = marked ? age.prefix(1).uppercased() + age.dropFirst() : "Out of date · \(age)"
+        return reason.map { "\(line). \($0)" } ?? line
     }
 }
 
@@ -218,9 +230,9 @@ struct SeasonAge: View {
         } else if let date = store.seasonDate {
             AgeNote(what: what, date: date, failed: store.seasonFailed)
         } else {
-            Label("\(what) built into the app, not yet updated from your server",
+            Label("\(what) built into the app, not updated yet",
                   systemImage: store.seasonFailed ? "wifi.slash" : "clock")
-                .font(.subheadline)
+                .font(.footnote)
                 .foregroundStyle(RacePalette.quiet)
         }
     }
@@ -232,28 +244,37 @@ struct NascarOfflineSection: View {
 
     var body: some View {
         let series = store.series
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Offline").font(.headline).accessibilityAddTraits(.isHeader)
-            if let downloading = store.downloading, downloading.weekend == "nascar/\(series.rawValue)" {
-                ProgressView("Saving…", value: downloading.progress)
-            } else {
-                let saved = store.savedNascar(series)
-                if let saved {
-                    Text(saved.summary).font(.subheadline).foregroundStyle(RacePalette.quiet)
-                    Button("Remove saved files", systemImage: "trash") { store.removeSavedNascar(series) }
-                        .frame(minHeight: 44)
-                        .disabled(store.downloading != nil)
-                }
-                Button(saved == nil ? "Save weekend" : "Update saved copy", systemImage: "arrow.down.circle") {
-                    Task { await store.saveNascar(series) }
-                }
-                .frame(minHeight: 44)
-                .disabled(store.downloading != nil)
-                if let problem = store.nascarSaveProblem[series] {
-                    Text(problem).font(.subheadline)
+        VStack(alignment: .leading, spacing: 8) {
+            PageHeading("For no signal")
+            VStack(alignment: .leading, spacing: 4) {
+                if let downloading = store.downloading, downloading.weekend == "nascar/\(series.rawValue)" {
+                    ProgressView("Saving…", value: downloading.progress)
+                        .padding(.vertical, 8)
+                } else {
+                    let saved = store.savedNascar(series)
+                    if let saved {
+                        Text(saved.summary).font(.subheadline).foregroundStyle(RacePalette.quiet)
+                            .padding(.top, 8)
+                        Button("Remove saved files", systemImage: "trash") { store.removeSavedNascar(series) }
+                            .frame(minHeight: 44)
+                            .disabled(store.downloading != nil)
+                    }
+                    Button(saved == nil ? "Save weekend" : "Update saved copy", systemImage: "arrow.down.circle") {
+                        Task { await store.saveNascar(series) }
+                    }
+                    .font(.tower(.headline, .bold))
+                    .frame(minHeight: 44)
+                    .disabled(store.downloading != nil)
+                    if let problem = store.nascarSaveProblem[series] {
+                        Text(problem).font(.subheadline).padding(.bottom, 8)
+                    }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, 17)
+            .padding(.trailing, 12)
+            .padding(.vertical, 2)
+            .panel(edge: RacePalette.line)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

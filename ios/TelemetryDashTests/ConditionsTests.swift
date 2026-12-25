@@ -43,7 +43,7 @@ struct StintDecodingTests {
         #expect(pit.driverChangesText == "Not known")
         let seen = json.replacingOccurrences(of: #""driverChanges":0"#, with: #""driverChanges":2"#)
         let other = try #require(JSONDecoder().decode(LiveFeed.self, from: Data(seen.utf8)).live?.cars.first?.pit)
-        #expect(other.driverChangesText == "at least 2")
+        #expect(other.driverChangesText == "At least 2")
         #expect(car.battle?.summary == "Behind —")
         #expect(pit.nextStop?.shown(stale: false) == "in about 12 min")
         #expect(pit.nextStop?.shown(stale: true).contains("in about") == false)
