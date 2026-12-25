@@ -4,6 +4,7 @@ import { seriesList } from '../series/profiles';
 import { neutrals, themeVars } from '../tokens/tokens';
 import { api } from './api';
 import { BigImsa, BigNascar } from './BigScreen';
+import { CalendarTab } from './CalendarTab';
 import { ChaseTab } from './ChaseTab';
 import { CompareTab } from './CompareTab';
 import { FuelTab } from './FuelTab';
@@ -36,6 +37,7 @@ const TABS = [
   { id: 'fuel', label: 'Fuel' },
   { id: 'compare', label: 'Compare' },
   { id: 'chase', label: 'Chase' },
+  { id: 'calendar', label: 'Calendar' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
@@ -153,6 +155,7 @@ function Dashboard({ status, bodySwitch, exitBig }: { status: LiveState; bodySwi
         {tab === 'fuel' && <FuelTab seriesId={seriesId} />}
         {tab === 'compare' && <CompareTab seriesId={seriesId} key={seriesId} />}
         {tab === 'chase' && <ChaseTab seriesId={seriesId} key={seriesId} />}
+        {tab === 'calendar' && <CalendarTab seriesId={seriesId} key={seriesId} />}
       </main>
       <footer className="dash-credit">Timing data from public NASCAR feeds; unofficial.</footer>
     </div>

@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { makeOf, type CarInfo } from '../../src/data/nascar/cars';
 import { easternToEpoch, withRaceLength, type FeedLapNotes, type FeedLapTimes, type FeedPitStop, type FeedRace, type FeedRaceResult, type FeedWeekendRace } from '../../src/data/nascar/feed';
 import { withChaseMarkers } from '../../src/data/nascar/names';
-import { weekendEndsAt } from '../../src/data/nascar/weekend';
+import { etDateKey, weekendEndsAt } from '../../src/data/nascar/weekend';
 import type { FeedWeekendRun } from '../../src/cards/qualifying.model';
 import type { FeedTrack } from '../../src/data/nascar/tracks';
 import type { FeedLivePoints, FeedResult } from '../../src/data/nascar/points';
@@ -96,6 +96,25 @@ export async function nextRace(feedSeries: number, now = new Date(), isOver?: (r
     if (/^40[34] /.test(e.message)) return undefined;
     throw e;
   });
+}
+
+/**
+ * A series' whole season, past and coming, in order: this year's while it has a race today or
+ * later, else next year's once NASCAR publishes it.
+ */
+export async function seasonRaces(feedSeries: number, now = Date.now()): Promise<FeedRace[]> {
+  const season = async (year: number) => {
+    const list = await cachedJson<Record<string, FeedRace[]>>(`${year}/race_list_basic.json`, `${BASE}/${year}/race_list_basic.json`, SCHEDULE_TTL_MS);
+    return [...(list[`series_${feedSeries}`] ?? [])].sort((a, b) => a.race_date.localeCompare(b.race_date));
+  };
+  const year = new Date(now).getFullYear();
+  const current = await season(year);
+  if (current.some((r) => r.race_date.slice(0, 10) >= etDateKey(now))) return current;
+  const next = await season(year + 1).catch((e: Error) => {
+    if (/^40[34] /.test(e.message)) return [];
+    throw e;
+  });
+  return next.length ? next : current;
 }
 
 async function latestCompletedRace(feedSeries: number, now: Date): Promise<FeedRace | undefined> {

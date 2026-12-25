@@ -143,7 +143,7 @@ CUP SERIES                                                       [ NASCAR ▾ ]
               Concord, NC             133 laps to go      Lap 134|267    (● Live)
                                                                         Updated 4s ago
 ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬ lap bar ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬
-Overview  Pace  Pit road  Strategy  Fuel  Compare  Chase
+Overview  Pace  Pit road  Strategy  Fuel  Compare  Chase  Calendar
 ════════ series stripes ════════
 ```
 
@@ -228,6 +228,7 @@ contents line up with the centered page under it.
 | **Strategy** | One stint bar per car in running order, colored by the stop that started it, with stage notches and one red line down the column at the current lap, and the laps in each stint on its bar. Stops and total lane time. |
 | **Fuel** | Est. fuel gauge, laps left, and whether each car reaches the finish or stage end, or is short. |
 | **Compare** | Lap times for up to six drivers (top three by default), last 20, last 50 or all laps, and a summary table. Green-flag laps only; cautions shaded; faster plots lower. |
+| **Calendar** | The season's published races for one series or all four, with add-to-calendar. See [Season calendar](#season-calendar). |
 | **Chase** | The whole Chase for the series, from the schedule's playoff races (Cup 10, O'Reilly 9, Trucks 7), live and off-week: summary tiles, full standings (gap to the leader and to the next driver, Chase and season stats; click a row to chart it), points after each race, and each driver's finish in every race (the live race shows the running position). |
 
 ## Pit wall timing views
@@ -366,6 +367,17 @@ and safety violations. Every car named before the infraction counts ("#42, #66 a
 speeding"); mentions of one already served are skipped. The punishment is the note's when it
 gives one; otherwise it's the standard: pass-through under green, tail of the field under
 caution.
+
+## Season calendar
+
+- **Season:** this year's while the series has a race today or later, else next year's once
+  published. NASCAR: every race in the schedule feed, exhibitions included. IMSA: one entry per
+  WeatherTech weekend.
+- **Times** are never guessed. A NASCAR start published as midnight, or an IMSA race without a
+  published time, is **Time TBA** and goes into the calendar file as all day. An IMSA weekend with
+  no race day published (and the Roar) spans the weekend.
+- **File:** an entry has an end only where one is published (IMSA timed races). Entry ids are
+  stable, so importing again updates rather than duplicates where the calendar app supports it.
 
 ## Live data
 

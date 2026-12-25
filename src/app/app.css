@@ -355,6 +355,10 @@ button { font: inherit; color: inherit; }
 .schedule-day li.is-race .schedule-name { font-weight: 900; }
 .schedule-day li.is-done > * { color: var(--text-muted); }
 .schedule-day li.is-next { background: var(--surface-1); box-shadow: inset 5px 0 0 var(--series); }
+.schedule-time small, .schedule-name small { display: block; font-size: 12px; font-weight: 500; color: var(--text-muted); }
+.calendar-series select { height: 30px; padding: 0 9px; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border); border-radius: 6px; font-size: 13px; }
+.calendar-all, .calendar-add { color: var(--text-primary); font-weight: 700; text-underline-offset: 3px; }
+.calendar-add { padding: 10px 0 10px 4px; font-size: 13px; }
 .qual-pole { font-weight: 600; color: var(--text-primary); }
 
 /* Track weather: a large temperature, the rain and low, then the hours with rain-chance bars

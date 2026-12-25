@@ -6,6 +6,7 @@ import { seriesList } from '../src/series/profiles';
 import { getProfile } from './bundle';
 import { config } from './config';
 import { alertRoutes } from './routes/alerts';
+import { calendarRoutes } from './routes/calendar';
 import { imsaRoutes } from './routes/imsa';
 import { raceRoutes } from './routes/race';
 import { weatherRoutes } from './routes/weather';
@@ -32,6 +33,7 @@ weatherRoutes(api); // first: it has a weathertech path of its own
 imsaRoutes(api); // before the NASCAR routes: it claims every /series/weathertech/* path
 raceRoutes(api);
 weekendRoutes(api);
+calendarRoutes(api);
 alertRoutes(api);
 
 api.notFound((c) => c.json({ error: 'not found' }, 404));

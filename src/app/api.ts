@@ -1,3 +1,4 @@
+import type { CalendarView } from '../data/calendar';
 import type { ChaseView } from '../cards/chase.model';
 import type { OverviewView } from '../cards/overview.model';
 import type { PaceRankingsCard } from '../cards/paceRankings.model';
@@ -80,6 +81,8 @@ export const api = {
   imsaSnapshot: (id: string) => get<ImsaSnapshot>(`/series/weathertech/timing/${encodeURIComponent(id)}`),
   imsaCarReport: (number: string) => get<ImsaCarReport>(`/series/weathertech/race-report/${encodeURIComponent(number)}`),
   series: () => get<SeriesProfile[]>('/series'),
+  /** One series' season, or every series' for 'all'. */
+  calendar: (series: string) => get<CalendarView>(`/calendar${series === 'all' ? '' : `?series=${series}`}`),
   weather: seriesGet<WeatherView>('/weather'),
   live: () => get<{ live: LiveStatus | null; now: number }>('/live'),
   upcoming: (seriesId: string) => get<UpcomingRace>(`/series/${seriesId}/upcoming`),
@@ -101,6 +104,10 @@ export const api = {
   topSpeed: seriesGet<TopSpeedView>('/top-speed'),
   laps: seriesGet<LapsView>('/laps'),
 };
+
+/** The .ics for a series' season (or 'all'), or for one entry. */
+export const calendarFile = (series: string, event?: string) =>
+  `/api/v1/calendar.ics?${new URLSearchParams({ ...(series !== 'all' && { series }), ...(event && { event }) })}`;
 
 /** The server's "nothing scheduled", as opposed to a schedule it couldn't read. */
 export const isNoRace = (e: unknown) => e instanceof ApiError && (e.body as { code?: string } | null)?.code === 'no-race';
