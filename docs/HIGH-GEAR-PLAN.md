@@ -18,6 +18,9 @@ its limits.
 
 After 04:00 the normal routing in `AGENTS.md` returns. Nothing is pushed or merged without a yes.
 
+**Slowed down December 25, 18:06:** usage was going faster than expected. All extra helpers were
+stopped. Work goes one builder at a time, with no extra hunts or designs, on the normal models.
+
 ## Order of work
 
 ### A. Close wave 7
