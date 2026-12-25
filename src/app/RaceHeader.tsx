@@ -9,7 +9,7 @@ import { UpcomingHeader } from './UpcomingHeader';
 
 interface Props {
   seriesId: string;
-  card: (PaceRankingsCard & { final?: boolean }) | null;
+  card: (PaceRankingsCard & { final?: boolean; updatedAt?: number | null }) | null;
   cardError: unknown;
   live: LiveStatus | null;
   stale: boolean;
@@ -28,7 +28,10 @@ export function RaceHeader({ seriesId, card, cardError, live, stale, age }: Prop
     );
   }
   const { header } = card;
-  const onAir = !card.final && !!live?.active && live.seriesId === seriesId;
+  const current = live?.seriesId === seriesId ? live : null;
+  // An unfinished session the server no longer counts as running (suspended overnight) is old news.
+  const old = !card.final && !!live && (stale || !current?.active);
+  const dataAge = current ? age : card.updatedAt ? Date.now() - card.updatedAt : null;
   return (
     <div className="race-meta is-scoreboard">
       <div className="race-summary">
@@ -40,20 +43,20 @@ export function RaceHeader({ seriesId, card, cardError, live, stale, age }: Prop
           </div>
         </div>
       </div>
-      <RaceStatus lines={card.statusLines} flag={card.flag} progress={card.progress} final={card.final} stale={onAir && stale} />
+      <RaceStatus lines={card.statusLines} flag={card.flag} progress={card.progress} final={card.final} stale={old} />
       <div className="race-badges">
         {header.tv && <TvLogo network={header.tv} />}
-        <StatusBadge live={live} stale={stale} seriesId={seriesId} final={card.final} />
-        {onAir && <span className="race-age">Updated {ago(age)}</span>}
+        <StatusBadge running={!!current?.active} stale={old} final={card.final} />
+        {!card.final && dataAge !== null && <span className="race-age">Updated {ago(dataAge)}</span>}
       </div>
       {card.progress && <LapBar segments={card.flagSegments} totalLaps={card.progress.totalLaps} stageEnds={card.stageEnds} />}
     </div>
   );
 }
 
-function StatusBadge({ live, stale, seriesId, final }: { live: LiveStatus | null; stale: boolean; seriesId: string; final?: boolean }) {
+function StatusBadge({ running, stale, final }: { running: boolean; stale: boolean; final?: boolean }) {
   if (final) return <span className="chip final-chip">Final</span>;
-  if (!live?.active || live.seriesId !== seriesId) return null;
+  if (!running && !stale) return null;
   return (
     <span className={`chip live-chip${stale ? ' is-stale' : ''}`} title={stale ? 'Updates stopped. Data may be out of date.' : undefined}>
       <i aria-hidden /> {stale ? 'Out of date' : 'Live'}
