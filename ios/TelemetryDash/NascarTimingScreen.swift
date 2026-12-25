@@ -195,23 +195,57 @@ struct DriverStats: View {
     let stats: [(String, String)]
     let store: RaceStore
 
+    @ScaledMetric(relativeTo: .largeTitle) private var artHeight: CGFloat = 96
+
     var body: some View {
         RaceScroll {
-            EventHeader(label: title, title: "#\(row.carNumber) \(row.name)") {
-                NumberArt(number: row.carNumber, store: store, height: 56)
-                Button(store.nascarPins[store.series]?.contains(row.carNumber) == true ? "Unpin driver" : "Pin driver",
-                       systemImage: "star") { store.toggleNascarPin(row.carNumber) }
-                    .frame(minHeight: 44)
-            }
+            hero
             if let timing = store.nascarTiming[store.series] {
                 AgeNote(what: "Timing", date: timing.asOf, failed: timing.problem != nil)
-            }
-            ForEach(stats, id: \.0) { label, value in
-                LabeledContent(label) { Text(value).font(.headline.monospacedDigit()) }
-                    .frame(minHeight: 36)
-                Divider()
+                if !stats.isEmpty {
+                    // Redrawn each second so old figures are marked.
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        let stale = timing.problem != nil
+                            || (timing.status?.final == false && timing.isStale(at: context.date))
+                        VStack(alignment: .leading, spacing: 8) {
+                            if stale { PageHeading("At last update") }
+                            Figures(items: stats.map { (label: $0.0, value: $0.1) }, stale: stale)
+                        }
+                    }
+                }
             }
         }
+    }
+
+    private var hero: some View {
+        let pinned = store.nascarPins[store.series]?.contains(row.carNumber) == true
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(title.uppercased())
+                .font(.tower(.title2, .black))
+                .accessibilityLabel(title)
+            NumberArt(number: row.carNumber, store: store, height: artHeight)
+                .frame(maxWidth: .infinity)
+                .padding(10)
+                // Number art is drawn for a light page, and so is the text that stands in for it.
+                .background(.white, in: .rect(cornerRadius: 6))
+                .foregroundStyle(.black)
+                .environment(\.colorScheme, .light)
+            Text("#\(row.carNumber) \(row.name)")
+                .font(.tower(.title))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Button(pinned ? "Unpin driver" : "Pin driver", systemImage: pinned ? "star.fill" : "star") {
+                store.toggleNascarPin(row.carNumber)
+            }
+            .font(.tower(.headline, .bold))
+            .buttonStyle(.plain)
+            .frame(minHeight: 44)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .foregroundStyle(.white)
+        .background(store.series.color, in: .rect(cornerRadius: 8))
+        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(RacePalette.line) }
     }
 }
 

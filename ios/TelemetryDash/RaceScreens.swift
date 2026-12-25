@@ -347,7 +347,19 @@ struct RaceTiming: View {
                 }
                 ClassFilters(raceClass: $store.timingClass)
                 let all = timed
-                let standings = all.filter { store.timingClass == nil || $0.car.classId == store.timingClass }
+                // Only a feed that gives overall positions can be listed by them.
+                let ranked = all.contains { $0.standing?.live?.position != nil }
+                let overall = ranked && store.timingOverall
+                if ranked {
+                    Picker("Order", selection: $store.timingOverall) {
+                        Text("Class order").tag(false)
+                        Text("Overall order").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.top, 8)
+                }
+                let standings = ordered(all.filter { store.timingClass == nil || $0.car.classId == store.timingClass },
+                                        overall: overall)
                 // Pinned cars stay listed even when there is no timing for them.
                 let untimed = (weekend?.cars(matching: "", raceClass: store.timingClass) ?? []).filter { car in
                     store.favorites.contains(car.number) && !all.contains { $0.car.number == car.number }
@@ -359,10 +371,19 @@ struct RaceTiming: View {
                     TowerHeading(title: stale ? "Pinned cars · last seen" : "Pinned cars", value: "Class gap",
                                  symbol: "star.fill")
                     ForEach(pinned.map { TowerCar(id: "pin/\($0.car.number)", car: $0.car, standing: $0.standing) }) {
-                        carRow($0, pinned: true, stale: stale, mode: mode, select: select)
+                        carRow($0, pinned: true, overall: overall, stale: stale, mode: mode, select: select)
                     }
                 }
-                ForEach(RaceClass.allCases, id: \.self) { raceClass in
+                if overall {
+                    let rows = standings.filter { !store.favorites.contains($0.car.number) }
+                    if !rows.isEmpty {
+                        TowerHeading(title: stale ? "Overall order · last seen" : "Overall order", value: "Class gap")
+                        ForEach(rows.map { TowerCar(id: "all/\($0.car.number)", car: $0.car, standing: $0.standing) }) {
+                            carRow($0, pinned: false, overall: true, stale: stale, mode: mode, select: select)
+                        }
+                    }
+                }
+                ForEach(overall ? [] : RaceClass.allCases, id: \.self) { raceClass in
                     let group = standings.filter { $0.car.classId == raceClass }
                     let rows = group.filter { !store.favorites.contains($0.car.number) }
                     if !rows.isEmpty {
@@ -371,7 +392,7 @@ struct RaceTiming: View {
                             (number: $0.car.number, name: $0.standing?.driver ?? $0.car.drivers.first ?? $0.car.team)
                         }, stale: stale)
                         ForEach(rows.map { TowerCar(id: "row/\($0.car.number)", car: $0.car, standing: $0.standing) }) {
-                            carRow($0, pinned: false, stale: stale, mode: mode, select: select)
+                            carRow($0, pinned: false, overall: false, stale: stale, mode: mode, select: select)
                         }
                     }
                 }
@@ -399,6 +420,13 @@ struct RaceTiming: View {
                 }
             }
         }
+    }
+
+    /// Overall order goes by overall position; class order keeps the server's.
+    private func ordered(_ cars: [(car: CarEntry, standing: SampleStanding?)],
+                         overall: Bool) -> [(car: CarEntry, standing: SampleStanding?)] {
+        guard overall else { return cars }
+        return cars.sorted { ($0.standing?.live?.position ?? .max) < ($1.standing?.live?.position ?? .max) }
     }
 
     /// Whether what the rows show is old: a quiet feed, a failed read, or the demo switched off.
@@ -462,7 +490,7 @@ struct RaceTiming: View {
         }
     }
 
-    private func carRow(_ item: TowerCar, pinned: Bool, stale: Bool, mode: RacePaneLayout.Mode,
+    private func carRow(_ item: TowerCar, pinned: Bool, overall: Bool, stale: Bool, mode: RacePaneLayout.Mode,
                         select: @escaping (CarEntry) -> Void) -> some View {
         let car = item.car
         let standing = item.standing
@@ -470,20 +498,26 @@ struct RaceTiming: View {
         let pit = standing?.live?.pit
         let none = store.server == nil ? "No demo timing" : "No timing"
         let second = standing == nil ? none : pit?.summary ?? car.team
-        let position = standing.map { $0.position > 0 ? "\($0.position)" : "—" } ?? "—"
+        let inClass = standing.flatMap { $0.position > 0 ? $0.position : nil }
+        let rank = overall ? standing?.live?.position : inClass
+        let position = rank.map(String.init) ?? "—"
+        let classPlace = inClass.map { "\(car.classId.title) P\($0)" } ?? car.classId.title
         let spoken: [String?] = [
             stale ? "Last seen" : nil,
-            standing.map { "Position \($0.position) in \(car.classId.title)" } ?? car.classId.title,
+            overall ? "\(rank.map { "Position \($0) overall" } ?? "No overall position"), \(classPlace)"
+                : standing.map { "Position \($0.position) in \(car.classId.title)" } ?? car.classId.title,
             "car \(car.number)", name, car.team,
             standing.map { "class gap \($0.gap), last lap \($0.lastLap)" } ?? none,
             standing?.live?.battle?.summary, pit?.summary,
             pit?.stint.atLeast == true ? "stint is at least that long" : nil
         ]
         return TowerRow(position: position, edge: car.classId.color,
-                        leaderFill: standing?.position == 1 && !stale ? (car.classId.color, ink: car.classId.ink) : nil,
+                        leaderFill: rank == 1 && !stale ? (car.classId.color, ink: car.classId.ink) : nil,
                         name: name,
                         // A pinned car is out of its class section, so the row names the class.
-                        detail: pinned ? "\(car.classId.title) · \(second)" : second,
+                        // In overall order it also gives the place in class.
+                        detail: overall ? "\(classPlace) · \(second)"
+                            : pinned ? "\(car.classId.title) · \(second)" : second,
                         value: standing?.gap ?? "—", caption: standing?.lastLap ?? "", stale: stale,
                         pinned: pinned, open: store.timingPath.last == car && mode != .single,
                         label: spoken.compactMap { $0 }.joined(separator: ", "),

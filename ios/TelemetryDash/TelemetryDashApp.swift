@@ -101,6 +101,10 @@ final class RaceStore {
     var timingPath: [CarEntry] = []
     var query = ""
     var timingClass: RaceClass?
+    /// IMSA timing lists every car by overall position instead of by class.
+    var timingOverall: Bool {
+        didSet { defaults.set(timingOverall, forKey: Self.overallKey) }
+    }
     var carsClass: RaceClass?
     var favorites: Set<String> {
         didSet { defaults.set(favorites.sorted(), forKey: Self.favoritesKey) }
@@ -112,12 +116,14 @@ final class RaceStore {
 
     private static let favoritesKey = "favoriteCars"
     private static let seriesKey = "series"
+    private static let overallKey = "timingOverall"
     private static let serverKey = "serverAddress"
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard, bundled: [RaceWeekend] = [], radioStream: URL? = nil) {
         self.defaults = defaults
         series = defaults.string(forKey: Self.seriesKey).flatMap(Series.init) ?? .imsa
+        timingOverall = defaults.bool(forKey: Self.overallKey)
         self.bundled = (bundled, radioStream)
         weekends = bundled
         self.radioStream = radioStream

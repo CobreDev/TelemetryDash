@@ -173,10 +173,12 @@ extension ScoreHeader where Extra == EmptyView {
     }
 }
 
-nonisolated private struct Hatching: Shape {
+nonisolated struct Hatching: Shape {
+    var step: CGFloat = 14
+
     func path(in rect: CGRect) -> Path {
         Path { path in
-            for x in stride(from: rect.minX - rect.height, to: rect.maxX, by: 14) {
+            for x in stride(from: rect.minX - rect.height, to: rect.maxX, by: step) {
                 path.move(to: CGPoint(x: x, y: rect.maxY))
                 path.addLine(to: CGPoint(x: x + rect.height, y: rect.minY))
             }

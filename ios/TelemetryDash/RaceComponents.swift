@@ -278,59 +278,44 @@ struct CarDetail: View {
 
     var body: some View {
         RaceScroll {
-            HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 6) {
-                    NumberPlate(car: car)
-                    Text(car.team).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                    Text("\(car.classId.title) · \(car.vehicle)").foregroundStyle(RacePalette.quiet)
-                }
-                Spacer(minLength: 0)
-                FavoriteButton(car: car, store: store)
-            }
-
             let _ = store.savedRevision
-            if let art = GuideAssets.image(for: car, weekend: weekend, archive: store.archive) {
-                Image(uiImage: art.image)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: .infinity)
-                    .accessibilityLabel("Livery for car \(car.number)")
-                Text("\(art.guide == weekend.id ? weekend.name : store.archive?.name ?? "Earlier") spotter guide")
-                    .font(.caption)
-                    .foregroundStyle(RacePalette.quiet)
-            } else {
-                Label("Livery image unavailable", systemImage: "photo")
-                    .foregroundStyle(RacePalette.quiet)
-            }
+            CarHero(car: car, store: store,
+                    art: GuideAssets.image(for: car, weekend: weekend, archive: store.archive).map {
+                        ($0.image, $0.guide == weekend.id ? weekend.name : store.archive?.name ?? "Earlier")
+                    })
 
             if let standing {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 18) { timingStats(standing) }
-                        .fixedSize(horizontal: true, vertical: false)
-                    VStack(alignment: .leading, spacing: 10) { timingStats(standing) }
-                }
-                .accessibilityElement(children: .contain)
-                // Redrawn each second so the note turns stale along with the header.
+                // Redrawn each second so old figures are marked along with the header.
                 TimelineView(.periodic(from: .now, by: 1)) { context in
-                    Text(timingNote(at: context.date))
-                }
-                .font(.caption)
-                    .foregroundStyle(RacePalette.quiet)
-
-                if let live = standing.live, let session = store.live?.live {
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        StintSections(battle: live.battle, pit: live.pit,
-                                      stale: store.isStale(session, at: context.date),
-                                      fetched: store.carHistory[car.number].flatMap { $0.belongs(to: session) ? $0 : nil },
-                                      updatedAt: session.updatedAt)
+                    let stale = store.live?.live.map { store.isStale($0, at: context.date) }
+                        ?? !store.timingConnected
+                    VStack(alignment: .leading, spacing: 10) {
+                        Figures(items: figures(standing), stale: stale)
+                        Text(timingNote(at: context.date))
+                            .font(.caption)
+                            .foregroundStyle(RacePalette.quiet)
+                        if let live = standing.live, let session = store.live?.live {
+                            StintSections(car: car, driver: standing.driver,
+                                          position: standing.position > 0 ? standing.position : nil,
+                                          battle: live.battle, pit: live.pit, stale: stale,
+                                          fetched: store.carHistory[car.number].flatMap { $0.belongs(to: session) ? $0 : nil },
+                                          updatedAt: session.updatedAt)
+                        }
                     }
                 }
             }
 
-            Text("Drivers").font(.headline).accessibilityAddTraits(.isHeader)
-            ForEach(car.drivers, id: \.self) { driver in
-                Text(driver)
-                Divider()
+            PageHeading("Drivers")
+            VStack(spacing: 2) {
+                ForEach(car.drivers, id: \.self) { driver in
+                    Text(driver)
+                        .font(.tower(.headline, .bold))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(RacePalette.panel)
+                        .overlay(alignment: .leading) { car.classId.color.frame(width: 5).accessibilityHidden(true) }
+                }
             }
 
             if let guide = GuideAssets.pdf(for: car, weekend: weekend, archive: store.archive) {
@@ -361,18 +346,12 @@ struct CarDetail: View {
         return store.timingConnected ? "Demo timing" : "Demo timing · \(SampleStanding.offlineNote)"
     }
 
-    @ViewBuilder private func timingStats(_ standing: SampleStanding) -> some View {
-        stat("Class position", value: "P\(standing.position)")
-        stat("Class gap", value: standing.gap)
-        stat("Last lap", value: standing.lastLap)
-    }
-
-    private func stat(_ title: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.caption).foregroundStyle(RacePalette.quiet)
-            Text(value).font(.headline.monospacedDigit())
-        }
-        .accessibilityElement(children: .combine)
+    private func figures(_ standing: SampleStanding) -> [(label: String, value: String)] {
+        var figures = [(label: "Class position", value: standing.position > 0 ? "P\(standing.position)" : "—")]
+        if let overall = standing.live?.position { figures.append((label: "Overall position", value: "P\(overall)")) }
+        figures.append((label: "Class gap", value: standing.gap))
+        figures.append((label: "Last lap", value: standing.lastLap))
+        return figures
     }
 }
 

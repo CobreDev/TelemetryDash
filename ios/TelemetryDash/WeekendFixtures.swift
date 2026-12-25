@@ -227,6 +227,8 @@ struct LiveFeed: Decodable {
     struct Car: Decodable {
         let number: String
         let classId: String
+        /// Overall running position.
+        let position: Int?
         let classPosition: Int?
         let driver, vehicle, classGap, lastLap, team: String?
         /// Races only; neither is sent by older servers.

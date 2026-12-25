@@ -179,3 +179,35 @@ struct ConditionsTests {
         #expect(try Data(contentsOf: file) == first)
     }
 }
+
+struct StintTimelineTests {
+    private func stint(_ number: Int, _ seconds: Double?, current: Bool = false) -> ImsaPit.Stint {
+        ImsaPit.Stint(number: number, driver: "A", text: "", current: current, seconds: seconds)
+    }
+
+    @Test func stintsNeverSeenOrTimedGetNoDuration() {
+        let blocks = StintBlock.blocks([stint(4, nil, current: true), stint(2, 600)])
+        #expect(blocks.map(\.number) == [1, 2, 3, 4])
+        #expect(blocks.map(\.missed) == [true, false, true, false])
+        #expect(blocks.map(\.seconds) == [nil, 600, nil, nil])
+    }
+
+    @Test func widthsFollowTimeAndFitTheBar() {
+        let blocks = StintBlock.blocks([stint(1, 100), stint(2, 300)] + (3...40).map { stint($0, nil) })
+        let widths = StintBlock.widths(blocks, in: 400)
+        let drawn: Double = widths.reduce(0, +) + 78
+        #expect(abs(drawn - 400) < 0.001)
+        #expect(abs(widths[1] - widths[0] * 3) < 0.001)
+        let unknown: Double = widths.dropFirst(2).reduce(0, +)
+        let share: Double = 322 * 0.4
+        #expect(abs(unknown - share) < 0.001)
+    }
+
+    @Test @MainActor func overallOrderSurvivesARelaunch() throws {
+        let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        let store = RaceStore(defaults: defaults)
+        #expect(!store.timingOverall)
+        store.timingOverall = true
+        #expect(RaceStore(defaults: defaults).timingOverall)
+    }
+}

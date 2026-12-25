@@ -34,6 +34,8 @@ struct ImsaPit: Decodable {
         /// "42m" or "Not seen".
         let text: String
         let current: Bool
+        /// Nil when the start or end wasn't seen.
+        let seconds: Double?
     }
     struct NextStop: Decodable {
         /// Epoch milliseconds.
@@ -104,6 +106,9 @@ extension RaceServer {
 
 /// The class battle and pit record on a live car's detail screen.
 struct StintSections: View {
+    let car: CarEntry
+    let driver: String?
+    let position: Int?
     let battle: ImsaBattles?
     let pit: ImsaPit?
     let stale: Bool
@@ -114,20 +119,18 @@ struct StintSections: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let battle {
-                header(stale ? "Class battle at last update" : "Class battle")
-                rival("Ahead", battle.ahead, none: "No car ahead in class")
-                rival("Behind", battle.behind, none: "No car behind in class")
+                PageHeading(stale ? "Class battle at last update" : "Class battle")
+                ClassBattle(battle: battle, car: car, driver: driver, position: position, stale: stale)
             }
             if let pit {
-                header(stale ? "Pit and stints at last update" : "Pit and stints")
-                fact("Pit stops", "\(pit.stops)")
-                fact("Current stint", pit.stint.text)
-                if let inCar = pit.inCar {
-                    fact("Time in car", inCar.text)
-                }
-                fact("Driver changes", pit.driverChangesText)
+                PageHeading(stale ? "Pit and stints at last update" : "Pit and stints")
+                Figures(items: figures(pit), stale: stale)
                 if let next = pit.nextStop {
-                    fact("Next stop (estimate)", next.shown(stale: stale))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Next stop (estimate)").font(.tower(.caption, .heavy)).foregroundStyle(RacePalette.quiet)
+                        Text(next.shown(stale: stale)).font(.tower(.title3)).monospacedDigit()
+                    }
+                    .accessibilityElement(children: .combine)
                     note("Estimated from this car's last \(next.basedOnStints) stints. Cautions, damage and drive-time rules can change it.")
                 }
                 if pit.stint.atLeast || pit.inCar?.atLeast == true {
@@ -138,12 +141,18 @@ struct StintSections: View {
                 let asOf = pit.history.isEmpty
                     ? fetched.flatMap { updatedAt - $0.updatedAt > 60_000 ? $0.updatedAt : nil } : nil
                 if !history.isEmpty {
-                    header(asOf.map {
+                    PageHeading(asOf.map {
                         "Stint history as of \(Date(timeIntervalSince1970: $0 / 1000).formatted(date: .omitted, time: .shortened))"
                     } ?? "Stint history")
-                    ForEach(history.reversed(), id: \.number) { stint in
-                        fact("Stint \(stint.number)\(stint.current ? stale || asOf != nil ? " · running at last update" : " · now" : "")",
-                             "\(stint.driver ?? "Driver not named") · \(stint.text)")
+                    let blocks = StintBlock.blocks(history)
+                    let old = stale || asOf != nil
+                    StintTimeline(blocks: blocks,
+                                  texts: Dictionary(history.map { ($0.number, $0.text) }, uniquingKeysWith: { $1 }),
+                                  stale: old)
+                    VStack(spacing: 2) {
+                        ForEach(history.reversed(), id: \.number) { stint in
+                            row(stint, color: StintBlock.color(stint.driver, in: blocks), old: old)
+                        }
                     }
                 }
                 if pit.missedStints > 0 {
@@ -153,26 +162,33 @@ struct StintSections: View {
         }
     }
 
-    private func header(_ text: String) -> some View {
-        Text(text).font(.headline).accessibilityAddTraits(.isHeader)
+    private func figures(_ pit: ImsaPit) -> [(label: String, value: String)] {
+        var figures = [("Pit stops", "\(pit.stops)"), ("Current stint", pit.stint.text)]
+        if let inCar = pit.inCar { figures.append(("Time in car", inCar.text)) }
+        figures.append(("Driver changes", pit.driverChangesText))
+        return figures.map { (label: $0.0, value: $0.1) }
     }
 
     private func note(_ text: String) -> some View {
         Text(text).font(.caption).foregroundStyle(RacePalette.quiet)
     }
 
-    private func rival(_ title: String, _ car: ImsaBattles.Rival?, none: String) -> some View {
-        fact(title, car.map {
-            "#\($0.number)\($0.driver.map { " \($0)" } ?? "") · \($0.text)\($0.inPit ? " · in pit" : "")"
-        } ?? none)
-    }
-
-    private func fact(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.caption).foregroundStyle(RacePalette.quiet)
-            Text(value).font(.subheadline.weight(.semibold).monospacedDigit())
-            Divider()
+    private func row(_ stint: ImsaPit.Stint, color: Color, old: Bool) -> some View {
+        HStack(spacing: 10) {
+            color.frame(width: 5).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Stint \(stint.number)\(stint.current ? old ? " · running at last update" : " · now" : "")")
+                    .font(.tower(.caption, .heavy))
+                    .foregroundStyle(RacePalette.quiet)
+                Text("\(stint.driver ?? "Driver not named") · \(stint.text)")
+                    .font(.tower(.headline, .bold))
+                    .monospacedDigit()
+            }
+            .padding(.vertical, 5)
+            Spacer(minLength: 0)
         }
+        .fixedSize(horizontal: false, vertical: true)
+        .background(RacePalette.panel)
         .accessibilityElement(children: .combine)
     }
 }
