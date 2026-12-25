@@ -45,6 +45,8 @@ final class RaceStore {
     }
 
     var tab: Tab = .timing
+    /// The row at the top of each list. Not observed: scrolling must not redraw the screen.
+    @ObservationIgnored private var scrolled: [String: String] = [:]
     var series: Series {
         didSet {
             guard series != oldValue else { return }
@@ -134,6 +136,11 @@ final class RaceStore {
         use(RaceServer(serverAddress))
     }
 
+    func scrollMemory(_ list: String) -> Binding<String?> {
+        let key = "\(series.rawValue)/\(list)"
+        return Binding { self.scrolled[key] } set: { self.scrolled[key] = $0 }
+    }
+
     var serverAddress: String { defaults.string(forKey: Self.serverKey) ?? "" }
     var archive: RaceWeekend? { weekends.first { $0.id == "daytona-2026" } }
 
@@ -151,6 +158,7 @@ final class RaceStore {
     private func use(_ server: RaceServer?) {
         self.server = server
         // Nothing chosen or cached from the previous server carries over.
+        scrolled = [:]
         timingPath = []
         carsPath = []
         schedulePath = []
@@ -589,6 +597,7 @@ final class RaceStore {
 
     func browse(_ weekend: RaceWeekend) {
         weekendID = weekend.id
+        scrolled["\(series.rawValue)/cars"] = nil
         carsPath = []
         carsClass = nil
         query = ""

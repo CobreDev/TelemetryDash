@@ -14,7 +14,7 @@ struct NascarDriversScreen: View {
     var body: some View {
         RaceBrowser(title: "Drivers", series: $store.series, path: $store.nascarDriversPath,
                     openSettings: openSettings) { mode, select in
-            RaceScroll(spacing: 8, margin: 10) {
+            RaceScroll(spacing: 8, margin: 10, remember: store.scrollMemory("drivers")) {
                 let all = drivers
                 if all.isEmpty {
                     if store.server == nil {
@@ -45,7 +45,9 @@ struct NascarDriversScreen: View {
                 }
             }
             .refreshable { await store.loadNascarTiming(store.series) }
-        } detail: { number in
+        } detail: { selected in
+            let pins = store.nascarPins[store.series] ?? []
+            let number = selected ?? drivers.first(where: { pins.contains($0.carNumber) })?.carNumber
             if let driver = drivers.first(where: { $0.carNumber == number }) {
                 DriverStats(row: driver, store: store)
             } else {

@@ -9,7 +9,7 @@ struct NascarScheduleScreen: View {
     var body: some View {
         RaceBrowser(title: "Schedule", series: $store.series, path: $store.nascarPath,
                     openSettings: openSettings) { mode, select in
-            RaceScroll(spacing: 8, margin: 10) {
+            RaceScroll(spacing: 8, margin: 10, remember: store.scrollMemory("schedule")) {
                 if let schedule = weekend?.schedule {
                     content(schedule, mode: mode, select: select)
                 } else if store.server == nil {
@@ -30,12 +30,15 @@ struct NascarScheduleScreen: View {
                 WeatherScreen(store: store)
             } else if selected == "watch" {
                 WatchScreen(store: store)
-            } else if selected == "chase", let chase = weekend?.chase {
+            } else if selected == "chase" || (selected == nil && weekend?.qualifying == nil),
+                      let chase = weekend?.chase {
                 ChaseList(chase: chase, checked: weekend?.chaseChecked, failed: weekend?.unreachable == true,
                           store: store)
             } else if let qualifying = weekend?.qualifying {
                 QualifyingList(qualifying: qualifying, label: weekend?.qualifyingLabel() ?? qualifying.label,
                                checked: weekend?.checked, failed: weekend?.problem != nil, store: store)
+            } else if selected == nil {
+                ContentUnavailableView("No qualifying or standings yet", systemImage: "stopwatch")
             } else {
                 ContentUnavailableView("Qualifying not posted", systemImage: "stopwatch")
             }

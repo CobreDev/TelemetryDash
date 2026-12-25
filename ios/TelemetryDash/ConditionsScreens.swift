@@ -34,6 +34,7 @@ struct ConditionsRows: View {
                                         Text(weather.rain.text)
                                             .font(.tower(.footnote, .medium))
                                             .foregroundStyle(RacePalette.quiet)
+                                            .fixedSize(horizontal: false, vertical: true)
                                     }
                                 }
                             }

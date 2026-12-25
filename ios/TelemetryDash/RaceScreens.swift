@@ -7,7 +7,7 @@ struct RaceSchedule: View {
 
     var body: some View {
         RaceBrowser(title: "Schedule", series: $store.series, path: $store.schedulePath, openSettings: openSettings) { mode, select in
-            RaceScroll(spacing: 10, margin: 10) {
+            RaceScroll(spacing: 10, margin: 10, remember: store.scrollMemory("schedule")) {
                 let next = store.upcoming()
                 if let next {
                     Button {
@@ -43,7 +43,8 @@ struct RaceSchedule: View {
                 WeatherScreen(store: store)
             } else if selected == "watch" {
                 WatchScreen(store: store)
-            } else if let weekend = weekends.first(where: { $0.id == selected }) {
+            } else if let weekend = weekends.first(where: { $0.id == selected ?? store.upcoming()?.id }) {
+                // With nothing chosen, the second pane shows the next weekend.
                 WeekendDetail(weekend: weekend, store: store) { store.browse(weekend) }
             } else {
                 ContentUnavailableView("Choose a weekend", systemImage: "calendar")
@@ -165,13 +166,16 @@ private struct SeasonRow: View {
 struct WeekendDetail: View {
     let weekend: RaceWeekend
     let store: RaceStore
+    var label = ""
+    var offline = false
     let browse: () -> Void
 
     var body: some View {
         let conditions = store.conditions[.imsa]
         let coverage = conditions?.watch?.events.first { $0.eventId == weekend.id }
         RaceScroll(spacing: 8, margin: 10) {
-            WeekendHeader(weekend: weekend, next: weekend.id == store.upcoming()?.id)
+            WeekendHeader(weekend: weekend, label: label, offline: offline,
+                          next: weekend.id == store.upcoming()?.id)
 
             Button(action: browse) {
                 Label("Browse cars", systemImage: "car")
@@ -183,7 +187,7 @@ struct WeekendDetail: View {
             .tint(RacePalette.action)
 
             SeasonAge(what: "Schedule", store: store)
-            offline
+            saving
 
             PageHeading("On track")
             if let problem = store.reminderProblem {
@@ -231,7 +235,7 @@ struct WeekendDetail: View {
         }
     }
 
-    @ViewBuilder private var offline: some View {
+    @ViewBuilder private var saving: some View {
         PageHeading("For no signal")
         VStack(alignment: .leading, spacing: 4) {
             if store.server == nil {
@@ -335,14 +339,20 @@ struct RaceCars: View {
                     }
                 }
             } else {
-                RaceScroll(spacing: 8, margin: 10) {
+                RaceScroll(spacing: 8, margin: 10, remember: store.scrollMemory("cars")) {
                     // A short screen with the keyboard up only has room for search and results.
                     let compactSearch = searching && (verticalSizeClass == .compact || mode == .tabletop)
                     if !compactSearch {
-                        Text(weekend.name)
-                            .font(.tower(.title2, .black))
-                            .accessibilityAddTraits(.isHeader)
-                        SeasonAge(what: "Entry list", store: store)
+                        // One line on a short, wide display, so more cars show under it.
+                        let heading = verticalSizeClass == .compact && mode == .single
+                            ? AnyLayout(HStackLayout(spacing: 12))
+                            : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                        heading {
+                            Text(weekend.name)
+                                .font(.tower(.title2, .black))
+                                .accessibilityAddTraits(.isHeader)
+                            SeasonAge(what: "Entry list", store: store)
+                        }
                     }
                     SearchField(prompt: "Car number, team, or driver", text: $store.query,
                                 identifier: "car-search", focus: $searching)
@@ -375,8 +385,8 @@ struct RaceCars: View {
                     }
                 }
             }
-        } detail: { car in
-            if let car {
+        } detail: { selected in
+            if let car = selected ?? weekend.entries.first(where: { store.favorites.contains($0.number) }) {
                 CarDetail(car: car, weekend: weekend, store: store)
             } else if !weekend.entries.isEmpty {
                 ContentUnavailableView("Choose a car", systemImage: "car")
@@ -467,6 +477,8 @@ struct SampleStanding {
 struct RaceTiming: View {
     @Bindable var store: RaceStore
     let openSettings: () -> Void
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var session: LiveFeed.Session? { store.live?.live }
 
@@ -510,28 +522,37 @@ struct RaceTiming: View {
         RaceBrowser(title: "Timing", series: $store.series, path: $store.timingPath, openSettings: openSettings) { mode, select in
             // Redrawn each second so an old feed is marked old even when nothing new arrives.
             TimelineView(.periodic(from: .now, by: 1)) { context in
-            RaceScroll(spacing: 0, margin: 10) {
+            RaceScroll(spacing: 0, margin: 10, remember: store.scrollMemory("timing")) {
                 let stale = isStale(at: context.date)
-                if mode == .single || store.timingPath.last != nil {
+                // Between sessions the second pane holds the next weekend, so the radio stays here.
+                let idle = store.server != nil && session == nil
+                let ownHeader = mode == .single || store.timingPath.last != nil
+                if ownHeader {
                     sessionHeader(at: context.date)
                 }
                 // With no session there are no cars to filter.
-                let idle = store.server != nil && session == nil
                 let raceClass = idle ? nil : store.timingClass
-                if !idle {
-                    ClassFilters(raceClass: $store.timingClass)
-                }
                 let all = timed
                 // Only a feed that gives overall positions can be listed by them.
                 let ranked = all.contains { $0.standing?.live?.position != nil }
                 let overall = ranked && store.timingOverall
-                if ranked {
-                    Picker("Order", selection: $store.timingOverall) {
-                        Text("Class order").tag(false)
-                        Text("Overall order").tag(true)
+                if !idle {
+                    // One line on a short, wide display, so more rows show under it.
+                    let short = verticalSizeClass == .compact && !dynamicTypeSize.isAccessibilitySize
+                    let controls = short
+                        ? AnyLayout(HStackLayout(spacing: 12))
+                        : AnyLayout(VStackLayout(spacing: 8))
+                    controls {
+                        ClassFilters(raceClass: $store.timingClass)
+                        if ranked {
+                            Picker("Order", selection: $store.timingOverall) {
+                                Text("Class order").tag(false)
+                                Text("Overall order").tag(true)
+                            }
+                            .pickerStyle(.segmented)
+                            .frame(maxWidth: short ? 250 : .infinity)
+                        }
                     }
-                    .pickerStyle(.segmented)
-                    .padding(.top, 8)
                 }
                 let standings = ordered(all.filter { raceClass == nil || $0.car.classId == raceClass },
                                         overall: overall)
@@ -577,7 +598,7 @@ struct RaceTiming: View {
                         .foregroundStyle(RacePalette.quiet)
                         .padding(.top, 10)
                 }
-                if mode == .single || store.timingPath.last != nil {
+                if ownHeader || idle {
                     radio.padding(.top, 14)
                 }
             }
@@ -586,6 +607,9 @@ struct RaceTiming: View {
             if let car, let weekend = weekend ?? unmatched {
                 CarDetail(car: car, weekend: weekend, store: store,
                           standing: timed.first { $0.car.number == car.number }?.standing)
+            } else if store.server != nil, session == nil, let next = store.upcoming() {
+                WeekendDetail(weekend: next, store: store, label: "No session running",
+                              offline: store.liveFailed) { store.browse(next) }
             } else {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     RaceScroll {
@@ -620,16 +644,13 @@ struct RaceTiming: View {
                         figureLabel: stale ? "Last update" : "Left",
                         details: [session.session, "Updated \(Stamp.age(session.updated, now: now))"])
         } else if store.server != nil {
-            VStack(spacing: 8) {
-                if let next = store.upcoming(at: now) {
-                    WeekendHeader(weekend: next, label: "No session running", offline: store.liveFailed, next: true)
-                } else {
-                    ScoreHeader(label: "No session running", title: "IMSA WeatherTech",
-                                band: store.liveFailed ? "Can't reach your server" : "No upcoming race",
-                                symbol: "calendar", stale: store.liveFailed)
-                }
-                // The server sends no IMSA results to the app.
-                NoteLine("Last winner: Not known")
+            // The server sends no IMSA results to the app, so there is no last winner to show.
+            if let next = store.upcoming(at: now) {
+                WeekendHeader(weekend: next, label: "No session running", offline: store.liveFailed, next: true)
+            } else {
+                ScoreHeader(label: "No session running", title: "IMSA WeatherTech",
+                            band: store.liveFailed ? "Can't reach your server" : "No upcoming race",
+                            symbol: "calendar", stale: store.liveFailed)
             }
         } else {
             let connected = store.timingConnected

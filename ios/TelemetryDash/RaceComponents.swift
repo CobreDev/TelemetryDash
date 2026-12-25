@@ -21,20 +21,33 @@ enum RacePalette {
 struct RaceScroll<Content: View>: View {
     var spacing: CGFloat = 14
     var margin: CGFloat = 16
+    /// Where this list was, so it returns there when folding or rotating rebuilds it.
+    var remember: Binding<String?>?
     @ViewBuilder let content: Content
 
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: spacing) {
-                content
+        ScrollViewReader { scroller in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: spacing) {
+                    content
+                }
+                .scrollTargetLayout()
+                .frame(maxWidth: 690, alignment: .leading)
+                .padding(.horizontal, margin)
+                .padding(.vertical, 16)
+                .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: 690, alignment: .leading)
-            .padding(.horizontal, margin)
-            .padding(.vertical, 16)
-            .frame(maxWidth: .infinity)
+            .scrollPosition(id: remember ?? .constant(nil))
+            .background(RacePalette.background)
+            .scrollDismissesKeyboard(.interactively)
+            // The position binding records the row; a new list still has to be sent there, once
+            // the fold or rotation that built it has settled.
+            .task {
+                guard let row = remember?.wrappedValue else { return }
+                try? await Task.sleep(for: .milliseconds(350))
+                if !Task.isCancelled { scroller.scrollTo(row, anchor: .top) }
+            }
         }
-        .background(RacePalette.background)
-        .scrollDismissesKeyboard(.interactively)
     }
 }
 

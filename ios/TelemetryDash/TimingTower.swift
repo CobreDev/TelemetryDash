@@ -76,62 +76,84 @@ struct ScoreHeader<Extra: View>: View {
     @ViewBuilder var extra: Extra
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// A closed display on its side is short, so the header gives its height to the rows.
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @ScaledMetric(relativeTo: .largeTitle) private var figureSize: CGFloat = 52
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let short = verticalSizeClass == .compact
+        return VStack(alignment: .leading, spacing: 0) {
             bandView
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: short ? 2 : 6) {
                 Text(title)
                     .font(.tower(.title3))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                let layout = dynamicTypeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-                    : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
-                layout {
-                    if let figure {
-                        VStack(alignment: .leading, spacing: -2) {
-                            Text(figure)
-                                .font(.system(size: figureSize, weight: .black).width(.condensed))
-                                .monospacedDigit()
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.4)
-                                .foregroundStyle(stale ? Color.white.opacity(0.6) : .white)
-                            if let figureLabel {
-                                Text(figureLabel.uppercased())
-                                    .font(.tower(.caption, .bold))
-                                    .foregroundStyle(Color.white.opacity(0.75))
-                            }
-                        }
-                        .accessibilityElement(children: .combine)
-                        .layoutPriority(1)
+                if dynamicTypeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 6) {
+                        figureBlock
+                        detailBlock(trailing: false)
                     }
-                    // Details sit beside the figure, or start the line when there is none.
-                    let trailing = figure != nil && !dynamicTypeSize.isAccessibilitySize
-                    if trailing { Spacer(minLength: 0) }
-                    VStack(alignment: trailing ? .trailing : .leading, spacing: 2) {
-                        ForEach(details, id: \.self) { line in
-                            Text(line)
-                                .font(.tower(.subheadline, .semibold))
-                                .monospacedDigit()
-                                .foregroundStyle(Color.white.opacity(0.85))
-                                .multilineTextAlignment(trailing ? .trailing : .leading)
-                                .fixedSize(horizontal: false, vertical: true)
+                } else if figure != nil {
+                    // Details go beside the figure while they get a readable width, otherwise under it.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .center, spacing: 12) {
+                            figureBlock.fixedSize()
+                            detailBlock(trailing: true)
+                                .frame(idealWidth: 170, maxWidth: .infinity, alignment: .trailing)
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            figureBlock
+                            detailBlock(trailing: false)
                         }
                     }
+                } else {
+                    detailBlock(trailing: false)
                 }
                 // The panel is dark in both themes, so adaptive colors in it must be too.
                 extra.environment(\.colorScheme, .dark)
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.vertical, short ? 4 : 8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .foregroundStyle(.white)
         .background(Color(red: 0.055, green: 0.067, blue: 0.086))
         .clipShape(.rect(cornerRadius: 8))
         .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(RacePalette.line) }
+    }
+
+    @ViewBuilder private var figureBlock: some View {
+        if let figure {
+            VStack(alignment: .leading, spacing: -2) {
+                Text(figure)
+                    .font(.system(size: verticalSizeClass == .compact ? figureSize * 0.7 : figureSize,
+                                  weight: .black).width(.condensed))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.4)
+                    .foregroundStyle(stale ? Color.white.opacity(0.6) : .white)
+                if let figureLabel {
+                    Text(figureLabel.uppercased())
+                        .font(.tower(.caption, .bold))
+                        .foregroundStyle(Color.white.opacity(0.75))
+                }
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func detailBlock(trailing: Bool) -> some View {
+        VStack(alignment: trailing ? .trailing : .leading, spacing: 2) {
+            ForEach(details, id: \.self) { line in
+                Text(line)
+                    .font(.tower(.subheadline, .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.white.opacity(0.85))
+                    .multilineTextAlignment(trailing ? .trailing : .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 
     private var bandView: some View {
@@ -152,7 +174,7 @@ struct ScoreHeader<Extra: View>: View {
         .background(flag == .checkered && !stale ? Color.black : .clear, in: .rect(cornerRadius: 3))
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 12)
-        .padding(.vertical, 7)
+        .padding(.vertical, verticalSizeClass == .compact ? 3 : 7)
         .background {
             if stale {
                 Color(white: 0.30).overlay { Hatching().stroke(Color.white.opacity(0.12), lineWidth: 5) }.clipped()

@@ -21,44 +21,56 @@ struct CarHero: View {
     /// The guide picture and the weekend it came from, if there is one.
     let art: (image: UIImage, source: String)?
     @ScaledMetric(relativeTo: .largeTitle) private var numberSize: CGFloat = 64
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: -4) {
-                    Text("#" + car.number)
-                        .font(.system(size: numberSize, weight: .black).width(.condensed))
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                        .accessibilityLabel("Car \(car.number)")
-                    Text(car.classId.title).font(.tower(.headline, .black))
+        // On a short display the picture sits beside the number, so both are in view.
+        let short = verticalSizeClass == .compact && !dynamicTypeSize.isAccessibilitySize
+        let layout = short
+            ? AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+        layout {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top, spacing: 10) {
+                    VStack(alignment: .leading, spacing: -4) {
+                        Text("#" + car.number)
+                            .font(.system(size: numberSize, weight: .black).width(.condensed))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                            .accessibilityLabel("Car \(car.number)")
+                        Text(car.classId.title).font(.tower(.headline, .black))
+                    }
+                    Spacer(minLength: 0)
+                    FavoriteButton(car: car, store: store)
+                        .background(RacePalette.panel, in: .circle)
                 }
-                Spacer(minLength: 0)
-                FavoriteButton(car: car, store: store)
-                    .background(RacePalette.panel, in: .circle)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(car.team)
+                        .font(.tower(.title2))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(car.vehicle)
+                        .font(.tower(.subheadline, .semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(car.team)
-                    .font(.tower(.title2))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                Text(car.vehicle)
-                    .font(.tower(.subheadline, .semibold))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if let art {
-                Image(uiImage: art.image)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: .infinity)
-                    .padding(6)
-                    // The guide draws its art on white.
-                    .background(.white, in: .rect(cornerRadius: 6))
-                    .accessibilityLabel("Livery for car \(car.number)")
-                Text("\(art.source) spotter guide").font(.caption)
-            } else {
-                Label("Livery image unavailable", systemImage: "photo").font(.subheadline)
+            .frame(maxWidth: short ? 220 : .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 8) {
+                if let art {
+                    Image(uiImage: art.image)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: .infinity)
+                        .padding(6)
+                        // The guide draws its art on white.
+                        .background(.white, in: .rect(cornerRadius: 6))
+                        .accessibilityLabel("Livery for car \(car.number)")
+                    Text("\(art.source) spotter guide").font(.caption)
+                } else {
+                    Label("Livery image unavailable", systemImage: "photo").font(.subheadline)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

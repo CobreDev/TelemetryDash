@@ -11,7 +11,7 @@ struct NascarTimingScreen: View {
                     openSettings: openSettings) { mode, select in
             // Redrawn each second so an old feed is marked old even when nothing new arrives.
             TimelineView(.periodic(from: .now, by: 1)) { context in
-            RaceScroll(spacing: 0, margin: 10) {
+            RaceScroll(spacing: 0, margin: 10, remember: store.scrollMemory("timing")) {
                 if let status = timing?.status, let order = timing?.order {
                     live(status, order, at: context.date, mode: mode, select: select)
                 } else if let results = timing?.results {
@@ -27,7 +27,10 @@ struct NascarTimingScreen: View {
             }
             .refreshable { await store.loadNascarTiming(store.series) }
             }
-        } detail: { number in
+        } detail: { selected in
+            // With nothing chosen, the second pane shows the leader.
+            let number = selected ?? timing?.order?.rows.first(where: { $0.position == 1 })?.carNumber
+                ?? timing?.results?.rows.first(where: { $0.position == 1 })?.carNumber
             if let row = timing?.order?.rows.first(where: { $0.carNumber == number }) {
                 DriverStats(row: row, position: row.position, stats: stats(row), store: store)
             } else if let row = timing?.results?.rows.first(where: { $0.carNumber == number }) {
@@ -206,6 +209,7 @@ struct DriverStats: View {
     let store: RaceStore
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @ScaledMetric(relativeTo: .largeTitle) private var artHeight: CGFloat = 88
     @ScaledMetric(relativeTo: .largeTitle) private var positionSize: CGFloat = 80
 
@@ -238,7 +242,11 @@ struct DriverStats: View {
         let layout = large
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(spacing: 12))
-        return VStack(alignment: .leading, spacing: 8) {
+        // On a short display the name sits beside the number, leaving room for the figures.
+        let outer = verticalSizeClass == .compact && !large
+            ? AnyLayout(HStackLayout(spacing: 16))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+        return outer {
             layout {
                 if let position {
                     positionFigure(position, stale: stale && !finished)
@@ -246,16 +254,18 @@ struct DriverStats: View {
                 }
                 art
             }
-            Text(row.name)
-                .font(.tower(.title))
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-            Button(pinned ? "Unpin driver" : "Pin driver", systemImage: pinned ? "star.fill" : "star") {
-                store.toggleNascarPin(row.carNumber)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(row.name)
+                    .font(.tower(.title))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                Button(pinned ? "Unpin driver" : "Pin driver", systemImage: pinned ? "star.fill" : "star") {
+                    store.toggleNascarPin(row.carNumber)
+                }
+                .font(.tower(.headline, .bold))
+                .buttonStyle(.plain)
+                .frame(minHeight: 44)
             }
-            .font(.tower(.headline, .bold))
-            .buttonStyle(.plain)
-            .frame(minHeight: 44)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)

@@ -30,7 +30,9 @@ struct RacePaneLayout: Equatable {
             gap = division.width
         } else if division == nil, regularWidth, size.width >= (accessibilityText ? 860 : 590) {
             mode = .columns
-            firstLength = (size.width - 1) * 0.43
+            // 43% of an unfolded display held upright is too narrow for a row of timing.
+            let room = size.width - 1
+            firstLength = max(room * 0.43, min(360, room * 0.54))
             gap = 1
         } else {
             mode = .single
@@ -106,6 +108,8 @@ struct RaceBrowser<Item: Hashable, Primary: View, Detail: View>: View {
             // The keyboard covers the lower half, so the list moves above the hinge while typing.
             VStack(spacing: keyboardShown ? 0 : layout.gap) {
                 detail(path.last)
+                    // Half a display is short: headers and pictures use their low layouts.
+                    .environment(\.verticalSizeClass, .compact)
                     .frame(height: keyboardShown ? 0 : layout.firstLength)
                     .clipped()
                     .accessibilityHidden(keyboardShown)

@@ -47,6 +47,23 @@ struct WeekendTests {
         #expect(tabletop.mode == .tabletop && tabletop.firstLength == 310 && tabletop.gap == 36)
     }
 
+    /// The unfolded display held upright keeps a list pane wide enough for a timing row.
+    @Test func uprightInnerDisplayKeepsAReadableList() {
+        let upright = RacePaneLayout(size: CGSize(width: 669, height: 786), division: nil,
+                                     regularWidth: true, accessibilityText: false)
+        #expect(upright.mode == .columns && upright.firstLength >= 360)
+        #expect(669 - upright.firstLength >= 300)
+        let sideways = RacePaneLayout(size: CGSize(width: 867, height: 635), division: nil,
+                                      regularWidth: true, accessibilityText: false)
+        #expect(sideways.firstLength == 866 * 0.43)
+    }
+
+    @Test func aKeyboardWithNoHeightIsNotAKeyboard() {
+        #expect(!RacePaneLayout.isKeyboard(CGRect(x: 0, y: 951, width: 669, height: 0)))
+        #expect(!RacePaneLayout.isKeyboard(nil))
+        #expect(RacePaneLayout.isKeyboard(CGRect(x: 0, y: 600, width: 669, height: 350)))
+    }
+
     private func weekends() throws -> [RaceWeekend] {
         let archive = try #require(Bundle.main.url(forResource: "daytona-weekend", withExtension: "json"))
         return try WeekendFixtures.load(daytonaArchive: Data(contentsOf: archive))
