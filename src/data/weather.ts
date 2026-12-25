@@ -62,6 +62,15 @@ const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const wind = (mph: number, from: number) => `${Math.round(mph)} mph ${POINTS[Math.round(from / 45) % 8]}`;
 const degrees = (f: number) => `${Math.round(f)}°F`;
 
+/**
+ * A forecast's age as of `now`, from its age when received: the server's words freeze once it
+ * can't be reached, and this way a wrong device clock doesn't matter.
+ */
+export function weatherAge(view: Pick<WeatherView, 'ageSeconds'>, receivedAt: number, now: number) {
+  const ms = view.ageSeconds * 1000 + Math.max(0, now - receivedAt);
+  return { text: ageText(ms), stale: ms > STALE_AFTER };
+}
+
 function ageText(ms: number) {
   const minutes = Math.floor(ms / 60_000);
   if (minutes < 1) return 'Updated just now';
@@ -78,7 +87,8 @@ export function buildWeather(
   const hour = (at: number) => format(at, { hour: 'numeric' });
   const h = data.hourly;
   const all: WeatherHour[] = h.time.map((time, i) => {
-    const chance = h.precipitation_probability[i] ?? null;
+    // Open-Meteo's rain figures cover the hour before their time, so this hour's are the next's.
+    const chance = h.precipitation_probability[i + 1] ?? null;
     return {
       at: time * 1000,
       label: hour(time * 1000),
@@ -87,7 +97,7 @@ export function buildWeather(
       conditions: conditions(h.weather_code[i]!),
       rainChance: chance,
       rainChanceText: chance === null ? '—' : `${chance}%`,
-      precipitationIn: h.precipitation[i]!,
+      precipitationIn: h.precipitation[i + 1] ?? 0,
       wind: wind(h.wind_speed_10m[i]!, h.wind_direction_10m[i]!),
     };
   });
@@ -97,6 +107,8 @@ export function buildWeather(
   const c = data.current;
   const due = ahead.slice(0, 48).find((x) => (x.rainChance ?? 0) >= RAIN_CHANCE || x.precipitationIn >= RAIN_INCHES);
   const rain = c.precipitation > 0 ? { expectedAt: c.time * 1000, text: 'Raining now' }
+    // The hour under way has already begun.
+    : due && due.at <= now ? { expectedAt: now, text: 'Rain likely within the hour' }
     : due ? { expectedAt: due.at, text: `Rain likely around ${format(due.at, { weekday: 'short' })} ${due.label}` }
       : { expectedAt: null, text: 'No rain expected in the next 48 hours' };
 

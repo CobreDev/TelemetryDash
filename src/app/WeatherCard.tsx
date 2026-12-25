@@ -1,30 +1,36 @@
 // Weather at the track of the series' next event.
 import { useEffect, useState } from 'react';
-import type { WeatherView } from '../data/weather';
+import { weatherAge, type WeatherView } from '../data/weather';
 import { api } from './api';
 
 const REFRESH = 5 * 60_000;
 
 export function WeatherCard({ seriesId }: { seriesId: string }) {
-  const [state, setState] = useState<{ seriesId: string; view?: WeatherView; failed: boolean }>({ seriesId, failed: false });
+  const [state, setState] = useState<{ seriesId: string; view?: WeatherView; receivedAt?: number; failed: boolean }>({ seriesId, failed: false });
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
   useEffect(() => {
     let active = true;
     const refresh = () => api.weather(seriesId).then(
-      (view) => { if (active) setState({ seriesId, view, failed: false }); },
+      (view) => { if (active) setState({ seriesId, view, receivedAt: Date.now(), failed: false }); },
       // Keep the last forecast on screen; its age says how old it is.
-      () => { if (active) setState((last) => ({ seriesId, view: last.seriesId === seriesId ? last.view : undefined, failed: true })); },
+      () => { if (active) setState((last) => ({ ...(last.seriesId === seriesId ? last : {}), seriesId, failed: true })); },
     );
     void refresh();
     const timer = setInterval(refresh, REFRESH);
     return () => { active = false; clearInterval(timer); };
   }, [seriesId]);
-  const { view, failed } = state.seriesId === seriesId ? state : { view: undefined, failed: false };
+  const { view, receivedAt = 0, failed } = state.seriesId === seriesId ? state : { view: undefined, receivedAt: 0, failed: false };
+  const age = view && weatherAge(view, receivedAt, now);
 
   return (
     <section className="panel weather-card">
       <div className="panel-head">
         <h2>Track weather</h2>
-        {view && <span className="panel-meta">{view.ageText}{(view.stale || failed) && ' · out of date'}</span>}
+        {age && <span className="panel-meta">{age.text}{(age.stale || failed) && ' · out of date'}</span>}
       </div>
       {!view && <p className="muted">{failed ? 'Weather isn’t available right now.' : 'Loading weather…'}</p>}
       {view && (

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { imsaWatch } from '../src/data/imsa/watch';
 import { venueByName } from '../src/data/venues';
 import { calendar } from '../src/data/imsa/calendar';
-import { buildWeather, type OpenMeteo } from '../src/data/weather';
+import { buildWeather, weatherAge, type OpenMeteo } from '../src/data/weather';
 import { weatherSource } from './sources/weather';
 
 // Noon on January 30, 2027 in Daytona.
@@ -36,12 +36,26 @@ describe('track weather', () => {
       ageText: 'Updated 12 min ago',
       stale: false,
       current: { temperature: '68°F', conditions: 'Partly cloudy', wind: '8 mph NE' },
-      rain: { text: 'Rain likely around Sat 4 PM' },
+      // Open-Meteo's 4 PM rain figures cover 3 to 4 PM.
+      rain: { text: 'Rain likely around Sat 3 PM' },
       sunset: { text: '6:00 PM EST' },
       overnightLow: { text: '48°F around 6 AM' },
     });
     expect(view.hourly).toHaveLength(24);
     expect(view.hourly[0]!.label).toBe('12 PM');
+  });
+
+  it('never gives a rain time that has passed', () => {
+    const view = buildWeather(data, { ...place, now: NOON + 3.5 * 3600_000 });
+    expect(view.rain).toEqual({ expectedAt: NOON + 3.5 * 3600_000, text: 'Rain likely within the hour' });
+    expect(view.hourly[0]).toMatchObject({ label: '3 PM', rainChance: 60 });
+  });
+
+  it('ages a forecast by the time since the browser got it, whatever its clock says', () => {
+    const view = buildWeather(data, { ...place, now: NOON + 12 * 60_000 });
+    const received = 5_000;
+    expect(weatherAge(view, received, received)).toEqual({ text: 'Updated 12 min ago', stale: false });
+    expect(weatherAge(view, received, received + 60 * 60_000)).toEqual({ text: 'Updated 1 hr ago', stale: true });
   });
 
   it('serves the last forecast when Open-Meteo stops answering', async () => {
