@@ -15,7 +15,7 @@ export function PenaltiesCard({ seriesId }: { seriesId: string }) {
         <p className="muted">No penalties.</p>
       ) : (
         <div className="table-scroll scroll-y is-short">
-          <table className="dash-table">
+          <table className="dash-table tower penalty-table">
             <thead>
               <tr>
                 <th className="shrink">Car</th>

@@ -9,10 +9,12 @@ import { weathertech } from '../series/profiles';
 import { themeVars } from '../tokens/tokens';
 import { api } from './api';
 import { CarPicture, guideFor, guideLink, pictureGuide, useImsaGuides } from './ImsaGuides';
-import { ClassBattle, Stints, type HistorySession } from './ImsaStints';
+import { CarStatus, ClassBattle, Stints, trackClock, type HistorySession } from './ImsaStints';
 import { CarNumber, ClassFilters, classNameOf, classStyle, ImsaLiveBoard, ImsaTimingStatus, sectorText, useImsaLive } from './ImsaLive';
-import { reportTimeline, Timeline } from './ImsaTimeline';
+import { driverColor, reportTimeline, Timeline } from './ImsaTimeline';
+import { countdown, NextUp } from './NextUp';
 import { SeriesStripes } from './SeriesStripes';
+import { ago } from './time';
 import { useTheme } from './useTheme';
 import { WeatherCard } from './WeatherCard';
 import { imsaWatch, watchSource } from '../data/imsa/watch';
@@ -33,6 +35,8 @@ type CarSelection = {
   lastTiming?: ImsaLiveCar;
   liveSession?: string;
   updatedAt?: number;
+  /** How old `lastTiming` was when the car was opened, and when that was. */
+  opened?: { age: number; at: number };
 };
 const fold = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
@@ -41,11 +45,15 @@ function weekendDates(event: ImsaEvent) {
   return formatter.formatRange(new Date(event.starts), new Date(event.ends));
 }
 
-function localTime(startsAt: string, zone: string, showZone = true) {
+/** "Sat, Jan 23, 9:55 AM ET": a start at the track. */
+function localTime(at: number, zone: string) {
   return new Intl.DateTimeFormat('en-US', {
-    weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: zone, timeZoneName: showZone ? 'short' : undefined,
-  }).format(new Date(startsAt));
+    weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: zone, timeZoneName: 'shortGeneric',
+  }).format(at);
 }
+
+/** "Sat, Jan 23" for a calendar date such as "2027-01-23". */
+const shortDate = (date: string) => new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(date));
 
 export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
   const mode = useTheme();
@@ -120,6 +128,7 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
       lastTiming: board?.cars.find(({ number }) => number === selection.number),
       liveSession: fromLive ? liveSession ?? undefined : undefined,
       updatedAt: fromLive ? liveBoard.updatedAt : undefined,
+      opened: fromLive ? { age: live.age, at: live.now } : undefined,
     });
   }
 
@@ -132,6 +141,12 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
     ? liveBoard?.cars.find(({ number }) => number === car.number) : undefined;
   const carTiming = onAir ?? car?.lastTiming;
   const carStale = !onAir || live.failed || live.state !== 'live';
+  // A recorded race is dated; anything else says how long ago its figures changed.
+  const carStatus = !car || !carTiming ? undefined
+    : car.source === 'recorded' && recorded.data ? { state: 'recorded' as const, when: recordedAt.format(recorded.data.updatedAt) }
+      : onAir ? { state: live.failed && live.state === 'live' ? 'stale' as const : live.state, when: ago(live.age) }
+        : car.opened ? { state: 'stale' as const, when: ago(car.opened.age + Math.max(0, live.now - car.opened.at)) }
+          : undefined;
   const carSession = car?.liveSession
     ? { key: car.liveSession, updatedAt: (onAir ? liveBoard?.updatedAt : car.updatedAt) ?? 0 } : undefined;
   const currentGuide = car && (guideFor(withArchiveEntries, car.eventId) ?? car.guide);
@@ -160,26 +175,28 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
 
     <main className="imsa-main">
       <div hidden={!!car}>
-        {view === 'Timing' && <>
-          {liveBoard ? <>
-            <ImsaTimingStatus data={liveBoard} age={live.age} state={live.state}
-              title={liveEvent?.name ?? (liveBoard.event || 'WeatherTech timing')} track={liveEvent?.track} />
-            <ClassFilters value={classFilter} onChange={setClassFilter} />
-            <ImsaLiveBoard data={liveBoard} classFilter={classFilter}
-              onOpen={(number) => openCar({ number, source: 'live', eventId: liveEvent?.id })} />
-          </> : <>
-            {nextEvent ? <NextEvent event={nextEvent} now={live.now} /> : <EventHeader title="WeatherTech timing" />}
-            <div className="imsa-empty">
-              <p role="status">{live.failed ? 'Live timing is temporarily unavailable.' : live.loaded ? 'No session on track.' : 'Checking for live timing…'}</p>
-              <button type="button" onClick={() => switchView('Schedule')}>View schedule</button>
+        {view === 'Timing' && <div className={liveBoard ? 'imsa-split' : 'imsa-split is-off'}>
+          <div className="imsa-split-main">
+            {liveBoard ? <>
+              <ImsaTimingStatus data={liveBoard} age={live.age} state={live.state}
+                title={liveEvent?.name ?? (liveBoard.event || 'WeatherTech timing')} track={liveEvent?.track} />
+              <ClassFilters value={classFilter} onChange={setClassFilter} />
+              <ImsaLiveBoard data={liveBoard} classFilter={classFilter}
+                onOpen={(number) => openCar({ number, source: 'live', eventId: liveEvent?.id })} />
+            </> : <>
+              {nextEvent ? <NextEvent event={nextEvent} now={live.now} /> : <EventHeader title="WeatherTech timing" />}
+              <div className="imsa-empty">
+                <p role="status">{live.failed ? 'Live timing unavailable.' : live.loaded ? 'No session on track.' : 'Checking for live timing…'}</p>
+                <button type="button" onClick={() => switchView('Schedule')}>View schedule</button>
+              </div>
+              <LastRecordedRace />
+            </>}
+            <div className="imsa-links imsa-attribution">
+              <ExternalLink href={timingUrl}>IMSA Live Timing</ExternalLink>
             </div>
-          </>}
-          <div className="imsa-weather"><WeatherCard seriesId="weathertech" /></div>
-          <div className="imsa-links imsa-attribution">
-            <ExternalLink href={timingUrl}>IMSA Live Timing</ExternalLink>
-            <ExternalLink href={alKamelUrl}>Al Kamel Live Timing</ExternalLink>
           </div>
-        </>}
+          <div className="imsa-weather"><WeatherCard seriesId="weathertech" /></div>
+        </div>}
 
         {view === 'Cars' && <CarsView
           contextId={carContextId} setContextId={setCarEventId} event={carEvent} installed={installed}
@@ -196,7 +213,7 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
             <ExternalLink href={archiveResultsUrl}>Official IMSA results</ExternalLink>
           </> : <>
             <EventHeader title={recorded.data?.event ?? calendar.find((event) => event.id === pastId)?.name ?? 'Race results'}
-              subtitle={recorded.data && `Recorded timing · ${new Date(recorded.data.updatedAt).toLocaleString()}`} />
+              subtitle={recorded.data && `Recorded timing · ${recordedAt.format(recorded.data.updatedAt)}`} />
             {recorded.data ? <>
               <ClassFilters value={classFilter} onChange={setClassFilter} />
               <ImsaLiveBoard data={recorded.data} classFilter={classFilter} recorded
@@ -209,9 +226,10 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
       </div>
 
       {car && <CarDetails key={`${car.eventId}:${car.number}`} number={car.number} entry={selectedEntry} timing={carTiming}
-        stale={carStale} session={carSession}
+        stale={carStale} status={carStatus} session={carSession}
         picture={<CarPicture guide={carArtwork} number={car.number} caption />}
         guideUrl={guideLink(currentGuide) ?? (car.eventId === archiveId ? weekend?.guideUrl : undefined)}
+        zone={calendar.find(({ id }) => id === car.eventId)?.zone}
         archive={car.eventId === archiveId} onClose={closeCar} />}
     </main>
     <Radio frequency={radioEvent?.frequency} track={radioEvent?.track} />
@@ -226,15 +244,63 @@ function EventHeader({ title, subtitle, children }: { title: string; subtitle?: 
   </header>;
 }
 
+const recordedAt = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortGeneric',
+});
+
+/** The next event with a countdown to its race, its next timed session, or its first day. */
 function NextEvent({ event, now }: { event: ImsaEvent; now: number }) {
   const day = trackDate(now, event.zone);
-  const race = event.sessions?.find((session) => session.race);
-  const hours = race && 'startsAt' in race ? Math.ceil((Date.parse(race.startsAt) - now) / 3_600_000) : 0;
-  const countdown = hours > 24 ? `${Math.ceil(hours / 24)} days` : hours > 0 ? `${hours} hr` : undefined;
-  return <EventHeader title={event.track} subtitle={`${event.name} · ${weekendDates(event)}`}>
-    <p className="imsa-kicker">{day >= event.starts ? 'This weekend' : event.id === 'roar-2027' ? 'Next event' : 'Next race'}
-      {countdown && ` · starts in ${countdown}`}</p>
-  </EventHeader>;
+  const sessions = event.sessions ?? [];
+  const startOf = (session: ImsaScheduledSession) => 'startsAt' in session ? Date.parse(session.startsAt) : null;
+  const ahead = (session: ImsaScheduledSession) => {
+    const at = startOf(session);
+    return at === null ? 'date' in session && session.date >= day : at > now;
+  };
+  const target = sessions.find((session) => session.race && ahead(session)) ?? sessions.find(ahead);
+  const at = target ? startOf(target) : null;
+  const date = target && 'date' in target ? target.date : event.starts;
+  const left = countdown(now, date, at, event.zone);
+  return <div className="imsa-next">
+    <NextUp heading="h1"
+      kicker={day >= event.starts ? 'This weekend' : event.id === 'roar-2027' ? 'Next event' : 'Next race'}
+      title={event.name}
+      detail={<>{event.track}<br />{weekendDates(event)}{target && ` · ${target.race ? 'Race' : target.name} ${at === null ? `${shortDate(date)}, time TBA` : localTime(at, event.zone)}`}</>}
+      left={left} to={!target ? 'to the weekend' : target.race ? 'to the race' : `to ${target.name}`} />
+  </div>;
+}
+
+/** Class winners of the most recent race this server recorded, if it saw the finish. */
+function LastRecordedRace() {
+  const [state, setState] = useState<{ race?: ImsaLive & { id: string; name: string }; none?: boolean }>({});
+  useEffect(() => {
+    let active = true;
+    api.imsaRecordings()
+      .then(async (list) => {
+        const last = [...list].sort((a, b) => b.updatedAt - a.updatedAt)[0];
+        const board = last && await api.imsaRecording(last.id);
+        if (!active) return;
+        setState(board && /check/i.test(board.flag ?? '') ? { race: { ...board, id: last.id, name: last.name } } : { none: true });
+      })
+      .catch(() => { if (active) setState({ none: true }); });
+    return () => { active = false; };
+  }, []);
+  const { race, none } = state;
+  if (none) return <p className="secondary imsa-no-winner">No last winner to show. This server has no recording of the last race’s finish.</p>;
+  if (!race) return null;
+  const winners = weathertech.classes.flatMap(({ id }) => race.cars.find((car) => car.classId === id && car.classPosition === 1) ?? []);
+  return <section className="imsa-winners" aria-label="Last recorded race">
+    <h2>Last recorded race</h2>
+    <p className="secondary">{race.name} · {recordedAt.format(race.updatedAt)} · Unofficial</p>
+    <ul>{winners.map((car) => {
+      const entry = officialEntries[race.id]?.find(({ number, classId }) => number === car.number && classId === car.classId);
+      return <li key={car.number} style={classStyle(car.classId)}>
+        <span className="imsa-winner-class">{classNameOf(car.classId)} winner</span>
+        <CarNumber number={car.number} classId={car.classId} />
+        <strong>{entry?.team ?? car.team ?? car.vehicle ?? `Car ${car.number}`}</strong>
+      </li>;
+    })}</ul>
+  </section>;
 }
 
 function Radio({ frequency, track }: { frequency?: string; track?: string }) {
@@ -270,8 +336,9 @@ function Radio({ frequency, track }: { frequency?: string; track?: string }) {
         onClick={toggle} disabled={connecting}>{playing ? 'Ⅱ' : '▶'}</button>
       <div className="imsa-radio-meta">
         <ExternalLink href={radioUrl}>IMSA Radio ↗</ExternalLink>
-        <small role="status">{error ? 'Stream unavailable' : connecting ? 'Connecting…' : frequency ? `${track?.replace(/ International (?:Speedway|Raceway)$/, '')} · ${frequency} at track` : playing ? 'Playing' : 'Live commentary'}</small>
+        <small role="status">{error ? 'Stream unavailable' : connecting ? 'Connecting…' : playing ? 'Playing' : 'Live commentary'}</small>
       </div>
+      {frequency && <p className="imsa-frequency"><b>{frequency}</b> {track?.replace(/ International (?:Speedway|Raceway)$/, '')} at track</p>}
       <ExternalLink href={alKamelUrl}>Al Kamel ↗</ExternalLink>
     </div>
   </footer>;
@@ -342,8 +409,10 @@ function CarsView({ contextId, setContextId, event, installed, guides, weekend, 
         const row = liveEntries.get(number);
         const classId = entry?.classId ?? row?.classId;
         return <li key={number}>
-          <button type="button" onClick={() => onOpen({ number, source: 'entry', eventId: contextId || undefined, guide })}>
-            <CarPicture guide={guide} number={number} />
+          <button type="button" style={classId ? classStyle(classId) : undefined}
+            onClick={() => onOpen({ number, source: 'entry', eventId: contextId || undefined, guide })}>
+            {guide?.cars.includes(number) ? <CarPicture guide={guide} number={number} />
+              : <span className="imsa-card-blank" aria-hidden="true">{number}</span>}
             <span className="imsa-car-card-label">
               <CarNumber number={number} classId={classId} />
               <span><strong>{entry?.team || row?.team || row?.driver || `Car ${number}`}</strong>
@@ -382,81 +451,107 @@ function Schedule({ now, upcoming, past, onPast, onCars }: {
 
   return <>
     {next ? <NextEvent event={next} now={now} /> : <EventHeader title="WeatherTech schedule" />}
-    <section className="imsa-schedule" aria-label="Upcoming events">
-      <h2>2027 season</h2>
-      {upcoming.map((event) => {
-        const watch = imsaWatch.find((item) => item.eventId === event.id);
-        return <details key={event.id}>
-        <summary>
-          <span className="imsa-event-date">{weekendDates(event)}</span>
-          <span><strong>{event.name}</strong><small className="secondary">{event.track}</small></span>
-        </summary>
-        <div className="imsa-event-details">
-          {!event.sessions?.length && <p className="secondary">Session times TBA</p>}
-          {!!watch?.sessions.length && <>
-            {event.sessionRevision && <p className="secondary">Provisional IMSA schedule · {publicationDate(event.sessionRevision)} · Track local time</p>}
-            <ul className="imsa-sessions">
-              {watch.sessions.map((item) => {
-                const session = event.sessions?.find(({ name }) => name === item.name);
-                return <li key={item.name}>
-                  <span>{item.name}</span>
-                  {session && <SessionTime session={session} zone={event.zone} />}
-                  <small className="imsa-watch secondary">Watch: {item.watch}</small>
-                </li>;
-              })}
-            </ul>
-            {event.sessions?.every((session) => 'date' in session) && <p className="secondary">Full session schedule TBA</p>}
-          </>}
-          {!!watch?.broadcasts.length && <ul className="imsa-sessions" aria-label="TV and streaming windows">
-            {watch.broadcasts.map((item) => <li key={`${item.title}-${item.date}-${item.timeET}`}>
-              <span>{item.title} · {item.watch}</span>
-              <span>{item.date ? shortDate(item.date) : 'Date TBA'} · {item.timeET ?? 'Time TBA'}</span>
+    <div className="imsa-split is-off">
+      <div className="imsa-split-main">
+        <section className="imsa-schedule" aria-label="Upcoming events">
+          <h2>2027 season</h2>
+          <ol className="imsa-season">
+            {upcoming.map((event) => <li key={event.id} className={event === next ? 'is-next' : undefined}>
+              <SeasonEvent event={event} open={event === next} onCars={onCars} />
             </li>)}
-          </ul>}
-          {watch?.note && <p className="secondary">{watch.note}</p>}
-          {event.frequency && <p>{event.frequency} at track</p>}
-          <div className="imsa-links">
-            <ExternalLink href={event.url}>IMSA event schedule</ExternalLink>
-            {event.sessionSource && <ExternalLink href={event.sessionSource}>
-              {event.sessionRevision ? 'Provisional schedule PDF' : 'Official race date'}
-            </ExternalLink>}
-            {event.entryUrl && <EntryListLink event={event} />}
-            {event.venueInfoUrl && <ExternalLink href={event.venueInfoUrl}>Track fan information</ExternalLink>}
-            <button type="button" onClick={() => onCars(event.id)}>View cars</button>
+          </ol>
+          {!upcoming.length && <p className="secondary">No upcoming events in this calendar.</p>}
+          <p className="imsa-attribution secondary"><ExternalLink href={watchSource.url}>{watchSource.label}</ExternalLink></p>
+          <p className="imsa-attribution secondary"><ExternalLink href={calendarSource}>Official IMSA calendar</ExternalLink> · checked {checked}</p>
+        </section>
+
+        <section className="imsa-schedule" aria-label="Past events">
+          <h2>Past</h2>
+          {recordingsFailed && <p role="status">Recorded timing could not load.</p>}
+          {[...past].reverse().map((event) => <div key={event.id} className="imsa-past-row">
+            <span><strong>{event.name}</strong><small className="secondary">{weekendDates(event)} · {event.track}</small></span>
+            <div className="imsa-links">
+              {recordings.some(({ id }) => id === event.id) && <button type="button" onClick={() => onPast(event.id)}>Recorded timing</button>}
+              <ExternalLink href={resultsUrl}>IMSA results</ExternalLink>
+            </div>
+          </div>)}
+          {olderRecordings.map((race) => <div key={race.id} className="imsa-past-row">
+            <span><strong>{race.name}</strong><small className="secondary">{new Date(race.updatedAt).getUTCFullYear()}</small></span>
+            <button type="button" onClick={() => onPast(race.id)}>Recorded timing</button>
+          </div>)}
+          <div className="imsa-past-row">
+            <span><strong>Rolex 24 at Daytona</strong><small className="secondary">January 2026</small></span>
+            <button type="button" onClick={() => onPast(archiveId)}>View archive</button>
           </div>
-        </div>
-      </details>;
-      })}
-      {!upcoming.length && <p className="secondary">No upcoming events in this calendar.</p>}
-      <p className="imsa-attribution secondary"><ExternalLink href={watchSource.url}>{watchSource.label}</ExternalLink></p>
-      <p className="imsa-attribution secondary"><ExternalLink href={calendarSource}>Official IMSA calendar</ExternalLink> · Verified {calendarVerified}</p>
-    </section>
-
-    <div className="imsa-weather"><WeatherCard seriesId="weathertech" /></div>
-
-    <section className="imsa-schedule" aria-label="Past events">
-      <h2>Past</h2>
-      {recordingsFailed && <p role="status">Recorded timing could not load.</p>}
-      {[...past].reverse().map((event) => <div key={event.id} className="imsa-past-row">
-        <span><strong>{event.name}</strong><small className="secondary">{weekendDates(event)} · {event.track}</small></span>
-        <div className="imsa-links">
-          {recordings.some(({ id }) => id === event.id) && <button type="button" onClick={() => onPast(event.id)}>Recorded timing</button>}
-          <ExternalLink href={resultsUrl}>IMSA results</ExternalLink>
-        </div>
-      </div>)}
-      {olderRecordings.map((race) => <div key={race.id} className="imsa-past-row">
-        <span><strong>{race.name}</strong><small className="secondary">{new Date(race.updatedAt).getUTCFullYear()}</small></span>
-        <button type="button" onClick={() => onPast(race.id)}>Recorded timing</button>
-      </div>)}
-      <div className="imsa-past-row">
-        <span><strong>Rolex 24 at Daytona</strong><small className="secondary">January 2026</small></span>
-        <button type="button" onClick={() => onPast(archiveId)}>View archive</button>
+        </section>
       </div>
-    </section>
+      <div className="imsa-weather"><WeatherCard seriesId="weathertech" /></div>
+    </div>
   </>;
 }
 
-const shortDate = (date: string) => new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(date));
+const checked = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(Date.parse(calendarVerified));
+
+/** One event on the season line; its sessions are grouped by day at the track. */
+function SeasonEvent({ event, open, onCars }: { event: ImsaEvent; open: boolean; onCars: (id: string) => void }) {
+  const [expanded, setExpanded] = useState(open);
+  const watch = imsaWatch.find((item) => item.eventId === event.id);
+  const zone = trackClock(event.zone);
+  const broadcasts = watch?.broadcasts ?? [];
+  const days = new Map<string, { name: string; watch: string | null; session?: ImsaScheduledSession }[]>();
+  for (const item of watch?.sessions ?? []) {
+    const session = event.sessions?.find(({ name }) => name === item.name);
+    // The race's channels and air times are in the list below, so they aren't repeated here.
+    const listed = item.kind === 'race' && broadcasts.length > 0;
+    if (listed && !session) continue;
+    const day = !session ? '' : 'date' in session ? session.date : trackDate(Date.parse(session.startsAt), event.zone);
+    days.set(day, [...days.get(day) ?? [], { name: item.name, watch: listed ? null : item.watch, session }]);
+  }
+  const month = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' }).format(new Date(event.starts));
+
+  return <details open={expanded} onToggle={(e) => setExpanded(e.currentTarget.open)}>
+    <summary>
+      <span className="imsa-event-date" aria-hidden="true"><b>{Number(event.starts.slice(8))}</b>{month}</span>
+      <span><strong>{event.name}</strong><small className="secondary">{weekendDates(event)} · {event.track}</small></span>
+    </summary>
+    <div className="imsa-event-details">
+      {!event.sessions?.length && <p className="secondary">Session times TBA</p>}
+      {!!event.sessions?.length && event.sessionRevision && <p className="secondary">Provisional IMSA schedule · {publicationDate(event.sessionRevision)}</p>}
+      {[...days].map(([day, rows]) => <div key={day} className="imsa-day">
+        {day && <h3>{shortDate(day)}{rows.some((row) => row.session && 'startsAt' in row.session) && <span> · {zone.name}</span>}</h3>}
+        <ul className="imsa-sessions">
+          {rows.map((row) => <li key={row.name}>
+            {row.session && <SessionTime session={row.session} zone={event.zone} />}
+            <span className="imsa-session-name">{row.name}</span>
+            {row.watch && <small className="imsa-watch secondary">Watch: {row.watch}</small>}
+          </li>)}
+        </ul>
+      </div>)}
+      {event.sessions?.every((session) => 'date' in session) && <p className="secondary">More sessions TBA</p>}
+      {broadcasts.length > 0 && <div className="imsa-day">
+        <h3>TV and streaming</h3>
+        <ul className="imsa-sessions">
+          {broadcasts.map((item) => <li key={`${item.title}-${item.date}-${item.timeET}`}>
+            <span className="imsa-session-time">{item.date ? shortDate(item.date) : 'Date TBA'}<br />{item.timeET ?? 'Time TBA'}</span>
+            <span className="imsa-session-name">{item.title}</span>
+            <small className="imsa-watch secondary">Watch: {item.watch}</small>
+          </li>)}
+        </ul>
+      </div>}
+      {watch?.note && <p className="secondary">{watch.note}</p>}
+      {event.frequency && <p>{event.frequency} at track</p>}
+      <div className="imsa-links">
+        <ExternalLink href={event.url}>IMSA event schedule</ExternalLink>
+        {event.sessionSource && <ExternalLink href={event.sessionSource}>
+          {event.sessionRevision ? 'Provisional schedule PDF' : 'Official race date'}
+        </ExternalLink>}
+        {event.entryUrl && <EntryListLink event={event} />}
+        {event.venueInfoUrl && <ExternalLink href={event.venueInfoUrl}>Track fan information</ExternalLink>}
+        <button type="button" onClick={() => onCars(event.id)}>View cars</button>
+      </div>
+    </div>
+  </details>;
+}
 
 const publicationDate = (date: string) => new Intl.DateTimeFormat('en-US', {
   month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC',
@@ -469,17 +564,15 @@ function EntryListLink({ event }: { event: ImsaEvent }) {
 }
 
 function SessionTime({ session, zone }: { session: ImsaScheduledSession; zone: string }) {
-  if ('date' in session) {
-    const date = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
-    return <span><time dateTime={session.date}>{date.format(new Date(session.date))}</time> · Time TBA</span>;
-  }
-
-  const endsAt = session.endsAt;
-  const clock = new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
-  const sameDay = endsAt && trackDate(Date.parse(session.startsAt), zone) === trackDate(Date.parse(endsAt), zone);
-  return <span>
-    <time dateTime={session.startsAt}>{localTime(session.startsAt, zone, !sameDay)}</time>
-    {endsAt && <> – <time dateTime={endsAt}>{sameDay ? clock.format(new Date(endsAt)) : localTime(endsAt, zone)}</time></>}
+  if ('date' in session) return <span className="imsa-session-time">Time TBA</span>;
+  const { time } = trackClock(zone);
+  const start = Date.parse(session.startsAt);
+  const end = session.endsAt ? Date.parse(session.endsAt) : undefined;
+  const endDay = end !== undefined && trackDate(end, zone) !== trackDate(start, zone)
+    ? `${new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: zone }).format(end)} ` : '';
+  return <span className="imsa-session-time">
+    <time dateTime={session.startsAt}>{time(start)}</time>
+    {end !== undefined && <> – <time dateTime={session.endsAt}>{endDay}{time(end)}</time></>}
   </span>;
 }
 
@@ -526,7 +619,7 @@ function Archive({ weekend, onOpen }: { weekend: ImsaWeekend; onOpen: (number: s
         <select value={sessionId} onChange={(e) => setSnapshotId(weekend.snapshots.find((item) => item.sessionId === e.target.value)?.id)}>
           {weekend.sessions.map((session) => <option key={session.id} value={session.id}
             disabled={!weekend.snapshots.some((item) => item.sessionId === session.id)}>
-            {session.name} · {localTime(session.startsAt, 'America/New_York')}
+            {session.name} · {localTime(Date.parse(session.startsAt), 'America/New_York')}
           </option>)}
         </select>
       </label>
@@ -556,7 +649,7 @@ function TimingTable({ label, results, entries, onSelect }: {
   const showPits = results.some((result) => result.pitStops !== undefined);
   return (
     <div className="imsa-scroll" tabIndex={0} role="region" aria-label="Timing results">
-      <table className="imsa-timing">
+      <table className="imsa-timing imsa-results">
         <caption>{label}</caption>
         <thead><tr>
           <th scope="col">Overall</th><th scope="col">Class pos.</th><th scope="col">Entry</th>
@@ -566,8 +659,8 @@ function TimingTable({ label, results, entries, onSelect }: {
         <tbody>{results.map((result) => {
           const entry = entries.get(result.number);
           return (
-            <tr key={result.number}>
-              <td>{result.position ?? '—'}</td>
+            <tr key={result.number} className={entry && 'imsa-row'} style={entry && classStyle(entry.classId)}>
+              <td className="imsa-pos">{result.position ?? '—'}</td>
               <td>{result.classPosition ?? '—'}</td>
               <th scope="row">
                 {entry ? <button type="button" className="imsa-entry-button" onClick={() => onSelect(entry)}>
@@ -587,12 +680,14 @@ function TimingTable({ label, results, entries, onSelect }: {
   );
 }
 
-function CarDetails({ number, entry, timing, stale, session, picture, guideUrl, archive, onClose }: {
+function CarDetails({ number, entry, timing, stale, status, session, zone, picture, guideUrl, archive, onClose }: {
   number: string;
   entry?: ImsaEntry;
   timing?: ImsaLiveCar;
   stale: boolean;
+  status?: Parameters<typeof CarStatus>[0];
   session?: HistorySession;
+  zone?: string;
   picture: ReactNode;
   guideUrl?: string;
   archive: boolean;
@@ -609,30 +704,7 @@ function CarDetails({ number, entry, timing, stale, session, picture, guideUrl, 
     back.current?.scrollIntoView({ block: 'start' });
   }, []);
 
-  return <article className="imsa-car-detail">
-    <button type="button" className="imsa-back" ref={back} onClick={onClose}>‹ Back</button>
-    <div className="imsa-hero" style={classId ? classStyle(classId) : undefined}>
-      <header className="imsa-car-heading">
-        <CarNumber number={number} classId={classId} />
-        <div>
-          <h1>{entry?.team || timing?.team || `Car ${number}`}</h1>
-          <p>{[classId && classNameOf(classId), vehicle].filter(Boolean).join(' · ')}</p>
-        </div>
-      </header>
-      {picture}
-      {timing && <dl className="imsa-car-stats">
-        <div><dt>Class pos.</dt><dd>{timing.classPosition ?? '—'}</dd></div>
-        <div><dt>Class gap</dt><dd>{timing.classGap ?? '—'}</dd></div>
-        <div><dt>Last lap</dt><dd>{timing.lastLap ?? '—'}</dd></div>
-        <div><dt>Pit stops</dt><dd>{timing.pitStops ?? '—'}</dd></div>
-      </dl>}
-    </div>
-    {timing && <>
-      {timing.driver && <p>Driver <strong>{timing.driver}</strong>{timing.inPit && ' · In pit'}</p>}
-      {timing.sectors && <p>Last lap sectors · {sectorText(timing.sectors)}</p>}
-      <ClassBattle car={timing} stale={stale} />
-      <Stints car={timing} stale={stale} session={session} />
-    </>}
+  const lineup = <>
     {!!entry?.drivers.length && <section aria-label="Driver lineup">
       <h2>Drivers</h2>
       <ul className="imsa-driver-list">{entry.drivers.map((driver, index) => <li key={`${driver}-${index}`}>{driver}</li>)}</ul>
@@ -644,7 +716,44 @@ function CarDetails({ number, entry, timing, stale, session, picture, guideUrl, 
       <ExternalLink href={guidePage}>{entry?.guidePage ? `Open guide on page ${entry.guidePage}` : 'Open spotter guide'}</ExternalLink>
     </div>}
     {showGuide && <iframe className="imsa-guide" title={`Published spotter guide for car ${number}`} src={guidePage} />}
-    {archive && <CarReport number={number} classId={classId} />}
+  </>;
+  // The right column holds timing or the race report; with neither, the lineup moves there.
+  const detailed = !!timing || archive;
+
+  return <article className="imsa-car-detail">
+    <button type="button" className="imsa-back" ref={back} onClick={onClose}>‹ Back</button>
+    {status && <CarStatus {...status} />}
+    <div className="imsa-car-columns">
+      <div>
+        <div className="imsa-hero" style={classId ? classStyle(classId) : undefined}>
+          <header className="imsa-car-heading">
+            <CarNumber number={number} classId={classId} />
+            <div>
+              <h1>{entry?.team || timing?.team || `Car ${number}`}</h1>
+              <p>{[classId && classNameOf(classId), vehicle].filter(Boolean).join(' · ')}</p>
+            </div>
+          </header>
+          {picture}
+          {timing && <dl className="imsa-car-stats">
+            <div><dt>Class pos.</dt><dd>{timing.classPosition ?? '—'}</dd></div>
+            <div><dt>Class gap</dt><dd>{timing.classGap ?? '—'}</dd></div>
+            <div><dt>Last lap</dt><dd>{timing.lastLap ?? '—'}</dd></div>
+            <div><dt>Pit stops</dt><dd>{timing.pitStops ?? '—'}</dd></div>
+          </dl>}
+        </div>
+        {timing?.driver && <p className="imsa-now-driving">Driver <strong>{timing.driver}</strong>{timing.inPit && ' · In pit'}</p>}
+        {timing?.sectors && <p>Last lap sectors · {sectorText(timing.sectors)}</p>}
+        {detailed && lineup}
+      </div>
+      <div>
+        {timing && <>
+          <ClassBattle car={timing} />
+          <Stints car={timing} stale={stale} session={session} zone={zone} />
+        </>}
+        {archive && <CarReport number={number} classId={classId} />}
+        {!detailed && lineup}
+      </div>
+    </div>
   </article>;
 }
 
@@ -652,35 +761,36 @@ function CarReport({ number, classId }: { number: string; classId?: string }) {
   const [report, setReport] = useState<ImsaCarReport>();
   const [reportError, setReportError] = useState(false);
 
-  function loadReport(open: boolean) {
-    if (!open || report) return;
-    setReportError(false);
-    api.imsaCarReport(number).then(setReport, () => setReportError(true));
-  }
+  useEffect(() => {
+    let active = true;
+    api.imsaCarReport(number).then(
+      (data) => { if (active) setReport(data); },
+      () => { if (active) setReportError(true); },
+    );
+    return () => { active = false; };
+  }, [number]);
 
-  return <details className="imsa-report-details" onToggle={(event) => loadReport(event.currentTarget.open)}>
-    <summary>Race report</summary>
-    <div className="imsa-scroll">
-        {report ? <>
-          <p>Best sectors · {report.sectors.map((sector, index) => `S${index + 1} ${sector ?? '—'}`).join(' · ')}</p>
-          {report.stints.length > 0 && <Timeline {...reportTimeline(report.stints)} classId={classId} />}
-          {report.stints.length > 0 && <table className="imsa-timing imsa-report">
-            <caption>Driver stints · Eastern time</caption>
-            <thead><tr><th scope="col">Driver</th><th scope="col">Start</th><th scope="col">End</th><th scope="col">Duration</th></tr></thead>
-            <tbody>{report.stints.map((stint) => <tr key={`${stint.driver}-${stint.start}`}>
-              <th scope="row">{stint.driver}</th><td>{stint.start}</td><td>{stint.end}</td><td>{stint.duration}</td>
-            </tr>)}</tbody>
-          </table>}
-          {report.pitStops.length > 0 && <table className="imsa-timing imsa-report">
-            <caption>Pit stops · Eastern time</caption>
-            <thead><tr><th scope="col">Stop</th><th scope="col">Pit in</th><th scope="col">Pit time</th><th scope="col">Driver out</th></tr></thead>
-            <tbody>{report.pitStops.map((stop) => <tr key={stop.number}>
-              <td>{stop.number}</td><td>{stop.time}</td><td>{stop.duration}</td><td>{stop.driverOut || '—'}</td>
-            </tr>)}</tbody>
-          </table>}
-        </> : <p role="status">{reportError ? 'Race report unavailable.' : 'Loading race report…'}</p>}
-    </div>
-  </details>;
+  if (!report) return <p role="status">{reportError ? 'Race report unavailable.' : 'Loading race report…'}</p>;
+  const timeline = report.stints.length ? reportTimeline(report.stints) : undefined;
+  return <section aria-label="Race report" className="imsa-scroll">
+    <h2>Race report</h2>
+    <p>Best sectors · {report.sectors.map((sector, index) => `S${index + 1} ${sector ?? '—'}`).join(' · ')}</p>
+    {timeline && <Timeline {...timeline} classId={classId} />}
+    {timeline && <table className="imsa-timing imsa-report">
+      <caption>Driver stints · Eastern time</caption>
+      <thead><tr><th scope="col">Driver</th><th scope="col">Start</th><th scope="col">End</th><th scope="col">Duration</th></tr></thead>
+      <tbody>{report.stints.map((stint) => <tr key={`${stint.driver}-${stint.start}`} style={{ '--driver': driverColor(stint.driver, timeline.drivers) } as CSSProperties}>
+        <th scope="row">{stint.driver}</th><td>{stint.start}</td><td>{stint.end}</td><td>{stint.duration}</td>
+      </tr>)}</tbody>
+    </table>}
+    {report.pitStops.length > 0 && <table className="imsa-timing imsa-report">
+      <caption>Pit stops · Eastern time</caption>
+      <thead><tr><th scope="col">Stop</th><th scope="col">Pit in</th><th scope="col">Pit time</th><th scope="col">Driver out</th></tr></thead>
+      <tbody>{report.pitStops.map((stop) => <tr key={stop.number}>
+        <td>{stop.number}</td><td>{stop.time}</td><td>{stop.duration}</td><td>{stop.driverOut || '—'}</td>
+      </tr>)}</tbody>
+    </table>}
+  </section>;
 }
 
 function ExternalLink({ href, children }: { href: string; children: ReactNode }) {

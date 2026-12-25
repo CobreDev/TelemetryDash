@@ -20,11 +20,7 @@ export function UpcomingHeader({ seriesId }: { seriesId: string }) {
   if (failed) return <span className="race-location">No upcoming race on the schedule</span>;
   if (!race) return null;
   const { day, time } = etParts(race.startsET);
-  const lines: [string, string][] = [
-    [day, time],
-    [`${race.laps} laps`, race.miles ? `${race.miles} mi` : ''],
-  ];
-  if (race.stageLaps.length) lines.push(['Stages', race.stageLaps.join(' | ')]);
+  const length = [`${race.laps} laps`, race.miles ? `${race.miles} mi` : '', race.stageLaps.length ? `Stages ${race.stageLaps.join(' | ')}` : ''];
   return (
     <>
       <div className="race-summary">
@@ -34,23 +30,15 @@ export function UpcomingHeader({ seriesId }: { seriesId: string }) {
             <span className="race-name">{race.raceName}</span>
             {race.location && <span className="race-location">{race.location}</span>}
           </div>
-          <div className="race-status is-upcoming" role="group" aria-label="Upcoming race">
-            <div className="race-status-lines">
-              {lines.map(([label, value], i) => (
-                <div key={i} className={`race-status-line${i === 0 ? ' is-primary' : ''}`}>
-                  <span className="race-status-label">{label}</span>
-                  <span className="race-status-value upcoming-value">{value}</span>
-                </div>
-              ))}
-            </div>
-          </div>
         </div>
+      </div>
+      <div className="upcoming-when" role="group" aria-label="Upcoming race">
+        <p><b>{day}</b> {time}</p>
+        <p className="race-location">{length.filter(Boolean).join(' · ')}</p>
       </div>
       <div className="race-badges">
         {race.tv && <TvLogo network={race.tv} />}
-        <span className="chip upcoming-chip" title="Not running yet">
-          Upcoming
-        </span>
+        <span className="chip upcoming-chip">Upcoming</span>
       </div>
     </>
   );

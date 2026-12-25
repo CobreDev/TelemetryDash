@@ -5,6 +5,7 @@ import { PenaltiesCard } from './PenaltiesCard';
 import { RaceControlCard } from './RaceControlCard';
 import { DataError } from './NoLive';
 import { useSeriesApi } from './useApi';
+import { usePositionChanges } from './usePositionChanges';
 import { LastRaceMini, ResultsCard, ScheduleCard } from './WeekendCards';
 import { QualifyingCard } from './QualifyingCard';
 import { WeatherCard } from './WeatherCard';
@@ -16,6 +17,7 @@ import { WeatherCard } from './WeatherCard';
 export function OverviewTab({ seriesId, showNextRace, final }: { seriesId: string; showNextRace?: boolean; final?: boolean }) {
   const { data: view, error } = useSeriesApi(api.overview, seriesId);
   const practice = view?.mode === 'practice';
+  const moved = usePositionChanges((view?.rows ?? []).map((r) => [r.carNumber, r.position] as const), `${seriesId}|${view?.mode}`);
   // Qualifying for the next race (live, final, or a rulebook lineup); 404 means none yet.
   const { data: qualifying } = useSeriesApi(api.qualifying, seriesId);
 
@@ -61,7 +63,7 @@ export function OverviewTab({ seriesId, showNextRace, final }: { seriesId: strin
           <div className="panel-head">
             <h2>{view?.mode === 'practice' ? 'Practice timing' : final ? 'Results' : 'Running order'}</h2>
           </div>
-          {error != null && <DataError error={error} />}
+          {error != null && <DataError error={error} seriesId={seriesId} />}
           {view && (
             <>
               <div className="table-scroll" tabIndex={0} role="region" aria-label={final ? 'Results' : practice ? 'Practice timing' : 'Running order'}>
@@ -75,7 +77,7 @@ export function OverviewTab({ seriesId, showNextRace, final }: { seriesId: strin
                       <th className="shrink" title="Gap to the car ahead">{view.columns.interval}</th>
                       <th className="shrink">{view.columns.lastLap}</th>
                       <th className="shrink" title="Laps since last pit stop">{view.columns.pit}</th>
-                      {!practice && <th className="shrink" title="Modeled, see note below">{view.columns.fuel}</th>}
+                      {!practice && <th className="shrink" title="Estimate">{view.columns.fuel}</th>}
                       {!practice && <th className="shrink" title="Average lap time over the last 10 laps">{view.columns.avgLap}</th>}
                     </tr>
                   </thead>
@@ -83,7 +85,7 @@ export function OverviewTab({ seriesId, showNextRace, final }: { seriesId: strin
                     {view.rows.map((r) => (
                       <tr
                         key={r.carNumber}
-                        className={[r.isLeader && 'is-leader', r.out && 'is-excluded', r.highlight && 'is-highlight'].filter(Boolean).join(' ') || undefined}
+                        className={[r.isLeader && 'is-leader', r.out && 'is-excluded', r.highlight && 'is-highlight', moved.has(r.carNumber) && 'is-moved'].filter(Boolean).join(' ') || undefined}
                       >
                         <td className="num tower-pos">{r.position}</td>
                         <td className="car">

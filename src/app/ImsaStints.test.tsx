@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { ImsaLiveCar } from '../data/imsa/types';
-import { ClassBattle, Stints } from './ImsaStints';
+import { CarStatus, ClassBattle, Stints } from './ImsaStints';
 import { liveTimeline, reportTimeline } from './ImsaTimeline';
 
 const car: ImsaLiveCar = {
@@ -15,7 +15,7 @@ const car: ImsaLiveCar = {
     history: [{ number: 2, driver: 'Ann', startedAt: 0, endedAt: null, seconds: 600, text: '10m', current: true }],
   },
 };
-const page = (stale: boolean) => renderToStaticMarkup(<><ClassBattle car={car} stale={stale} /><Stints car={car} stale={stale} /></>);
+const page = (stale: boolean) => renderToStaticMarkup(<><ClassBattle car={car} /><Stints car={car} stale={stale} /></>);
 
 describe('IMSA car detail', () => {
   it('counts down to the next stop only while timing is live', () => {
@@ -24,8 +24,17 @@ describe('IMSA car detail', () => {
     const old = page(true);
     expect(old).not.toContain('in about');
     expect(old).toContain('from the last update');
-    expect(old).toContain('Class battle at last update');
     expect(old).toContain('running at last update');
+    // The page's one banner says the data is old, so headings don't.
+    expect(old).toContain('<h2>Class battle</h2>');
+    expect(old).toContain('<h2>Stints</h2>');
+  });
+
+  it('says how old a car page is', () => {
+    const old = renderToStaticMarkup(<CarStatus state="stale" when="3m ago" />);
+    expect(old).toContain('Out of date');
+    expect(old).toContain('Updated 3m ago');
+    expect(renderToStaticMarkup(<CarStatus state="recorded" when="Jan 31, 1:40 PM ET" />)).not.toContain('Updated');
   });
 
   it('does not count driver changes it cannot know', () => {
@@ -37,7 +46,7 @@ describe('IMSA car detail', () => {
   });
 
   it('does not say a driver in doubt was not reported', () => {
-    expect(page(false)).toContain('<dt>Driver in car</dt><dd>Not confirmed</dd>');
+    expect(page(false)).toContain('<dt>In car</dt><dd>Not confirmed</dd>');
   });
 });
 

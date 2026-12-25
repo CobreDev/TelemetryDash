@@ -1,4 +1,4 @@
-// The live IMSA timing tower, with starred cars pinned to the top and class sections in "All".
+// The live IMSA timing tower, with pinned cars lifted to the top and class sections in "All".
 import { useEffect, useState, type CSSProperties } from 'react';
 import { liveState, type LiveState } from '../data/imsa/live';
 import type { ImsaLive, ImsaLiveCar } from '../data/imsa/types';
@@ -6,13 +6,14 @@ import { weathertech } from '../series/profiles';
 import { api } from './api';
 import { load, store } from './storage';
 import { ago } from './time';
+import { usePositionChanges } from './usePositionChanges';
 
 const REFRESH = 5_000;
 const FAVORITES = 'td.imsa.favorites';
 const ORDER = 'td.imsa.order';
 type Order = 'class' | 'overall';
 
-export const liveLabel: Record<LiveState, string> = { live: 'Live', stale: 'Out of date', finished: 'Finished' };
+export const liveLabel: Record<LiveState, string> = { live: 'Live', stale: 'Out of date', finished: 'Final' };
 
 /** Polls the server, keeping the last table (and ageing it) when a request fails. */
 export function useImsaLive() {
@@ -124,6 +125,8 @@ export function ImsaLiveBoard({ data, classFilter, onOpen, recorded = false }: {
   // Overall order applies to "All" only; a class filter is that class's order.
   const overall = !classFilter && order === 'overall';
   const cars = data.cars.filter((car) => !classFilter || car.classId === classFilter);
+  const moved = usePositionChanges(data.cars.map((car) => [car.number, overall ? car.position : car.classPosition] as const),
+    `${data.event}|${data.session}|${overall}`);
   if (overall) cars.sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity));
   const pinned = recorded ? [] : cars.filter((car) => favorites.includes(car.number));
   const others = cars.filter((car) => !pinned.includes(car));
@@ -142,7 +145,7 @@ export function ImsaLiveBoard({ data, classFilter, onOpen, recorded = false }: {
       .filter((group) => group.rows.length);
 
   const renderRow = (car: ImsaLiveCar, starred: boolean, sectioned: boolean) =>
-    <Row key={car.number} car={car} starred={starred} sectioned={sectioned} overall={overall} showSectors={showSectors} showBattle={showBattle} showPit={showPit}
+    <Row key={car.number} car={car} moved={moved.has(car.number)} starred={starred} sectioned={sectioned} overall={overall} showSectors={showSectors} showBattle={showBattle} showPit={showPit}
       onToggle={recorded ? undefined : toggle} onOpen={onOpen} />;
 
   const classHeader = (id: string) => {
@@ -164,7 +167,7 @@ export function ImsaLiveBoard({ data, classFilter, onOpen, recorded = false }: {
     <div className="imsa-scroll" tabIndex={0} role="region" aria-label={recorded ? 'Recorded timing' : 'Live timing'}>
     <table className="imsa-timing imsa-live-table">
       <thead><tr>
-        {!recorded && <th scope="col" className="imsa-col-favorite"><span className="visually-hidden">Favorite</span></th>}
+        {!recorded && <th scope="col" className="imsa-col-favorite"><span className="visually-hidden">Pin</span></th>}
         <th scope="col" className="imsa-col-pos"><span className="imsa-wide">{overall ? 'Overall' : 'Class pos.'}</span><span className="imsa-narrow">Pos</span></th><th scope="col">Car</th>
         <th scope="col" className="imsa-col-gap"><span className={overall ? undefined : 'imsa-wide'}>Class </span>{overall ? 'gap' : 'Gap'}<span className="imsa-narrow"> · Last</span></th>
         <th scope="col" className="imsa-wide">{overall ? (showBattle ? 'Class ahead' : 'Class interval') : showBattle ? 'Ahead' : 'Interval'}</th>
@@ -175,7 +178,7 @@ export function ImsaLiveBoard({ data, classFilter, onOpen, recorded = false }: {
         <th scope="col" className="imsa-wide">Pit stops</th><th scope="col" className="imsa-wide">{overall ? 'Class pos.' : 'Overall'}</th>
       </tr></thead>
       {!!pinned.length && <tbody className="imsa-pinned">
-        <tr className="imsa-pinned-head"><th scope="rowgroup" colSpan={columns}><span aria-hidden="true">★ </span>Favorites</th></tr>
+        <tr className="imsa-pinned-head"><th scope="rowgroup" colSpan={columns}><span aria-hidden="true">★ </span>Pinned</th></tr>
         {pinned.map((car) => renderRow(car, true, false))}
       </tbody>}
       {groups.map((group) => !!group.rows.length && <tbody key={group.id}>
@@ -183,20 +186,20 @@ export function ImsaLiveBoard({ data, classFilter, onOpen, recorded = false }: {
         {group.rows.map((car) => renderRow(car, false, !!group.id))}
       </tbody>)}
     </table>
-    {showPit && <p className="imsa-footnote secondary">In car is since the driver was seen to get in. “+” means at least that long: the start wasn’t seen.</p>}
+    {showPit && <p className="imsa-footnote secondary">“+” means at least that long. The start wasn’t seen.</p>}
     </div>
   </>;
 }
 
-function Row({ car, starred, sectioned, overall, showSectors, showBattle, showPit, onToggle, onOpen }: {
-  car: ImsaLiveCar; starred: boolean; sectioned: boolean; overall: boolean; showSectors: boolean; showBattle: boolean; showPit: boolean;
+function Row({ car, moved, starred, sectioned, overall, showSectors, showBattle, showPit, onToggle, onOpen }: {
+  car: ImsaLiveCar; moved: boolean; starred: boolean; sectioned: boolean; overall: boolean; showSectors: boolean; showBattle: boolean; showPit: boolean;
   onToggle?: (number: string) => void; onOpen: (number: string) => void;
 }) {
   const name = car.driver ?? car.team ?? car.vehicle ?? `Car ${car.number}`;
   const team = car.team ?? car.vehicle;
-  return <tr className="imsa-row" style={classStyle(car.classId)}>
+  return <tr className={moved ? 'imsa-row is-moved' : 'imsa-row'} style={classStyle(car.classId)}>
     {onToggle && <td className="imsa-favorite-cell">
-      <button type="button" className="imsa-star" aria-pressed={starred} aria-label={`Favorite car ${car.number}`} onClick={() => onToggle(car.number)}>
+      <button type="button" className="imsa-star" aria-pressed={starred} aria-label={`Pin car ${car.number}`} onClick={() => onToggle(car.number)}>
         {starred ? '★' : '☆'}
       </button>
     </td>}
