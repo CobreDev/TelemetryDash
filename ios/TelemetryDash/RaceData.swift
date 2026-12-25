@@ -95,7 +95,7 @@ extension RaceStore {
 
 /// The screens reached from NASCAR's Timing tab.
 enum RaceData: String, CaseIterable {
-    case raceControl, penalties, pace, pitStops, strategy, fuel, headToHead
+    case raceControl, penalties, pace, pitStops, strategy, fuel, headToHead, rankings
 
     var title: String {
         switch self {
@@ -106,6 +106,7 @@ enum RaceData: String, CaseIterable {
         case .strategy: "Strategy"
         case .fuel: "Fuel"
         case .headToHead: "Head to head"
+        case .rankings: "Rankings"
         }
     }
 

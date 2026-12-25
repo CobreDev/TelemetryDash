@@ -124,6 +124,7 @@ struct RaceDataScreen: View {
         case .strategy: StrategyScreen(store: store)
         case .fuel: FuelScreen(store: store)
         case .headToHead: HeadToHeadScreen(store: store)
+        case .rankings: RankingsScreen(store: store)
         }
     }
 }
