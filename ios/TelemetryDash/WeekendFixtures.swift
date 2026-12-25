@@ -318,7 +318,7 @@ struct RaceServer: Equatable {
     }
 
     /// A weak signal can trickle for minutes, so each request also has a total limit.
-    private static let quick = session(limit: 30)
+    static let quick = session(limit: 30)
     /// What a save reads can take as long as it keeps arriving.
     private static let downloads = URLSession(configuration: .default)
 

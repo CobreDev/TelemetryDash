@@ -15,6 +15,8 @@ export function alertRoutes(api: Hono) {
   });
 
   api.post('/alerts/test', async (c) => {
+    // A JSON type makes another site's page ask first, and it won't be let.
+    if (!c.req.header('content-type')?.startsWith('application/json')) return c.json({ error: 'expected JSON' }, 415);
     const sent = await send({ kind: 'green', text: 'Test alert from TelemetryDash' }, 'TelemetryDash');
     return c.json(sent, sent.error ? 502 : 200);
   });

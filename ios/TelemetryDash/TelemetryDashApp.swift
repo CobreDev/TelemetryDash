@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import UserNotifications
 
 @main
@@ -123,8 +124,28 @@ final class RaceStore {
     }
     var carsClass: RaceClass?
     var favorites: Set<String> {
-        didSet { defaults.set(favorites.sorted(), forKey: Self.favoritesKey) }
+        didSet {
+            defaults.set(favorites.sorted(), forKey: Self.favoritesKey)
+            alertChoicesChanged()
+        }
     }
+    var alertsOn: Bool {
+        didSet {
+            defaults.set(alertsOn, forKey: Self.alertsKey)
+            alertStatus = nil
+            alertChoicesChanged()
+        }
+    }
+    var alertKinds: Set<AlertKind> {
+        didSet {
+            defaults.set(alertKinds.map(\.rawValue).sorted(), forKey: Self.alertKindsKey)
+            alertChoicesChanged()
+        }
+    }
+    /// The ntfy topic the server publishes to.
+    private(set) var alertTopic: String?
+    private(set) var alertStatus: String?
+    @ObservationIgnored private var alertSync: Task<Void, Never>?
     var timingConnected = true
     // Held here so the guide stays open when folding swaps the layout.
     var showsGuide = false
@@ -135,6 +156,10 @@ final class RaceStore {
     private static let nascarKey = "nascarSeries"
     private static let overallKey = "timingOverall"
     private static let serverKey = "serverAddress"
+    private static let alertsKey = "alertsOn"
+    private static let alertKindsKey = "alertKinds"
+    private static let alertsUnsentKey = "alertsUnsent"
+    private static let alertTopicKey = "alertTopic"
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard, bundled: [RaceWeekend] = [], radioStream: URL? = nil) {
@@ -145,6 +170,9 @@ final class RaceStore {
         weekends = bundled
         self.radioStream = radioStream
         favorites = Set(defaults.stringArray(forKey: Self.favoritesKey) ?? [])
+        alertsOn = defaults.bool(forKey: Self.alertsKey)
+        alertKinds = defaults.stringArray(forKey: Self.alertKindsKey)
+            .map { Set($0.compactMap(AlertKind.init)) } ?? Set(AlertKind.allCases)
         for series in Series.allCases {
             nascarPins[series] = Set(defaults.stringArray(forKey: "pins.\(series.rawValue)") ?? [])
         }
@@ -194,6 +222,8 @@ final class RaceStore {
         weekendID = nil
         downloadProblem = nil
         serverStatus = nil
+        alertTopic = nil
+        alertStatus = nil
         GuideAssets.clearCache()
         // The last session seen, marked old until a poll succeeds unless it had finished.
         live = server.flatMap { keptLive($0) }
@@ -286,6 +316,8 @@ final class RaceStore {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try data.write(to: folder.appending(path: "season.json"), options: .atomic)
             serverStatus = "Connected · \(season.weekends.count) weekends"
+            // Not waited for: a slow send mustn't hold up the season or a save.
+            Task { await syncAlerts() }
             return true
         } catch {
             guard server == self.server else { return false }
@@ -462,6 +494,70 @@ final class RaceStore {
         if !pins.insert(number).inserted { pins.remove(number) }
         nascarPins[series] = pins
         defaults.set(pins.sorted(), forKey: "pins.\(series.rawValue)")
+        alertChoicesChanged()
+    }
+
+    var alertChoices: AlertChoices {
+        var pins = [Series.imsa.rawValue: favorites.sorted()]
+        for series in Series.allCases where series != .imsa {
+            pins[series.rawValue] = (nascarPins[series] ?? []).sorted()
+        }
+        return AlertChoices(enabled: alertsOn, kinds: alertKinds.map(\.rawValue).sorted(), pins: pins)
+    }
+
+    /// A change the server hasn't taken yet, kept so it can be sent after a lost signal.
+    var alertsUnsent: Bool { defaults.bool(forKey: Self.alertsUnsentKey) }
+
+    private func alertChoicesChanged() {
+        defaults.set(true, forKey: Self.alertsUnsentKey)
+        Task { await syncAlerts() }
+    }
+
+    /// One send at a time, so the newest arrives last. A phone with alerts on sends what it
+    /// wants; one with them off only sends a change, so it can't undo another device's.
+    func syncAlerts() async {
+        let previous = alertSync
+        let task = Task {
+            await previous?.value
+            guard let server, defaults.object(forKey: Self.alertsKey) != nil else { return }
+            // Keeps going if the phone is locked straight after a change.
+            let background = UIApplication.shared.beginBackgroundTask()
+            defer { UIApplication.shared.endBackgroundTask(background) }
+            let choices = alertsOn || alertsUnsent ? alertChoices : nil
+            do {
+                let answer = try await server.alerts(choices)
+                guard server == self.server else { return }
+                if choices == alertChoices { defaults.set(false, forKey: Self.alertsUnsentKey) }
+                noteTopic(answer.topic)
+            } catch {
+                guard server == self.server, alertsOn || alertsUnsent else { return }
+                alertStatus = "Not sent to the server yet. \(RaceServer.problem(error))"
+            }
+        }
+        alertSync = task
+        await task.value
+    }
+
+    /// Another server has its own topic, which ntfy has to be told about.
+    private func noteTopic(_ topic: String) {
+        let before = defaults.string(forKey: Self.alertTopicKey)
+        defaults.set(topic, forKey: Self.alertTopicKey)
+        alertTopic = topic
+        alertStatus = alertsOn && before != nil && before != topic
+            ? "The ntfy topic has changed. Subscribe to the new one in ntfy." : nil
+    }
+
+    func sendTestAlert() async {
+        guard let server else { return }
+        await syncAlerts()
+        // A test that passes would hide that the choices didn't arrive.
+        guard !alertsUnsent else { return }
+        alertStatus = "Sending…"
+        do {
+            alertStatus = try await server.testAlert() ?? "Test sent. It should show in ntfy."
+        } catch {
+            alertStatus = RaceServer.problem(error)
+        }
     }
 
     /// Moves to the NASCAR series the server picks. A failure keeps the one on screen.
@@ -474,7 +570,9 @@ final class RaceStore {
     }
 
     func showHome(_ id: String) {
-        guard sport == .nascar, let next = Series(rawValue: id), next != .imsa else { return }
+        // Not while something is being read: changing series closes it.
+        guard sport == .nascar, nascarPath.isEmpty, nascarTimingPath.isEmpty, nascarDriversPath.isEmpty,
+              nascarQuery.isEmpty, let next = Series(rawValue: id), next != .imsa else { return }
         series = next
     }
 
@@ -715,6 +813,13 @@ struct RaceDashboard: View {
             }
         }
         .task { await store.loadReminders() }
+        // An alert change lost to a weak signal is sent again while the app is open.
+        .task(id: scenePhase == .active) {
+            while scenePhase == .active, !Task.isCancelled {
+                if store.alertsUnsent { await store.syncAlerts() }
+                try? await Task.sleep(for: .seconds(20))
+            }
+        }
         .onChange(of: scenePhase) { if scenePhase == .active { store.radio.retryNow() } }
         .task(id: "\(scenePhase == .active) \(store.sport) \(store.server?.base.absoluteString ?? "")") {
             while scenePhase == .active, store.sport == .nascar, store.server != nil, !Task.isCancelled {
@@ -824,6 +929,7 @@ private struct SettingsScreen: View {
                         : status == "Connecting…" ? "arrow.triangle.2.circlepath" : "exclamationmark.triangle.fill")
                     .font(.footnote)
             }
+            if store.server != nil { AlertSettingsSection(store: store) }
             if store.server == nil {
                 PageHeading("Timing demo")
                 Toggle("Simulated connection", isOn: $store.timingConnected)

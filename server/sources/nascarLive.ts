@@ -237,6 +237,7 @@ export function nascarOnTrack() {
     session: s.key,
     isRace: isRaceState(s),
     flag: s.flag,
+    asOf: s.updatedAt,
     cars: Object.entries(s.cars).map(([number, car]) => ({
       number, classId: '', classPosition: car.pos ?? null, inPit: car.onTrack === false && (car.status ?? 1) < 3,
     })),

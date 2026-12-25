@@ -30,6 +30,21 @@ struct NascarTests {
         #expect(store.series == .truck)
     }
 
+    @Test @MainActor func alertChoicesCarryPinsForEverySeries() throws {
+        let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        let store = RaceStore(defaults: defaults)
+        #expect(!store.alertsOn)
+        store.favorites = ["31", "023"]
+        store.series = .cup
+        store.toggleNascarPin("5")
+        store.alertKinds = [.red, .pit]
+        let choices = store.alertChoices
+        #expect(choices.pins["weathertech"] == ["023", "31"])
+        #expect(choices.pins["cup"] == ["5"])
+        #expect(choices.kinds == ["pit", "red"])
+        #expect(RaceStore(defaults: defaults).alertKinds == [.red, .pit])
+    }
+
     @Test @MainActor func theChosenSeriesSurvivesARelaunch() throws {
         let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
         let store = RaceStore(defaults: defaults)

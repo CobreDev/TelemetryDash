@@ -1,5 +1,5 @@
 // Made-up sessions, and a stand-in for ntfy: nothing is sent.
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -10,13 +10,13 @@ import { config } from './config';
 
 const car = (number: string, classPosition: number, inPit = false): AlertCar => ({ number, classId: 'GTP', classPosition, inPit });
 const race = (patch: Partial<AlertState> = {}): AlertState => ({
-  seriesId: 'weathertech', session: 'Daytona/Race', isRace: true, flag: 'green', cars: [car('10', 1), car('31', 2)], ...patch,
+  seriesId: 'weathertech', session: 'Daytona/Race', isRace: true, flag: 'green', asOf: 0, cars: [car('10', 1), car('31', 2)], ...patch,
 });
 
 /** Looks at each state five seconds apart and returns what each look raised. */
 function run(states: AlertState[], pins = ['10', '31'], step = 5_000) {
   const look = alertDetector();
-  return states.map((state, i) => look(state, new Set(pins), i * step).map((alert) => alert.text));
+  return states.map((state, i) => look({ ...state, asOf: state.asOf || i + 1 }, new Set(pins), i * step).map((alert) => alert.text));
 }
 
 describe('what raises an alert', () => {
@@ -31,7 +31,7 @@ describe('what raises an alert', () => {
     expect(run([race(), inPits, inPits, race(), inPits]).flat()).toEqual(['#10 is in the pits']);
     expect(run([race(), inPits], ['31']).flat()).toEqual([]);
     expect(run([race({ isRace: false }), { ...inPits, isRace: false }]).flat()).toEqual([]);
-    expect(run([race({ flag: 'red' }), { ...inPits, flag: 'red' }]).flat()).toEqual([]);
+    expect(run([race({ flag: 'red' }), { ...inPits, flag: 'red' }]).flat()).toEqual(['Red flag']);
   });
 
   it('reports a class lead once it has held', () => {
@@ -42,12 +42,26 @@ describe('what raises an alert', () => {
     expect(run([race(), swapped, race(), race()]).flat()).toEqual([]);
   });
 
+  it('waits for a newer feed update and reports one car\'s lead only now and then', () => {
+    const swapped = race({ cars: [car('31', 1), car('10', 2)] });
+    const stuck = Array.from({ length: 12 }, () => ({ ...swapped, asOf: 7 }));
+    expect(run([race(), ...stuck]).flat()).toEqual([]);
+    const trading = Array.from({ length: 40 }, (_, i) => (Math.floor(i / 6) % 2 ? race() : swapped));
+    expect(run([race(), ...trading], ['10']).flat()).toEqual(['#10 lost the GTP lead']);
+  });
+
+  it('reports a red flag on a first look, after a restart', () => {
+    expect(run([race({ flag: 'red' }), race({ flag: 'red' })]).flat()).toEqual(['Red flag']);
+  });
+
   it('starts over after a new session or a long gap', () => {
     const look = alertDetector();
     const pins = new Set<string>();
-    look(race(), pins, 0);
-    expect(look(race({ flag: 'red' }), pins, LOOK_GAP + 1)).toEqual([]);
-    expect(look(race({ session: 'Daytona/Practice', flag: 'green' }), pins, LOOK_GAP + 2)).toEqual([]);
+    const inPits = [car('10', 1, true)];
+    look(race(), new Set(['10']), 0);
+    expect(look(race({ cars: inPits }), new Set(['10']), LOOK_GAP + 1)).toEqual([]);
+    look(race({ flag: 'yellow' }), pins, LOOK_GAP + 2);
+    expect(look(race({ session: 'Daytona/Practice', flag: 'green' }), pins, LOOK_GAP + 3)).toEqual([]);
   });
 });
 
@@ -81,6 +95,12 @@ describe('sending alerts', () => {
     state = race({ flag: 'red' });
     await tick(200_000);
     expect(sent).toMatchObject([{ topic, title: 'IMSA', message: 'Green flag' }]);
+  });
+
+  it('starts again from a damaged settings file', async () => {
+    await writeFile(join(dir, 'alerts.json'), '{"topic":');
+    expect((await alertSettings()).enabled).toBe(false);
+    expect(await saveAlertSettings({ enabled: true })).toMatchObject({ enabled: true });
   });
 
   it('keeps its settings, ignores junk and keeps the topic', async () => {

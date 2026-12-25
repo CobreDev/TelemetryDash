@@ -17,7 +17,8 @@ export function weekendRoutes(api: Hono) {
     const status = liveStatus();
     const liveSeriesId = status?.active && status.isRace ? status.seriesId : null;
     const starts = await nextStarts(Date.now(), raceIsOver).catch(() => []);
-    return c.json(homeSeries({ now: Date.now(), liveSeriesId, nextStarts: starts }));
+    const lastRace = status?.isRace ? status : null;
+    return c.json(homeSeries({ now: Date.now(), liveSeriesId, lastRace, nextStarts: starts }));
   });
 
   /** The series' next race, for the web header and countdown when nothing is live. */

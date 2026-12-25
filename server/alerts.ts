@@ -25,6 +25,8 @@ const TITLES: Record<string, string> = { weathertech: 'IMSA', cup: 'NASCAR Cup',
 const SERIES = Object.keys(TITLES);
 const RECENT = 20;
 const LOOK_EVERY = 5_000;
+/** ntfy limits free messages each day, so car alerts stop here and leave room for flags. */
+export const CAR_ALERTS_A_DAY = 150;
 
 const file = () => join(config.dataDir, 'alerts.json');
 const fresh = (): AlertSettings => ({ enabled: false, kinds: [...ALERT_KINDS], pins: {}, topic: `telemetrydash-${randomBytes(12).toString('hex')}` });
@@ -61,21 +63,32 @@ export function alertSettings(): Promise<AlertSettings> {
   if (held?.path !== path) {
     held = {
       path,
-      settings: readFile(path, 'utf8').then(
-        (text) => {
-          const saved = JSON.parse(text) as { topic: string };
-          return changed({ ...fresh(), topic: saved.topic }, saved);
-        },
-        async (e: NodeJS.ErrnoException) => {
-          if (e.code !== 'ENOENT') throw e;
-          const settings = fresh();
-          await write(settings);
-          return settings;
-        },
-      ),
+      settings: read(path),
     };
+    // A passing disk error is tried again at the next look.
+    held.settings.catch(() => { held = undefined; });
   }
   return held.settings;
+}
+
+async function read(path: string): Promise<AlertSettings> {
+  const text = await readFile(path, 'utf8').catch((e: NodeJS.ErrnoException) => {
+    if (e.code !== 'ENOENT') throw e;
+    return null;
+  });
+  if (text !== null) {
+    try {
+      const saved = JSON.parse(text) as { topic: string };
+      if (typeof saved.topic === 'string') return changed({ ...fresh(), topic: saved.topic }, saved);
+    } catch {
+      // Damaged: handled below.
+    }
+    console.warn('Alert settings were damaged; starting again with a new topic');
+    await rename(path, `${path}.bad`);
+  }
+  const settings = fresh();
+  await write(settings);
+  return settings;
 }
 
 export async function saveAlertSettings(patch: unknown) {
@@ -127,6 +140,7 @@ function onTrack(): AlertState[] {
       seriesId: 'weathertech',
       session: `${imsa.event}/${imsa.session}`,
       isRace: isRaceSession(imsa.session),
+      asOf: imsa.updatedAt,
       flag: /check/i.test(flag) ? 'checkered' : /red/i.test(flag) ? 'red' : /yellow|caution|fcy/i.test(flag) ? 'yellow' : /green/i.test(flag) ? 'green' : null,
       cars: imsa.cars.map(({ number, classId, classPosition, inPit }) => ({ number, classId, classPosition, inPit })),
     });
@@ -138,6 +152,7 @@ function onTrack(): AlertState[] {
       seriesId: nascar.seriesId,
       session: nascar.session,
       isRace: nascar.isRace,
+      asOf: nascar.asOf,
       flag: flag === 'white' ? 'green' : flag === 'green' || flag === 'yellow' || flag === 'red' || flag === 'checkered' ? flag : null,
       cars: nascar.cars,
     });
@@ -148,6 +163,8 @@ function onTrack(): AlertState[] {
 export function alertWatcher(sessions: () => AlertState[] = onTrack, fetcher: typeof fetch = fetch) {
   const look = alertDetector();
   let queue: Promise<unknown> = Promise.resolve();
+  /** When each car alert of the past day was sent. */
+  let carAlerts: number[] = [];
   /** Looks once. Sending carries on behind, in order, so a slow ntfy can't delay the next look. */
   return async function tick(now = Date.now()) {
     const settings = await alertSettings();
@@ -155,6 +172,14 @@ export function alertWatcher(sessions: () => AlertState[] = onTrack, fetcher: ty
       // Looked at even while off, so turning alerts on doesn't report old news.
       for (const alert of look(state, new Set(settings.pins[state.seriesId]), now)) {
         if (!settings.enabled || !settings.kinds.includes(alert.kind)) continue;
+        if (alert.car) {
+          carAlerts = carAlerts.filter((at) => now - at < 24 * 3600_000);
+          if (carAlerts.length >= CAR_ALERTS_A_DAY) {
+            console.warn(`Alert not sent (${alert.text}): the day's car alerts are used up`);
+            continue;
+          }
+          carAlerts.push(now);
+        }
         const title = TITLES[alert.seriesId] ?? 'TelemetryDash';
         queue = queue.then(() => send(alert, title, fetcher)).catch((e: Error) => console.warn(`Alert failed: ${e.message}`));
       }

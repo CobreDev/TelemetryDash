@@ -21,6 +21,8 @@ export interface AlertState {
   isRace: boolean;
   /** Null when it isn't known, which keeps the last known flag. */
   flag: AlertFlag | null;
+  /** When the feed last changed the running order. */
+  asOf: number;
   cars: AlertCar[];
 }
 
@@ -36,7 +38,12 @@ export interface Alert {
 export const LOOK_GAP = 120_000;
 /** The same thing again this soon is the feed flickering. */
 const REPEAT = 90_000;
-/** A new class leader has to hold this long: timing lines reorder cars for a few seconds. */
+/** Cars drafting can trade the lead every lap, so one car's lead is reported this often at most. */
+const LEAD_REPEAT = 5 * 60_000;
+/**
+ * A new class leader has to hold this long, and into a newer feed update: timing lines
+ * reorder cars for a few seconds.
+ */
 export const LEAD_HOLD = 20_000;
 
 interface Memory {
@@ -45,7 +52,7 @@ interface Memory {
   flag: AlertFlag | null;
   inPit: Map<string, boolean>;
   leaders: Map<string, string>;
-  rising: Map<string, { number: string; since: number }>;
+  rising: Map<string, { number: string; since: number; asOf: number }>;
   sent: Map<string, number>;
 }
 
@@ -57,64 +64,64 @@ export function alertDetector() {
   const memory = new Map<string, Memory>();
 
   return function look(state: AlertState, pins: ReadonlySet<string>, now: number): Alert[] {
-    const before = memory.get(state.seriesId);
-    // A new session, or a long gap: note how things are without reporting it.
-    if (!before || before.session !== state.session || now - before.seenAt > LOOK_GAP) {
-      memory.set(state.seriesId, {
-        session: state.session,
-        seenAt: now,
-        flag: state.flag,
-        inPit: new Map(state.cars.map((car) => [car.number, car.inPit])),
-        leaders: leadersOf(state.cars),
-        rising: new Map(),
-        sent: new Map(),
-      });
-      return [];
-    }
-
+    let before = memory.get(state.seriesId);
     const alerts: Alert[] = [];
     const raise = (kind: AlertKind, text: string, car?: string) => {
-      const key = `${kind}/${car ?? ''}/${text}`;
-      if (now - (before.sent.get(key) ?? -Infinity) < REPEAT) return;
-      before.sent.set(key, now);
+      const key = kind === 'lead' ? `${kind}/${car}` : `${kind}/${car ?? ''}`;
+      if (now - (before!.sent.get(key) ?? -Infinity) < (kind === 'lead' ? LEAD_REPEAT : REPEAT)) return;
+      before!.sent.set(key, now);
       alerts.push({ seriesId: state.seriesId, kind, text, ...(car && { car }) });
     };
 
-    const flag = state.flag ?? before.flag;
-    if (flag !== before.flag && before.flag) {
-      if (flag === 'red') raise('red', 'Red flag');
-      // Green after yellow or red; not the start of a session.
-      if (flag === 'green' && before.flag !== 'checkered') raise('green', 'Green flag');
+    const newSession = !before || before.session !== state.session;
+    // Cars are compared to nothing after a new session or a long gap: too much may have been missed.
+    if (newSession || now - before!.seenAt > LOOK_GAP) {
+      before = {
+        session: state.session,
+        seenAt: now,
+        flag: newSession ? null : before!.flag,
+        inPit: new Map(state.cars.map((car) => [car.number, car.inPit])),
+        leaders: leadersOf(state.cars),
+        rising: new Map(),
+        sent: newSession ? new Map() : before!.sent,
+      };
+      memory.set(state.seriesId, before);
     }
-    before.flag = flag;
-    before.seenAt = now;
+
+    const flag = state.flag ?? before!.flag;
+    // A red flag is reported even on a first look, so a restart can't swallow it.
+    if (flag === 'red' && before!.flag !== 'red') raise('red', 'Red flag');
+    // Green after yellow or red; not the start of a session.
+    if (flag === 'green' && (before!.flag === 'yellow' || before!.flag === 'red')) raise('green', 'Green flag');
+    before!.flag = flag;
+    before!.seenAt = now;
 
     // Pit stops and the lead only mean something while a race is running.
     const racing = state.isRace && (flag === 'green' || flag === 'yellow');
 
     for (const car of state.cars) {
-      if (racing && car.inPit && before.inPit.get(car.number) === false && pins.has(car.number)) {
+      if (racing && car.inPit && before!.inPit.get(car.number) === false && pins.has(car.number)) {
         raise('pit', `#${car.number} is in the pits`, car.number);
       }
-      before.inPit.set(car.number, car.inPit);
+      before!.inPit.set(car.number, car.inPit);
     }
 
     for (const [classId, number] of leadersOf(state.cars)) {
-      const held = before.leaders.get(classId);
+      const held = before!.leaders.get(classId);
       if (number === held || !racing) {
-        before.leaders.set(classId, number);
-        before.rising.delete(classId);
+        before!.leaders.set(classId, number);
+        before!.rising.delete(classId);
         continue;
       }
-      const rising = before.rising.get(classId);
+      const rising = before!.rising.get(classId);
       if (rising?.number !== number) {
-        before.rising.set(classId, { number, since: now });
-      } else if (now - rising.since >= LEAD_HOLD) {
+        before!.rising.set(classId, { number, since: now, asOf: state.asOf });
+      } else if (now - rising.since >= LEAD_HOLD && state.asOf > rising.asOf) {
         const lead = classId ? `the ${classId} lead` : 'the lead';
         if (pins.has(number)) raise('lead', `#${number} took ${lead}`, number);
         else if (held && pins.has(held)) raise('lead', `#${held} lost ${lead}`, held);
-        before.leaders.set(classId, number);
-        before.rising.delete(classId);
+        before!.leaders.set(classId, number);
+        before!.rising.delete(classId);
       }
     }
     return alerts;
