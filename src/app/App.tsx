@@ -144,13 +144,14 @@ function Dashboard({ status, bodySwitch }: { status: LiveState; bodySwitch: Reac
       <main>
         {tab === 'overview' && <OverviewTab seriesId={seriesId} showNextRace={card?.showNextRace} final={card?.final} />}
         {tab === 'pace' && card && <PaceView card={card} />}
-        {tab === 'pace' && !card && cardError != null && <DataError error={cardError} />}
+        {tab === 'pace' && !card && cardError != null && <DataError error={cardError} seriesId={seriesId} />}
         {tab === 'pit' && <PitRoadTab seriesId={seriesId} />}
         {tab === 'strategy' && <StrategyTab seriesId={seriesId} />}
         {tab === 'fuel' && <FuelTab seriesId={seriesId} />}
         {tab === 'compare' && <CompareTab seriesId={seriesId} key={seriesId} />}
         {tab === 'chase' && <ChaseTab seriesId={seriesId} key={seriesId} />}
       </main>
+      <footer className="dash-credit">Timing data from public NASCAR feeds; unofficial.</footer>
     </div>
   );
 }

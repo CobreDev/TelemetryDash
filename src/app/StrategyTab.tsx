@@ -1,11 +1,10 @@
-import { useLayoutEffect, useState, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { Stint } from '../data/nascar/stops';
 import { strategy } from '../tokens/tokens';
 import { api } from './api';
 import { CarCell, NameCell, rowClass } from './DriverCell';
 import { DataError } from './NoLive';
 import { useSeriesApi } from './useApi';
-import { useUniformNameWrap } from './useUniformNameWrap';
 
 const STINT_COLOR: Record<Stint['start'], string> = {
   start: strategy.start,
@@ -22,10 +21,12 @@ function StintBar({ stints, totalLaps, stageEnds }: { stints: Stint[]; totalLaps
       {stints.map((s) => (
         <span
           key={s.fromLap}
-          className="stint"
+          className={`stint is-${s.start}`}
           style={{ left: pct(s.fromLap - 1), width: `calc(${pct(s.toLap - s.fromLap + 1)} - 2px)`, background: STINT_COLOR[s.start] }}
           title={`Laps ${s.fromLap}–${s.toLap} (${s.toLap - s.fromLap + 1}) · ${s.start === 'start' ? 'from the start' : `after ${STINT_LABEL[s.start].toLowerCase()}`}`}
-        />
+        >
+          <b>{s.toLap - s.fromLap + 1}</b>
+        </span>
       ))}
       {stageEnds.map((lap) => (
         <span key={lap} className="stint-notch" style={{ left: pct(lap) }} title={`Stage end, lap ${lap}`} />
@@ -65,10 +66,9 @@ function useNowLine(tableRef: RefObject<HTMLTableElement | null>, atLap: number,
 
 export function StrategyTab({ seriesId }: { seriesId: string }) {
   const { data, error } = useSeriesApi(api.strategy, seriesId);
-  // Full names; the whole table switches to two-line names together when they don't fit.
-  const { tableRef, wrapped } = useUniformNameWrap([data]);
-  const now = useNowLine(tableRef, data?.atLap ?? 0, data?.totalLaps ?? 0, [data, wrapped]);
-  if (error) return <DataError error={error} />;
+  const tableRef = useRef<HTMLTableElement>(null);
+  const now = useNowLine(tableRef, data?.atLap ?? 0, data?.totalLaps ?? 0, [data]);
+  if (error) return <DataError error={error} seriesId={seriesId} />;
   if (!data) return null;
   return (
     <div className="overview-view">
@@ -86,14 +86,13 @@ export function StrategyTab({ seriesId }: { seriesId: string }) {
         </div>
         <div className="table-scroll strategy-scroll">
           {now && <div className="stint-now" style={{ left: now.left, top: now.top, height: now.height }} title={`Lap ${data.atLap}: now`} />}
-          <table ref={tableRef} className={`dash-table strategy-table${wrapped ? ' names-wrapped' : ''}`}>
+          <table ref={tableRef} className="dash-table tower strategy-table">
             <thead>
               <tr>
-                <th className="shrink">Pos</th>
+                <th className="shrink tower-pos">Pos</th>
                 <th className="shrink">Car</th>
                 <th className="left fit">Driver</th>
-                {/* The bars give up width so names stay on one line; 160 matches .stint-cell. */}
-                <th className="left stint-head" data-min-width="160">
+                <th className="left stint-head">
                   Stints · lap {data.atLap} of {data.totalLaps}
                 </th>
                 <th className="shrink">Stops</th>
@@ -103,7 +102,7 @@ export function StrategyTab({ seriesId }: { seriesId: string }) {
             <tbody>
               {data.rows.map((r) => (
                 <tr key={r.carNumber} className={rowClass(r)}>
-                  <td className="num">{r.position}</td>
+                  <td className="num tower-pos">{r.position}</td>
                   <CarCell who={r} />
                   <NameCell who={r} />
                   <td className="stint-cell">
@@ -117,6 +116,7 @@ export function StrategyTab({ seriesId }: { seriesId: string }) {
           </table>
         </div>
         <ul className="dash-notes">
+          <li>Numbers on the bars are laps in the stint.</li>
           {data.notes.map((n) => (
             <li key={n}>{n}</li>
           ))}

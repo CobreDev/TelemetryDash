@@ -51,7 +51,7 @@ export function replayPaceDataset(
       flagFromFeed(lapTimes.flags.find((f) => f.LapsCompleted === i + 1)?.FlagState),
     ),
     metricDefinition: 'Pace score: avg green-flag lap, adjusted to fresh tires',
-    methodNotes: [`Tire falloff: ${lapTime(falloffPerLap).replace('s', '')}s per lap of tire age (fit across the field)`],
+    methodNotes: [`Tire falloff (estimate): ${lapTime(falloffPerLap).replace('s', '')}s per lap, field-wide.`],
     entries: results.map((r) => ({
       carNumber: r.carNumber,
       ...parseDriverName(r.fullName),

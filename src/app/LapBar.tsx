@@ -1,4 +1,5 @@
 import type { FlagSegment } from '../data/flags';
+import { FLAG_LABEL } from './RaceStatus';
 
 /**
  * Race progress across all laps: completed laps colored by the flag they ran under,
@@ -22,7 +23,7 @@ export function LapBar({ segments, totalLaps, stageEnds }: { segments: FlagSegme
           key={s.fromLap}
           className={`lap-bar-seg flag-${s.flag}`}
           style={{ left: pct(s.fromLap - 1), width: pct(s.toLap - s.fromLap + 1) }}
-          title={s.fromLap === s.toLap ? `Lap ${s.fromLap}: ${s.flag}` : `Laps ${s.fromLap}–${s.toLap}: ${s.flag}`}
+          title={`${s.fromLap === s.toLap ? `Lap ${s.fromLap}` : `Laps ${s.fromLap}–${s.toLap}`}: ${FLAG_LABEL[s.flag]}`}
         />
       ))}
       {stageEnds.map((lap) => (

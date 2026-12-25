@@ -38,7 +38,7 @@ describe('track weather', () => {
       current: { temperature: '68°F', conditions: 'Partly cloudy', wind: '8 mph NE' },
       // Open-Meteo's 4 PM rain figures cover 3 to 4 PM.
       rain: { text: 'Rain likely around Sat 3 PM' },
-      sunset: { text: '6:00 PM EST' },
+      sunset: { text: '6:00 PM ET' },
       overnightLow: { text: '48°F around 6 AM' },
     });
     expect(view.hourly).toHaveLength(24);

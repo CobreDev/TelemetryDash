@@ -22,8 +22,8 @@ export function RaceHeader({ seriesId, card, cardError, live, stale, age }: Prop
     // Hold the header's height while the first data loads, so the tabs don't jump.
     if (cardError == null) return <div className="race-meta" aria-hidden />;
     return (
-      <div className="race-meta">
-        {isNoLive(cardError) ? <UpcomingHeader seriesId={seriesId} /> : <span className="race-location">Timing data unavailable</span>}
+      <div className={isNoLive(cardError) ? 'race-meta is-scoreboard is-upcoming' : 'race-meta'}>
+        {isNoLive(cardError) ? <UpcomingHeader seriesId={seriesId} /> : <span className="race-location">Timing unavailable</span>}
       </div>
     );
   }
@@ -52,10 +52,10 @@ export function RaceHeader({ seriesId, card, cardError, live, stale, age }: Prop
 }
 
 function StatusBadge({ live, stale, seriesId, final }: { live: LiveStatus | null; stale: boolean; seriesId: string; final?: boolean }) {
-  if (final) return <span className="chip final-chip" title="This race is over; shown until Monday 00:00 ET">Final</span>;
+  if (final) return <span className="chip final-chip">Final</span>;
   if (!live?.active || live.seriesId !== seriesId) return null;
   return (
-    <span className={`chip live-chip${stale ? ' is-stale' : ''}`} title={stale ? "Can't reach the live feed; data may be out of date" : 'Live feed connected'}>
+    <span className={`chip live-chip${stale ? ' is-stale' : ''}`} title={stale ? 'Updates stopped. Data may be out of date.' : undefined}>
       <i aria-hidden /> {stale ? 'Out of date' : 'Live'}
     </span>
   );

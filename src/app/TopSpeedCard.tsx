@@ -11,10 +11,10 @@ export function TopSpeedCard({ seriesId }: { seriesId: string }) {
       <div className="panel-head">
         <h2>Fastest driver</h2>
       </div>
-      <table className="dash-table">
+      <table className="dash-table tower">
         <thead>
           <tr>
-            <th className="shrink">Pos</th>
+            <th className="shrink tower-pos">Pos</th>
             <th className="shrink">Car</th>
             <th className="left">Driver</th>
             <th className="shrink" title="The car's fastest lap">Time</th>
@@ -25,10 +25,10 @@ export function TopSpeedCard({ seriesId }: { seriesId: string }) {
         <tbody>
           {data.rows.map((r) => (
             <tr key={r.carNumber} className={[rowClass(r), r.rank === 1 && 'is-leader'].filter(Boolean).join(' ') || undefined}>
-              <td className="num">{r.rank}</td>
+              <td className="num tower-pos">{r.rank}</td>
               <CarCell who={r} />
               <NameCell who={r} short />
-              <td className="num">{r.time}</td>
+              <td className="num tower-gap">{r.time}</td>
               <td className="num">{r.speed}</td>
               <td className="num muted">{r.lap}</td>
             </tr>

@@ -1,9 +1,12 @@
 import type { PitRoadView } from '../cards/tabs.model';
+import { strategy } from '../tokens/tokens';
 import { api } from './api';
 import { CarCell, NameCell, rowClass } from './DriverCell';
 import { DataError } from './NoLive';
 import { useSeriesApi } from './useApi';
-import { useUniformNameWrap } from './useUniformNameWrap';
+
+/** The Strategy tab's stint colors, by the server's name for the stop. */
+const KIND_COLOR: Record<string, string> = { '4 tires': strategy.fourTire, '2 tires': strategy.twoTire, 'Fuel only': strategy.fuelOnly };
 
 function AverageTable({ title, rows }: { title: string; rows: PitRoadView['fourTire'] }) {
   return (
@@ -14,10 +17,10 @@ function AverageTable({ title, rows }: { title: string; rows: PitRoadView['fourT
       {rows.length === 0 ? (
         <p className="muted">No stops of this kind yet.</p>
       ) : (
-        <table className="dash-table">
+        <table className="dash-table tower">
           <thead>
             <tr>
-              <th className="shrink">Pos</th>
+              <th className="shrink tower-pos">Pos</th>
               <th className="shrink">Car</th>
               <th className="left">Driver</th>
               <th className="shrink">Avg</th>
@@ -28,10 +31,10 @@ function AverageTable({ title, rows }: { title: string; rows: PitRoadView['fourT
           <tbody>
             {rows.map((r) => (
               <tr key={r.carNumber} className={[rowClass(r), r.rank === 1 && 'is-leader'].filter(Boolean).join(' ') || undefined}>
-                <td className="num">{r.rank}</td>
+                <td className="num tower-pos">{r.rank}</td>
                 <CarCell who={r} />
                 <NameCell who={r} short />
-                <td className="num">{r.average}</td>
+                <td className="num tower-gap">{r.average}</td>
                 <td className="num">{r.best}</td>
                 <td className="num">{r.stops}</td>
               </tr>
@@ -56,10 +59,10 @@ function OnPitRoad({ rows }: { rows: PitRoadView['onPitRoad'] }) {
         <p className="muted">No one on pit road.</p>
       ) : (
         <div className="table-scroll scroll-y is-tall">
-          <table className="dash-table">
+          <table className="dash-table tower">
             <thead>
               <tr>
-                <th className="shrink" title="Running position now">Pos</th>
+                <th className="shrink tower-pos" title="Running position now">Pos</th>
                 <th className="shrink">Car</th>
                 <th className="left">Driver</th>
                 <th className="shrink" title="Running position entering pit road">In</th>
@@ -69,11 +72,11 @@ function OnPitRoad({ rows }: { rows: PitRoadView['onPitRoad'] }) {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.carNumber} className={rowClass(r)}>
-                  <td className="num">{r.now}</td>
+                  <td className="num tower-pos">{r.now}</td>
                   <CarCell who={r} />
                   <NameCell who={r} />
                   <td className="num muted">{r.entered}</td>
-                  <td className={`num change-${r.gainedDir}`}>{r.gained}</td>
+                  <td className={`num tower-gap change-${r.gainedDir}`}>{r.gained}</td>
                 </tr>
               ))}
             </tbody>
@@ -86,9 +89,7 @@ function OnPitRoad({ rows }: { rows: PitRoadView['onPitRoad'] }) {
 
 export function PitRoadTab({ seriesId }: { seriesId: string }) {
   const { data, error } = useSeriesApi(api.pitRoad, seriesId);
-  // Full names; the whole table switches to two-line names together when they don't fit.
-  const { tableRef, wrapped } = useUniformNameWrap([data]);
-  if (error) return <DataError error={error} />;
+  if (error) return <DataError error={error} seriesId={seriesId} />;
   if (!data) return null;
   return (
     <div className="tab-grid is-wide">
@@ -98,7 +99,7 @@ export function PitRoadTab({ seriesId }: { seriesId: string }) {
         </div>
         {/* Every stop so far, newest first; the panel stays the same height and scrolls. */}
         <div className="table-scroll scroll-y is-tall">
-          <table ref={tableRef} className={`dash-table${wrapped ? ' names-wrapped' : ''}`}>
+          <table className="dash-table tower">
             <thead>
               <tr>
                 <th className="shrink">Lap</th>
@@ -119,8 +120,8 @@ export function PitRoadTab({ seriesId }: { seriesId: string }) {
                   </td>
                   <CarCell who={r} />
                   <NameCell who={r} />
-                  <td className="nowrap">{r.kind}</td>
-                  <td className="num">{r.box}</td>
+                  <td className="nowrap"><i className="legend-swatch" style={{ background: KIND_COLOR[r.kind] }} aria-hidden />{r.kind}</td>
+                  <td className="num tower-gap">{r.box}</td>
                   <td className="num">{r.lane}</td>
                   <td className={`num change-${r.gainedDir}`}>{r.gained}</td>
                 </tr>

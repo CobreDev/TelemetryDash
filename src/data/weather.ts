@@ -83,7 +83,7 @@ export function buildWeather(
 ): WeatherView {
   const timeZone = data.timezone;
   const format = (at: number, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', { timeZone, ...options }).format(at);
-  const clock = (at: number) => format(at, { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+  const clock = (at: number) => format(at, { hour: 'numeric', minute: '2-digit', timeZoneName: 'shortGeneric' });
   const hour = (at: number) => format(at, { hour: 'numeric' });
   const h = data.hourly;
   const all: WeatherHour[] = h.time.map((time, i) => {
@@ -128,7 +128,7 @@ export function buildWeather(
     ageSeconds: Math.round(age / 1000),
     ageText: ageText(age),
     stale: age > STALE_AFTER,
-    note: startsAt !== null && startsAt - now > 2 * 86_400_000 ? 'Current conditions at the track, not a race weekend forecast.' : null,
+    note: startsAt !== null && startsAt - now > 2 * 86_400_000 ? 'Not a race weekend forecast.' : null,
     current: {
       observedAt: c.time * 1000,
       temperatureF: c.temperature_2m,

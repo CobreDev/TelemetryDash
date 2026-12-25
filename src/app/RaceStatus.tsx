@@ -2,7 +2,7 @@ import type { StatusLine } from '../format/format';
 import type { RaceProgress } from '../format/format';
 import type { StatusFlag } from '../cards/paceRankings.model';
 
-const FLAG_LABEL: Record<StatusFlag, string> = {
+export const FLAG_LABEL: Record<StatusFlag, string> = {
   green: 'Green flag',
   yellow: 'Caution',
   red: 'Red flag',

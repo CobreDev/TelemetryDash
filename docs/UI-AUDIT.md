@@ -55,6 +55,6 @@ out of order, until relaunch. Reproduce, then fix.
 ## Status (2026-12-25)
 
 - Steps 1 and 2 are built on iPhone and web, with a Class / Overall order toggle. The bug is fixed.
-- Still to tidy on the web car page: stint timeline colors should follow the driver as on iPhone, and
-  the page leaves the right side of a wide screen empty.
-- Steps 3 and 4 are not started. Nothing has had the independent review needed before a push.
+- Web: the car page tidy-up and steps 3 and 4 (items 8, 9 and 11 to 14) are built, and the other
+  NASCAR and IMSA screens share the look.
+- Nothing has had the independent review needed before a push.

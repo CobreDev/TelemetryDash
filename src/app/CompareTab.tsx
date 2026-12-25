@@ -160,7 +160,7 @@ export function CompareTab({ seriesId }: { seriesId: string }) {
     () => picked ?? data?.cars.slice(0, 3).map((c, i) => ({ carNumber: c.carNumber, slot: i })) ?? [],
     [picked, data],
   );
-  if (error) return <DataError error={error} />;
+  if (error) return <DataError error={error} seriesId={seriesId} />;
   if (!data) return null;
 
   const add = (carNumber: string) => {
@@ -189,7 +189,7 @@ export function CompareTab({ seriesId }: { seriesId: string }) {
           {selection.map((p) => {
             const c = byNumber.get(p.carNumber)!;
             return (
-              <span key={p.carNumber} className="chip-driver">
+              <span key={p.carNumber} className="chip-driver" style={{ borderTopColor: `var(--line-${p.slot})` }}>
                 <i style={{ background: `var(--line-${p.slot})` }} />
                 <CarNumber number={c.carNumber} badge={c.carBadge} />
                 {c.lastName}
@@ -217,7 +217,7 @@ export function CompareTab({ seriesId }: { seriesId: string }) {
         </div>
         <LapChart data={data} picked={selection} window={window} />
         <div className="table-scroll">
-        <table className="dash-table compare-table">
+        <table className="dash-table tower compare-table">
           <thead>
             <tr>
               <th className="left">Driver</th>
@@ -234,12 +234,12 @@ export function CompareTab({ seriesId }: { seriesId: string }) {
               const last = [...c.laps].reverse().find((t) => t !== null);
               return (
                 <tr key={p.carNumber}>
-                  <td className="left">
+                  <td className="left tower-name">
                     <span className="legend-swatch" style={{ background: `var(--line-${p.slot})` }} />
-                    <span className="dash-last">{c.lastName}</span>
+                    <span className="tower-last">{c.lastName}</span>
                   </td>
                   <td className="num">{laps.length}</td>
-                  <td className="num">{laps.length ? lapTime(laps.reduce((a, t) => a + t, 0) / laps.length) : '–'}</td>
+                  <td className="num tower-gap">{laps.length ? lapTime(laps.reduce((a, t) => a + t, 0) / laps.length) : '–'}</td>
                   <td className="num">{laps.length ? lapTime(Math.min(...laps)) : '–'}</td>
                   <td className="num">{last != null ? lapTime(last) : '–'}</td>
                 </tr>
@@ -249,7 +249,7 @@ export function CompareTab({ seriesId }: { seriesId: string }) {
         </table>
         </div>
         <ul className="dash-notes">
-          <li>Green-flag laps only: pit, restart and other slow laps (7% off the car&apos;s median) are hidden. Shaded bands are cautions.</li>
+          <li>Caution, pit, restart and laps 7% off the car&apos;s median are hidden. Shaded bands are cautions.</li>
         </ul>
       </section>
     </div>
