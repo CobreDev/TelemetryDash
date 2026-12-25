@@ -24,7 +24,7 @@ export interface ScheduleView {
   sessions: {
     name: string;
     kind: SessionKind;
-    /** "Fri, Oct 9" */
+    /** "Fri, Oct 9"; a date in another year carries it ("Sat, Feb 13, 2027"). */
     day: string;
     /** "5:00 PM ET" (the web UI reformats startsAt in the browser's 12/24-hour style). */
     time: string;
@@ -42,6 +42,8 @@ export interface ScheduleView {
 
 const ET = 'America/New_York';
 const dayFmt = new Intl.DateTimeFormat('en-US', { timeZone: ET, weekday: 'short', month: 'short', day: 'numeric' });
+const datedFmt = new Intl.DateTimeFormat('en-US', { timeZone: ET, weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+const yearFmt = new Intl.DateTimeFormat('en-US', { timeZone: ET, year: 'numeric' });
 const timeFmt = new Intl.DateTimeFormat('en-US', { timeZone: ET, hour: 'numeric', minute: '2-digit' });
 
 /**
@@ -53,6 +55,7 @@ export function buildScheduleView(seriesId: string, race: FeedRace, now: number,
   const timedRuns = (runType: number) => (runs ?? []).filter((r) => r.run_type === runType && runHasTimes(r)).length;
   const seen: Record<number, number> = {};
   const tv = tvNetwork(race.television_broadcaster) ?? null;
+  const day = (at: number) => (yearFmt.format(at) === yearFmt.format(now) ? dayFmt : datedFmt).format(at);
   const watch = (kind: SessionKind) => (kind === 'race' && tv ? tv.name : 'Not listed');
   const sessions = (race.schedule ?? [])
     .filter((e) => KIND[e.run_type])
@@ -64,7 +67,7 @@ export function buildScheduleView(seriesId: string, race: FeedRace, now: number,
       return {
         name: e.event_name.trim(),
         kind,
-        day: dayFmt.format(startsAt),
+        day: day(startsAt),
         time: `${timeFmt.format(startsAt)} ET`,
         startsAt,
         done: startsAt + RUNS_FOR_MS[kind] < now,
@@ -76,7 +79,7 @@ export function buildScheduleView(seriesId: string, race: FeedRace, now: number,
   // No on-track times published yet: fall back to the race start from the season schedule.
   if (!sessions.length) {
     const startsAt = easternToEpoch(race.race_date);
-    sessions.push({ name: 'Race', kind: 'race', day: dayFmt.format(startsAt), time: `${timeFmt.format(startsAt)} ET`, startsAt, done: false, cancelled: false, watch: watch('race') });
+    sessions.push({ name: 'Race', kind: 'race', day: day(startsAt), time: `${timeFmt.format(startsAt)} ET`, startsAt, done: false, cancelled: false, watch: watch('race') });
   }
   return {
     seriesId,

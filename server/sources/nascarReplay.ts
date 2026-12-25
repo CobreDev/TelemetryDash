@@ -73,18 +73,22 @@ export async function raceById(feedSeries: number, raceId: number, now = new Dat
 
 /**
  * The series' next race that hasn't run yet. A race counts until 6 hours after its start
- * (delays), unless `isOver` says it has finished.
+ * (delays), unless `isOver` says it has finished. Once this season is over it's next season's
+ * first race, if NASCAR has published it.
  */
-export async function nextRace(feedSeries: number, now = new Date(), isOver?: (race: FeedRace) => boolean, year = now.getFullYear()): Promise<FeedRace | undefined> {
-  const list = await cachedJson<Record<string, FeedRace[]>>(
-    `${year}/race_list_basic.json`,
-    `${BASE}/${year}/race_list_basic.json`,
-    SCHEDULE_TTL_MS,
-  );
-  return (list[`series_${feedSeries}`] ?? [])
-    // actual_laps is filled in ahead of time, so only the start time tells what's upcoming.
-    .filter((r) => easternToEpoch(r.race_date) >= now.getTime() - 6 * 3600_000 && !isOver?.(r))
-    .sort((a, b) => a.race_date.localeCompare(b.race_date))[0];
+export async function nextRace(feedSeries: number, now = new Date(), isOver?: (race: FeedRace) => boolean): Promise<FeedRace | undefined> {
+  const inSeason = async (year: number) => {
+    const list = await cachedJson<Record<string, FeedRace[]>>(
+      `${year}/race_list_basic.json`,
+      `${BASE}/${year}/race_list_basic.json`,
+      SCHEDULE_TTL_MS,
+    );
+    return (list[`series_${feedSeries}`] ?? [])
+      // actual_laps is filled in ahead of time, so only the start time tells what's upcoming.
+      .filter((r) => easternToEpoch(r.race_date) >= now.getTime() - 6 * 3600_000 && !isOver?.(r))
+      .sort((a, b) => a.race_date.localeCompare(b.race_date))[0];
+  };
+  return await inSeason(now.getFullYear()) ?? inSeason(now.getFullYear() + 1).catch(() => undefined);
 }
 
 async function latestCompletedRace(feedSeries: number, now: Date): Promise<FeedRace | undefined> {
