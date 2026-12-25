@@ -6,7 +6,23 @@ Left out on purpose: packing list, ticket wallet, TV delay sync, friends (pick'e
 Apple Watch.
 
 Order follows the calendar: the Roar (Jan 22–24, practice, a rehearsal), the Rolex 24 a week later,
-then NASCAR from mid-February. Each phase ships and gets used before the next is detailed.
+then NASCAR from mid-February. The Rolex 24 is attended in person, so the venue features stay in
+Phase 2.
+
+## Signing and what it allows
+
+The app is signed for the phone with a FlareStore distribution certificate (profile expires
+2027-11-03). The Apple account is free.
+
+- The profile covers one explicit app ID, so the app is re-signed under that ID. Widgets and Lock
+  Screen updates need a second signed piece (an extension), which may not work under it. Test first.
+- No push key is available, so the server can't send Apple notifications to a closed app. While IMSA
+  Radio is playing the app stays running and can alert and update by itself. Alerts with the app
+  closed would need a separate push app such as ntfy (free), pending a decision.
+- No CarPlay permission: only the standard radio controls on the car screen. A full CarPlay app is
+  out.
+- Apple can revoke reseller certificates without warning. Backups: an Xcode install with the free
+  account the day before the event (lasts 7 days), and the web dashboard. Each phase ships and gets used before the next is detailed.
 
 ## Phase 0: check the data (Haiku 5.5 Low searches, Sonnet 5.6 Medium decides)
 
@@ -18,7 +34,8 @@ A feature with no reliable source is reported and dropped or reduced, never fill
 - Track temperature; weather and radar source that also covers Canada.
 - IMSA recordings: do pit flag, stop count and driver name change cleanly enough to build stints?
 - NASCAR full-season schedule, and a usable IndyCar timing feed.
-- Apple account type, which decides what Phase 2 alerts and Lock Screen updates can do.
+- Sign a tiny test widget and Lock Screen activity with FlareStore and confirm both run on the phone.
+- The phone reaches the server over cellular, away from home.
 
 ## Phase 1: before the Roar (Sonnet 5.6 Medium)
 
@@ -37,7 +54,7 @@ Next likely driver stop is an estimate and is labelled as one.
 | Feature | Where | Done when |
 | --- | --- | --- |
 | Lock Screen and Home Screen widgets | iPhone | Flag, time left and pinned cars, with data age |
-| Smart alerts: pit, penalty, lead, restart, red flag | Server, iPhone | Each alert fires once from a replayed session |
+| Smart alerts: pit, penalty, lead, restart, red flag | Server, iPhone | Each alert fires once from a replayed session, with radio playing and the phone locked |
 | Overnight mode: dim screen, wake-me alerts | iPhone | A replayed red flag raises the alert |
 | Catch me up | Web, iPhone | Changes since last look, pinned cars first |
 | Big-screen mode | Web | Fills a TV or iPad with no scrolling |
@@ -63,8 +80,7 @@ In this order, a few at a time:
 4. Track map with moving cars, then the "coming around" timer. Positions are estimated from timing
    lines, so both are approximate.
 5. Race log, share cards, photo helper.
-6. Siri ("where's car 10?") and radio controls on the car screen. A full CarPlay app needs Apple's
-   approval and is only attempted if they grant it.
+6. Siri ("where's car 10?") and radio controls on the car screen.
 7. IndyCar.
 
 ## Every phase
