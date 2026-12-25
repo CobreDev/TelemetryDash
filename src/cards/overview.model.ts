@@ -19,7 +19,7 @@ export interface OverviewRow {
   lastLap: string;
   /** "Leader", "+5.119s", "+1 Lap", "Out". */
   gapToLeader: string;
-  /** To the car ahead: "+0.244s", "+1 Lap", or "–" for the leader. */
+  /** To the car ahead: "+0.244s", "+1 Lap", or "–" for the leader or when there's no time. */
   interval: string;
   lapsSincePit: string;
   /** "64%" of a full tank (modeled). */
@@ -54,7 +54,8 @@ export interface OverviewView {
   notes: string[];
 }
 
-const laps = (n: number) => `+${n} ${n === 1 ? 'Lap' : 'Laps'}`;
+/** On the same lap with no time published: a dash. */
+const laps = (n: number) => (n > 0 ? `+${n} ${n === 1 ? 'Lap' : 'Laps'}` : EN_DASH);
 
 /** Display strings for the Overview tab; shared by the web UI and API clients. */
 export function buildOverviewView(

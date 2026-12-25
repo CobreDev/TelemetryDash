@@ -30,6 +30,17 @@ describe('live collector', () => {
     expect(needsBackfill(filled)).toBe(false);
   });
 
+  it.each([['no time', 9999.999, [31, 33, 33, 34.5]], ['the wait in it', 1000, [31, 31.5, 1000, 34.5]]])(
+    'keeps recording after filling in a red-flag lap that has %s', (_name, red, times) => {
+      let s = applySnapshot(null, snap(1, 1, [['1', 1, 31, 31]]), 1);
+      s = applySnapshot(s, snap(4, 1, [['1', 4, 130, 34.5]]), 2); // laps 2-4 missed, the feed's clock stopped for the red
+      const lap = (Lap: number, LapTime: number) => ({ Lap, LapTime, RunningPos: 1 });
+      s = backfillFromLapTimes(s, { flags: [], laps: [{ Number: '1', FullName: 'Driver 1', Laps: [lap(1, 31), lap(2, red > 9000 ? 33 : 31.5), lap(3, red), lap(4, 34.5)] }] });
+      expect(s.cars['1']!.laps.map((l) => l.time)).toEqual(times);
+      s = applySnapshot(s, snap(5, 1, [['1', 5, 161, 31]]), 3);
+      expect(s.cars['1']!.laps.at(-1)).toMatchObject({ lap: 5, time: 31, estimated: false });
+    });
+
   it('orders the field by starting position before the green', () => {
     const pre = snap(0, 2, [['1', 0, 0, 0], ['9', 0, 0, 0], ['24', 0, 0, 0]]);
     pre.vehicles.forEach((v, i) => (v.running_position = [3, 1, 2][i]!));
@@ -58,8 +69,7 @@ describe('live collector', () => {
     let s = applySnapshot(null, snap(0, 1, [['5', 0, 0, 0], ['45', 0, 0, 0]]), 1);
     s = applySnapshot(s, snap(1, 1, [['5', 1, 30, 30], ['45', 1, 30.8, 30.8]]), 2);
     const lt = toLapTimes(s);
-    expect(buildOverview(lt, [], 1).map((r) => r.lapsCompleted)).toEqual([1, 0]); // replay: at the leader's crossing
-    expect(buildOverview(lt, [], 1, true).map((r) => [r.lapsCompleted, r.gapToLeader])).toEqual([[1, 0], [1, expect.closeTo(0.8)]]);
+    expect(buildOverview(lt, [], 1).map((r) => [r.lapsCompleted, r.gapToLeader])).toEqual([[1, 0], [1, expect.closeTo(0.8)]]);
   });
 
   it("live order and gaps are NASCAR's, even when summed lap times disagree", () => {
@@ -70,7 +80,7 @@ describe('live collector', () => {
       ['98', { position: 2, gap: 0.88 }],
       ['4', { position: 3, gap: -1 }],
     ]);
-    const order = buildOverview(toLapTimes(s), [], 2, true, new Set(), feed);
+    const order = buildOverview(toLapTimes(s), [], 2, new Set(), feed);
     expect(order.map((r) => [r.carNumber, r.gapToLeader, r.lapsDown])).toEqual([['77', 0, 0], ['98', 0.88, 0], ['4', null, 1]]);
     expect(order[1]!.interval).toBeCloseTo(0.88);
   });

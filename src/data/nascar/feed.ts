@@ -13,6 +13,9 @@ export interface FeedLap {
   Estimated?: boolean;
 }
 
+/** NASCAR stores 9999.999 for a lap it has no time for (some laps a red flag stopped). */
+export const NO_TIME = 9000;
+
 export interface FeedDriverLaps {
   Number: string;
   /** Name with markers appended, e.g. "Austin Hill(i)" or "Brent Crews # (C)". */
@@ -104,6 +107,10 @@ export interface FeedRaceResult {
   finishing_status: string;
   /** Laps behind the winner. */
   diff_laps: number;
+  /** Milliseconds behind the winner on the lead lap; 0 when NASCAR gives none. */
+  diff_time?: number;
+  disqualified?: boolean;
+  car_make?: string;
   points_earned: number;
 }
 

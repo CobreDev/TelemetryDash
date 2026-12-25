@@ -6,7 +6,8 @@ import { withChaseMarkers } from '../../src/data/nascar/names';
 import { etDateKey, weekendEndsAt } from '../../src/data/nascar/weekend';
 import type { FeedWeekendRun } from '../../src/cards/qualifying.model';
 import type { FeedTrack } from '../../src/data/nascar/tracks';
-import type { FeedLivePoints, FeedResult } from '../../src/data/nascar/points';
+import { postedResults } from '../../src/data/nascar/overview';
+import type { FeedLivePoints } from '../../src/data/nascar/points';
 import { config } from '../config';
 
 // NASCAR's public (unofficial) replay files. Completed races never change, so each file is
@@ -151,9 +152,9 @@ export interface RaceBundle {
   lapTimes: FeedLapTimes;
   pits: FeedPitStop[];
   track?: FeedTrack;
-  /** Final points file and results, for rebuilding points as they ran (optional). */
+  /** Final points file, and the official results once posted (both optional). */
   livePoints?: FeedLivePoints[];
-  results?: FeedResult[];
+  results?: FeedRaceResult[];
   /** True for a race shown after it ended (final lap, official files). */
   finished?: boolean;
   /** Manufacturer and (live) pit road / DVP / out, by car number. */
@@ -181,6 +182,8 @@ function raceFile<T>(feedSeries: number, race: FeedRace, name: string, url?: str
 }
 const livePointsUrl = (feedSeries: number, raceId: number) => `https://cf.nascar.com/live/feeds/series_${feedSeries}/${raceId}/live_points.json`;
 
+const lapsIn = (lapTimes: FeedLapTimes) => Math.max(0, ...lapTimes.laps.map((c) => c.Laps.at(-1)?.Lap ?? 0));
+
 /** One race's files (lap times, pits, points, results, notes). */
 async function loadRaceFiles(feedSeries: number, race: FeedRace): Promise<Omit<RaceBundle, 'atLap'>> {
   const lapTimes = await raceFile<FeedLapTimes>(feedSeries, race, 'lap-times.json');
@@ -188,12 +191,13 @@ async function loadRaceFiles(feedSeries: number, race: FeedRace): Promise<Omit<R
   const track = await trackInfo(race.track_id);
   // Points data is optional: the timing views still work without it.
   const livePoints = await raceFile<FeedLivePoints[]>(feedSeries, race, 'live_points.json', livePointsUrl(feedSeries, race.race_id)).catch(() => undefined);
-  const results = await raceFile<{ weekend_race: { results: (FeedResult & { car_number: string; car_make?: string })[] }[] }>(feedSeries, race, 'weekend-feed.json')
-    .then((w) => w.weekend_race[0]?.results)
+  const weekend = await raceFile<{ weekend_race: FeedWeekendRace[] }>(feedSeries, race, 'weekend-feed.json')
+    .then((w) => w.weekend_race[0])
     .catch(() => undefined);
   const lapNotes = await raceFile<FeedLapNotes>(feedSeries, race, 'lap-notes.json').catch(() => undefined);
   const chaseCars = livePoints && new Set(livePoints.filter((d) => d.is_in_chase).map((d) => d.car_number));
-  const carInfo = results && Object.fromEntries(results.map((r): [string, CarInfo] => [r.car_number, { make: makeOf(r.car_make) }]));
+  const carInfo = weekend?.results && Object.fromEntries(weekend.results.map((r): [string, CarInfo] => [r.car_number, { make: makeOf(r.car_make) }]));
+  const results = postedResults(weekend, lapsIn(lapTimes));
   return { race, lapTimes: withChaseMarkers(lapTimes, chaseCars), pits, track, livePoints, results, lapNotes, carInfo };
 }
 
@@ -218,8 +222,10 @@ export async function finishedRaceBundle(seriesId: string, isFinished: (race: Fe
   if (cached && now - cached.at < FINAL_TTL_MS) return cached.bundle;
   const bundle = loadRaceFiles(feedSeries, race)
     .then((files) => {
-      // The laps actually run (the schedule's length can be wrong; overtime adds laps).
-      const laps = Math.max(0, ...files.lapTimes.laps.map((c) => c.Laps.at(-1)?.Lap ?? 0));
+      // The laps actually run (the schedule's length can be wrong; overtime adds laps): the
+      // winner's, since the lap file can stop short or run on to the lap back to the pits.
+      const recorded = lapsIn(files.lapTimes);
+      const laps = recorded && (files.results?.find((r) => r.finishing_position === 1)?.laps_completed ?? recorded);
       if (!laps) return undefined;
       return { ...files, race: { ...withRaceLength(race, laps), actual_laps: laps }, atLap: laps, finished: true };
     })

@@ -5,7 +5,7 @@ import type { Context } from 'hono';
 import type { StageResult } from '../src/cards/raceControl.model';
 import { easternToEpoch, flagFromFeed, type FeedRace } from '../src/data/nascar/feed';
 import { parseDriverName } from '../src/data/nascar/names';
-import { buildOverview } from '../src/data/nascar/overview';
+import { buildFinish, buildOverview } from '../src/data/nascar/overview';
 import { chaseStandings } from '../src/data/nascar/points';
 import type { TrackFlag } from '../src/data/types';
 import { profiles } from '../src/series/profiles';
@@ -71,16 +71,17 @@ export const withBundle =
     }
   };
 
-/** Running order at the bundle's lap. Live, it's NASCAR's: its order, gaps and who's out. */
+/** Running order at the bundle's lap, NASCAR's own: its live order, gaps and who's out, or its results. */
 export const orderOf = (b: Bundle) => {
+  if (!isLive(b)) return buildFinish(b.lapTimes, b.pits, b.atLap, b.results);
   const info = Object.entries(b.carInfo ?? {});
   const out = new Set(info.filter(([, c]) => c.out).map(([n]) => n));
-  const feed = new Map(isLive(b) ? info.filter(([, c]) => c.position).map(([n, c]) => [n, { position: c.position!, gap: c.gap }]) : []);
-  return buildOverview(b.lapTimes, b.pits, b.atLap, isLive(b), out, feed);
+  const feed = new Map(info.filter(([, c]) => c.position).map(([n, c]) => [n, { position: c.position!, gap: c.gap }]));
+  return buildOverview(b.lapTimes, b.pits, b.atLap, out, feed);
 };
 
-/** Running position by car number, for cars still running. */
-export const runningOrder = (b: Bundle) => new Map(orderOf(b).filter((r) => !r.out).map((r) => [r.carNumber, r.position]));
+/** Position by car number: cars still running, or once it's over everyone (a car out is paid for its finish too). */
+export const runningOrder = (b: Bundle) => new Map(orderOf(b).filter((r) => !r.out || !isLive(b)).map((r) => [r.carNumber, r.position]));
 
 /** Laps each stage (but the last) ends on; empty unless the stage lengths add up to the race. */
 export function stageEndsOf(b: Bundle): number[] {
