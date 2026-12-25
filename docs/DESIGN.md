@@ -309,6 +309,28 @@ and hidden when there's none.
   for 2 minutes, or IMSA's timing or flag is over 60 s old. The web card disappears if the server
   can't be reached.
 
+## Race preview and recap
+
+**Next race** and **Recap** tabs on NASCAR, **Preview** and **Recap** on IMSA; one screen each
+(phones scroll). `GET /series/{id}/preview` and `/recap`, for `weathertech` too, in one shape:
+facts, lists of rows, and notes. A fact with no source is left out.
+
+- **Preview, NASCAR:** the next race's date and start (**Time TBA** until published), laps, miles,
+  stages, TV, radio and on-track times once published. **Last winners here:** the last three points
+  races at this track, from the last four seasons' schedules and official results, each with the
+  race's name. **Points after…:** the top 10 in the points file of the series' last race, named and
+  dated, so before the opener it's last season's final standings.
+- **Preview, IMSA:** the next race (not the Roar): start, length from the published start and finish,
+  TV, at-track radio, session times and where to watch, entries by class from IMSA's pre-event list
+  with its date. Class winners only for the Rolex 24, from the imported 2026 official results. No
+  points standings: there's no source here.
+- **Recap, NASCAR:** the last finished race. **Official results** need NASCAR's posted ones: margin,
+  cautions and caution laps, lead changes, stage winners, most laps led, most places gained (start
+  less finish), who started first, cars not running at the end, the top 10 and the points top 5.
+  Until then it's **Unofficial**: each car's running position on its last lap and nothing else.
+- **Recap, IMSA:** the newest recorded race, only if the recording saw the checkered flag: laps,
+  cars, and each class's top three. Always **Unofficial**.
+
 ## Big-screen mode (web)
 
 One screen for a TV or iPad across the room: no scrolling and no tabs, dark in both themes like

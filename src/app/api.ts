@@ -1,4 +1,5 @@
 import type { BattlesView } from '../data/battles';
+import type { RacePreview, RaceRecap } from '../cards/raceDay.model';
 import type { CalendarView } from '../data/calendar';
 import type { FlagHistory } from '../data/catchUp';
 import type { CautionsView } from '../cards/cautions.model';
@@ -89,6 +90,8 @@ export const api = {
   series: () => get<SeriesProfile[]>('/series'),
   /** One series' season, or every series' for 'all'. */
   calendar: (series: string) => get<CalendarView>(`/calendar${series === 'all' ? '' : `?series=${series}`}`),
+  racePreview: seriesGet<RacePreview>('/preview'),
+  raceRecap: seriesGet<RaceRecap>('/recap'),
   rankings: seriesGet<RankingsView>('/rankings'),
   weather: seriesGet<WeatherView>('/weather'),
   live: () => get<{ live: LiveStatus | null; now: number }>('/live'),

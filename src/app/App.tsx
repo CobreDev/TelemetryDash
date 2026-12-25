@@ -14,6 +14,7 @@ import { DataError } from './NoLive';
 import { OverviewTab } from './OverviewTab';
 import { PaceView } from './PaceView';
 import { PitRoadTab } from './PitRoadTab';
+import { RacePreviewView, RaceRecapView } from './RaceDay';
 import { RaceHeader } from './RaceHeader';
 import { RankingsTab } from './RankingsTab';
 import { SeriesStripes } from './SeriesStripes';
@@ -40,6 +41,8 @@ const TABS = [
   { id: 'compare', label: 'Compare' },
   { id: 'rankings', label: 'Rankings' },
   { id: 'chase', label: 'Chase' },
+  { id: 'preview', label: 'Next race' },
+  { id: 'recap', label: 'Recap' },
   { id: 'calendar', label: 'Calendar' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
@@ -169,6 +172,8 @@ function Dashboard({ status, bodySwitch, exitBig }: { status: LiveState; bodySwi
         {tab === 'compare' && <CompareTab seriesId={seriesId} key={seriesId} />}
         {tab === 'rankings' && <RankingsTab seriesId={seriesId} />}
         {tab === 'chase' && <ChaseTab seriesId={seriesId} key={seriesId} />}
+        {tab === 'preview' && <RacePreviewView seriesId={seriesId} />}
+        {tab === 'recap' && <RaceRecapView seriesId={seriesId} />}
         {tab === 'calendar' && <CalendarTab seriesId={seriesId} key={seriesId} />}
       </main>
       <footer className="dash-credit">Timing data from public NASCAR feeds; unofficial.</footer>

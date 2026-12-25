@@ -15,6 +15,7 @@ import { CarStatus, ClassBattle, Stints, trackClock, type HistorySession } from 
 import { CarNumber, ClassFilters, classNameOf, classStyle, ImsaLiveBoard, ImsaTimingStatus, sectorText, useImsaLive } from './ImsaLive';
 import { driverColor, reportTimeline, Timeline } from './ImsaTimeline';
 import { countdown, NextUp } from './NextUp';
+import { RacePreviewView, RaceRecapView } from './RaceDay';
 import { SeriesStripes } from './SeriesStripes';
 import { ago } from './time';
 import { useTheme } from './useTheme';
@@ -29,7 +30,7 @@ const timingUrl = 'https://scoring.imsa.com/';
 const alKamelUrl = 'https://livetiming.alkamelsystems.com/IMSA';
 const streamUrl = 'https://direct-radioshow.sharp-stream.com/radioshow2.mp3';
 const imsaLogo = 'https://res.cloudinary.com/nascarnextgen/image/upload/c_scale,w_150/q_auto/f_auto/v1/688503726780c9ca9b3a881d_IMSA_4C_imsa';
-const views = ['Timing', 'Cars', 'Schedule'] as const;
+const views = ['Timing', 'Cars', 'Schedule', 'Preview', 'Recap'] as const;
 type View = typeof views[number];
 type CarSelection = {
   number: string;
@@ -204,6 +205,9 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
           </div>
           <div className="imsa-weather"><WeatherCard seriesId="weathertech" /></div>
         </div>}
+
+        {view === 'Preview' && <RacePreviewView seriesId="weathertech" />}
+        {view === 'Recap' && <RaceRecapView seriesId="weathertech" />}
 
         {view === 'Cars' && <CarsView
           contextId={carContextId} setContextId={setCarEventId} event={carEvent} installed={installed}

@@ -237,6 +237,17 @@ button { font: inherit; color: inherit; }
 @media (max-width: 480px) { .pin-star { width: 28px; } }
 
 /* Catch me up: above whichever tab is open. */
+.race-day { max-width: 980px; margin-inline: auto; }
+.race-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 24px; margin: 0; }
+.race-facts div { padding: 6px 0; border-bottom: 1px solid var(--grid); }
+.race-facts dt { font-size: 12px; color: var(--text-muted); }
+.race-facts dd { margin: 0; font-weight: 600; }
+.race-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 0 32px; align-items: start; }
+.race-groups h3, .race-day > .panel h3 { margin: 18px 0 4px; font-size: 13px; font-weight: 700; color: var(--text-secondary); }
+.race-rows { margin: 0; padding: 0; list-style: none; }
+.race-rows li { display: flex; align-items: baseline; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--grid); font-size: 14px; }
+.race-rows .race-label { flex: none; min-width: 3em; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.race-rows .race-value { margin-left: auto; text-align: right; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .battles ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 0 24px; margin: 0; padding: 0; list-style: none; }
 .battles li { display: flex; align-items: baseline; gap: 10px; padding: 6px 0 6px 8px; border-left: 4px solid var(--class, transparent); border-bottom: 1px solid var(--grid); font-size: 14px; }
 .battle-place { flex: none; min-width: 3.5em; font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }

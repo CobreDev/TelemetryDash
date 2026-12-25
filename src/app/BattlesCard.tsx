@@ -40,9 +40,9 @@ export function BattlesCard({ seriesId, classId }: { seriesId: string; classId?:
               <ul>
                 {battles.map((b) => (
                   <li key={`${b.ahead.number}-${b.behind.number}`} style={b.classId ? classStyle(b.classId) : undefined}>
-                    <span className="battle-place">{b.classId && `${classNameOf(b.classId)} `}P{b.ahead.position}</span>
+                    <span className="battle-place">{b.classId && `${classNameOf(b.classId)} `}for P{b.ahead.position}</span>
                     <span className="battle-cars">
-                      <b>#{b.ahead.number}</b> {b.ahead.driver} <span className="muted">from</span> <b>#{b.behind.number}</b> {b.behind.driver}
+                      <b>#{b.ahead.number}</b> {b.ahead.driver} <span className="muted">ahead of</span> <b>#{b.behind.number}</b> {b.behind.driver}
                     </span>
                     <span className="battle-gap">{b.text}</span>
                   </li>

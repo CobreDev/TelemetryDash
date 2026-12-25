@@ -118,7 +118,7 @@ export async function seasonRaces(feedSeries: number, now = Date.now()): Promise
   return next.length ? next : current;
 }
 
-async function latestCompletedRace(feedSeries: number, now: Date): Promise<FeedRace | undefined> {
+async function latestCompletedRace(feedSeries: number, now: Date, isOver: (race: FeedRace) => boolean = () => true): Promise<FeedRace | undefined> {
   // Early in a season the latest finished race is in last year's schedule.
   for (const year of [now.getFullYear(), now.getFullYear() - 1]) {
     const list = await cachedJson<Record<string, FeedRace[]>>(
@@ -128,11 +128,51 @@ async function latestCompletedRace(feedSeries: number, now: Date): Promise<FeedR
     );
     const done = (list[`series_${feedSeries}`] ?? [])
       // A race counts as done 5 hours after its start (actual_laps is pre-filled, so no help).
-      .filter((r) => (r.actual_laps ?? 0) > 0 && easternToEpoch(r.race_date) + 5 * 3600_000 < now.getTime())
+      .filter((r) => (r.actual_laps ?? 0) > 0 && easternToEpoch(r.race_date) + 5 * 3600_000 < now.getTime() && isOver(r))
       .sort((a, b) => b.race_date.localeCompare(a.race_date));
     if (done[0]) return done[0];
   }
   return undefined;
+}
+
+/**
+ * What a recap needs of the series' most recent finished race. `results` are only NASCAR's
+ * posted ones; the lap files are optional. Undefined with no finished race.
+ */
+export async function lastRaceFiles(seriesId: string, isOver: (race: FeedRace) => boolean, now = new Date()) {
+  const feedSeries = FEED_SERIES[seriesId];
+  if (!feedSeries) return undefined;
+  const race = await latestCompletedRace(feedSeries, now, isOver);
+  if (!race) return undefined;
+  const optional = <T>(name: string, url?: string) => raceFile<T>(feedSeries, race, name, url).catch(() => undefined);
+  const [weekend, lapTimes, pits, livePoints] = await Promise.all([
+    optional<{ weekend_race: FeedWeekendRace[] }>('weekend-feed.json').then((w) => w?.weekend_race.find((r) => r.race_id === race.race_id) ?? w?.weekend_race[0]),
+    optional<FeedLapTimes>('lap-times.json'),
+    optional<FeedPitStop[]>('live-pit-data.json'),
+    optional<FeedLivePoints[]>('live_points.json', livePointsUrl(feedSeries, race.race_id)),
+  ]);
+  const results = postedResults(weekend, lapTimes ? lapsIn(lapTimes) : 0);
+  return { race, weekend, results, lapTimes, pits: pits ?? [], livePoints };
+}
+
+/** The series' last few points-race winners at a track, newest first, from earlier schedules. */
+export async function winnersAt(seriesId: string, trackId: number, now = new Date(), shown = 3) {
+  const feedSeries = FEED_SERIES[seriesId]!;
+  const winners: { race: FeedRace; winner: FeedRaceResult }[] = [];
+  for (let year = now.getFullYear(); year > now.getFullYear() - 4 && winners.length < shown; year--) {
+    const list = await cachedJson<Record<string, FeedRace[]>>(`${year}/race_list_basic.json`, `${BASE}/${year}/race_list_basic.json`, SCHEDULE_TTL_MS)
+      .catch(() => undefined);
+    const held = (list?.[`series_${feedSeries}`] ?? [])
+      .filter((r) => r.track_id === trackId && r.race_type_id === 1 && easternToEpoch(r.race_date) + 5 * 3600_000 < now.getTime())
+      .sort((a, b) => b.race_date.localeCompare(a.race_date));
+    for (const race of held.slice(0, shown - winners.length)) {
+      const winner = await raceFile<{ weekend_race: FeedWeekendRace[] }>(feedSeries, race, 'weekend-feed.json')
+        .then((w) => postedResults(w.weekend_race[0], 0)?.find((r) => r.finishing_position === 1))
+        .catch(() => undefined);
+      if (winner) winners.push({ race, winner });
+    }
+  }
+  return winners;
 }
 
 /** Location and logo for a track; optional, so a failure never blocks the dashboard. */
