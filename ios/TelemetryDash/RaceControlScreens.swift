@@ -123,6 +123,7 @@ struct RaceDataScreen: View {
         case .pitStops: PitStopsScreen(store: store)
         case .strategy: StrategyScreen(store: store)
         case .fuel: FuelScreen(store: store)
+        case .headToHead: HeadToHeadScreen(store: store)
         }
     }
 }
