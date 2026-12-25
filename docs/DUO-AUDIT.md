@@ -38,9 +38,9 @@ with the display in portrait (rotating left Split View).
 | 11 | Fold, unfold, rotate | List scroll position reset when the layout changed. |
 | 12 | Large text | The weather panel's rain line was cut off with "…". |
 
-## Results
+## Before the fixes
 
-Filled in after the fixes; see the matrix below.
+Numbers are the problems above.
 
 | Screen | O | OL | IL | IP | B | T |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -54,7 +54,60 @@ Filled in after the fixes; see the matrix below.
 | Event, weather + radar, where to watch, Chase | OK | 3 | OK | OK | OK | 2 |
 | Settings sheet, guide PDF sheet | OK | OK | OK | OK | OK | OK |
 
-Split View (S): one column on both sides, no problems found.
+## Fixes
 
-Kept across changes before any fix: tab, series, search text, class filter, order choice,
-selection, pushed detail, open Settings and PDF sheets.
+| # | Fix |
+| --- | --- |
+| 1 | The list pane on the flat inner display is at least 360 pt (up to 54% of the width). |
+| 2 | A keyboard with no height no longer counts as a keyboard. |
+| 3 | On a short display (outer landscape, and the top half in tabletop) the race header is lower, class filters and order share a line, car and driver heroes put the picture or name beside the number, and the Cars heading is one line. |
+| 4 | Header details go under the big figure when there is no room beside it. |
+| 5 | With nothing chosen, the second pane shows the next weekend. |
+| 6 | With nothing chosen, NASCAR Schedule shows qualifying, else Chase standings, else says neither is there. |
+| 7 | With nothing chosen, NASCAR Timing shows the leader. |
+| 8 | Cars and Drivers show the first pinned one; with no pins they still ask you to choose. |
+| 9 | Between IMSA sessions the second pane shows the next weekend (sessions, save, browse cars); pins and radio stay in the list. |
+| 10 | The line is gone. |
+| 11 | Lists return to the row they were on. |
+| 12 | The rain line wraps. |
+
+## After the fixes
+
+| Screen | O | OL | IL | IP | B | T | S |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Timing, IMSA (class) | OK | OK | OK | OK | OK | OK | OK |
+| Timing, IMSA idle | OK | OK | OK | OK | OK | OK | - |
+| Timing, IMSA old timing | OK | OK | OK | OK | - | OK | - |
+| Timing, NASCAR live (old) and final | OK | OK | OK | OK | OK | OK | OK (live) |
+| Cars grid and search | OK | OK | OK | OK | OK | OK | OK (grid) |
+| Drivers grid | OK | OK | OK | OK | OK | OK | - |
+| Car page from Cars and from Timing, stints | OK | OK | OK | OK | OK | OK | - |
+| Driver page | OK | OK | OK | OK | OK | OK | - |
+| Schedule, IMSA | OK | OK | OK | OK | OK | OK | OK |
+| Schedule, NASCAR (off-season, with sessions) | OK | OK | OK | OK | OK | OK | - |
+| Event detail | OK | OK | OK | OK | OK | OK | - |
+| Weather + radar, where to watch | OK | OK | OK | OK | OK | OK | - |
+| Chase standings | OK | OK | OK | OK | OK | OK | - |
+| Settings sheet, guide PDF sheet | OK | OK | OK | OK | OK | OK | - |
+
+`-` means not looked at in that configuration.
+
+- **Dark mode** was used throughout; light mode was checked on IMSA Timing.
+- **Large text** (accessibility large) on IMSA Timing, IMSA Schedule and NASCAR Timing: nothing
+  overlaps or is cut off, and everything scrolls. On the outer display in landscape the race header
+  alone fills the screen.
+- **Kept across fold, unfold and rotate:** tab, series, search text, selection, pushed detail, open
+  Settings and PDF sheets, list position. Class filter and order choice are held outside the layout
+  (order is also saved). A detail page scrolled down starts at its top again.
+
+## Not verified
+
+- Tent.
+- Split View with the display in portrait, and Split View with large text.
+- Keeping state while entering or leaving Split View (each Split View check started from a fresh
+  launch).
+- Overall order, class filters and the NASCAR qualifying list in every configuration (they use the
+  same rows and pane layout as screens that were checked).
+- VoiceOver, Reduce Motion, the inner camera's reserved region, Live Activities around the outer
+  camera, radio playing across a fold.
+- The physical iPhone Duo.
