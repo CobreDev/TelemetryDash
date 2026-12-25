@@ -1,4 +1,3 @@
-import AVFoundation
 import SwiftUI
 import UserNotifications
 
@@ -58,7 +57,7 @@ final class RaceStore {
             reminderProblem = nil
             nascarSaveProblem = [:]
             // The radio's only button is on the IMSA timing tab.
-            if series != .imsa { stopRadio() }
+            if series != .imsa { radio.stop() }
         }
     }
     private(set) var nascar: [Series: NascarWeekend] = [:]
@@ -98,10 +97,8 @@ final class RaceStore {
     /// Bumped after saved files change, so views read them again.
     private(set) var savedRevision = 0
     private(set) var reminders: Set<String> = []
-    private(set) var radioPlaying = false
-    private(set) var radioProblem: String?
     private(set) var reminderProblem: String?
-    private var player: AVPlayer?
+    let radio = Radio()
     private let bundled: (weekends: [RaceWeekend], radio: URL?)
     var schedulePath: [String] = []
     var carsPath: [CarEntry] = []
@@ -595,38 +592,10 @@ final class RaceStore {
     }
 
     func toggleRadio() {
-        radioProblem = nil
-        if radioPlaying {
-            stopRadio()
+        if radio.isOn {
+            radio.pause()
         } else if let radioStream {
-            try? AVAudioSession.sharedInstance().setCategory(.playback)
-            try? AVAudioSession.sharedInstance().setActive(true)
-            // A new player each time starts at the live point rather than where it paused.
-            let player = AVPlayer(url: radioStream)
-            self.player = player
-            player.play()
-            radioPlaying = true
-            Task { await watch(player) }
-        }
-    }
-
-    private func stopRadio() {
-        player?.pause()
-        player = nil
-        radioPlaying = false
-    }
-
-    /// Resets the button after a phone call, a failed stream or a long dropout.
-    private func watch(_ watched: AVPlayer) async {
-        var waiting = 0
-        while player === watched {
-            try? await Task.sleep(for: .seconds(1))
-            guard player === watched else { return }
-            waiting = watched.timeControlStatus == .playing ? 0 : waiting + 1
-            if watched.currentItem?.status == .failed || watched.timeControlStatus == .paused || waiting > 20 {
-                stopRadio()
-                radioProblem = "The radio stopped. Tap Play to reconnect."
-            }
+            radio.play(radioStream)
         }
     }
 
@@ -701,6 +670,7 @@ struct RaceDashboard: View {
             }
         }
         .task { await store.loadReminders() }
+        .onChange(of: scenePhase) { if scenePhase == .active { store.radio.retryNow() } }
         // NASCAR is re-read each minute while shown, so live qualifying and time changes appear.
         .task(id: "\(scenePhase == .active) \(store.series) \(store.server?.base.absoluteString ?? "")") {
             guard scenePhase == .active else { return }

@@ -679,15 +679,15 @@ struct RaceTiming: View {
 
     private var radio: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Button(store.radioPlaying ? "Pause IMSA Radio" : "Play IMSA Radio",
-                   systemImage: store.radioPlaying ? "pause.fill" : "play.fill") {
+            Button(store.radio.isOn ? "Pause IMSA Radio" : "Play IMSA Radio",
+                   systemImage: store.radio.isOn ? "pause.fill" : "play.fill") {
                 store.toggleRadio()
             }
             .font(.headline)
             .frame(minHeight: 44)
             .disabled(store.radioStream == nil)
-            if let problem = store.radioProblem {
-                Text(problem).font(.subheadline)
+            if let note = store.radio.note {
+                Text(note).font(.subheadline)
             }
             if let frequency = weekend?.frequency, let track = weekend?.track {
                 Text("\(frequency) at \(track)").font(.subheadline).foregroundStyle(RacePalette.quiet)
