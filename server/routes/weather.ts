@@ -9,7 +9,7 @@ import { nextRace } from '../sources/nascarReplay';
 import { forecast } from '../sources/weather';
 
 async function answer(c: Context, venue: Venue | undefined, eventName: string, startsAt: number | null) {
-  if (!venue) return c.json({ error: 'no location for this track' }, 404);
+  if (!venue) return c.json({ error: 'no location for this track', code: 'no-location' }, 404);
   const found = await forecast(venue);
   if (!found) return c.json({ error: 'weather unavailable' }, 503);
   return c.json(buildWeather(found.data, { track: venue.name, eventName, lat: venue.lat, lon: venue.lon, startsAt, fetchedAt: found.fetchedAt, now: Date.now() }));

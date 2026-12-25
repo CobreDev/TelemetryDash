@@ -77,6 +77,20 @@ describe('what raises an alert', () => {
     expect(alertDetector()(red(at - 60_000), new Set(), at)).toHaveLength(1);
   });
 
+  it('reports the green that ends a left-over red', () => {
+    const at = 24 * 3600_000;
+    const look = alertDetector();
+    look(race({ flag: 'red', changedAt: at - 3600_000 }), new Set(), at);
+    expect(look(race({ flag: 'green' }), new Set(), at + 5_000).map((a) => a.text)).toEqual(['Green flag']);
+  });
+
+  it('reports a retake that had held when the race finished', () => {
+    const swapped = race({ cars: [car('31', 1), car('10', 2)] });
+    const times = (state: AlertState, ms: number) => Array.from({ length: ms / 5_000 + 2 }, () => state);
+    const states = [race(), ...times(swapped, LEAD_HOLD), ...times(race(), LEAD_HOLD + 20_000), race({ flag: 'checkered' })];
+    expect(run(states, ['10']).flat()).toEqual(['#10 lost the GTP lead', '#10 took the GTP lead']);
+  });
+
   it('reads IMSA flag words one way', () => {
     expect(['Checkered', 'Red', 'FCY', 'Caution', 'Full Course Yellow', 'White', 'Green', '', null].map(imsaFlag))
       .toEqual(['checkered', 'red', 'yellow', 'yellow', 'yellow', 'white', 'green', null, null]);

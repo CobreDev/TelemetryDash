@@ -56,6 +56,8 @@ interface Memory {
   session: string;
   seenAt: number;
   flag: AlertFlag | null;
+  /** A left-over red was seen and not reported: the green that ends it still is. */
+  leftRed: boolean;
   inPit: Map<string, boolean>;
   leaders: Map<string, string>;
   rising: Map<string, { number: string; since: number; asOf: number }>;
@@ -89,6 +91,7 @@ export function alertDetector() {
         session: state.session,
         seenAt: now,
         flag: newSession ? null : before!.flag,
+        leftRed: !newSession && before!.leftRed,
         inPit: new Map(state.cars.map((car) => [car.number, car.inPit])),
         leaders: leadersOf(state.cars),
         rising: new Map(),
@@ -104,8 +107,9 @@ export function alertDetector() {
     // A current red flag is reported even on a first look, so a restart can't swallow it.
     if (flag === 'red' && before!.flag !== 'red') raise('red', 'Red flag');
     // Green after yellow or red; not the start of a session.
-    if (flag === 'green' && (before!.flag === 'yellow' || before!.flag === 'red')) raise('green', 'Green flag');
+    if (flag === 'green' && (before!.flag === 'yellow' || before!.flag === 'red' || before!.leftRed)) raise('green', 'Green flag');
     before!.flag = flag;
+    before!.leftRed = leftOver || (before!.leftRed && flag === null);
     before!.seenAt = now;
 
     // Pit stops and the lead only mean something while a race is running.
@@ -120,15 +124,17 @@ export function alertDetector() {
 
     for (const [classId, number] of leadersOf(state.cars)) {
       const held = before!.leaders.get(classId);
-      if (number === held || !racing) {
+      const rising = before!.rising.get(classId);
+      const settled = rising?.number === number && now - rising.since >= LEAD_HOLD && state.asOf > rising.asOf;
+      // A change that had held when racing stopped is still reported: it may be the finish.
+      if (number === held || (!racing && !settled)) {
         before!.leaders.set(classId, number);
         before!.rising.delete(classId);
         continue;
       }
-      const rising = before!.rising.get(classId);
       if (rising?.number !== number) {
         before!.rising.set(classId, { number, since: now, asOf: state.asOf });
-      } else if (now - rising.since >= LEAD_HOLD && state.asOf > rising.asOf) {
+      } else if (settled) {
         const lead = classId ? `the ${classId} lead` : 'the lead';
         const car = pins.has(number) ? number : held && pins.has(held) ? held : null;
         if (car) {
@@ -139,7 +145,7 @@ export function alertDetector() {
           const known = told?.text === text && now - told.at < LEAD_REPEAT;
           if (!known) {
             // Not yet recorded as the leader, so it is looked at again while it holds.
-            if (recent && now - rising.since < LEAD_AGAIN) continue;
+            if (recent && racing && now - rising.since < LEAD_AGAIN) continue;
             raise('lead', text, car);
             before!.told.set(classId, { text, at: now });
           }

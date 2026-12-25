@@ -20,7 +20,7 @@ import { WeatherCard } from './WeatherCard';
 import { imsaFlag } from '../data/imsa/live';
 import { imsaWatch, watchSource } from '../data/imsa/watch';
 import './imsa.css';
-import { useOnce } from './useOnce';
+import { RETRY, useOnce } from './useOnce';
 
 const officialEntries: Record<string, ImsaEntry[]> = rosters;
 const timingUrl = 'https://scoring.imsa.com/';
@@ -290,8 +290,15 @@ export function LastRecordedRace() {
   const [state, setState] = useState<LastRace>({});
   useEffect(() => {
     let active = true;
-    void lastRecordedRace().then((next) => { if (active) setState(next); });
-    return () => { active = false; };
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const load = () => void lastRecordedRace().then((next) => {
+      if (!active) return;
+      setState(next);
+      // Empty means the server couldn't be read.
+      if (!next.race && !next.none) retry = setTimeout(load, RETRY);
+    });
+    load();
+    return () => { active = false; clearTimeout(retry); };
   }, []);
   const { race, none } = state;
   if (none) return <p className="secondary imsa-no-winner">No last winner to show. This server has no recording of the last race’s finish.</p>;
