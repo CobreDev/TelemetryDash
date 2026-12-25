@@ -6,7 +6,7 @@ struct RaceSchedule: View {
     let openSettings: () -> Void
 
     var body: some View {
-        RaceBrowser(title: "Schedule", path: $store.schedulePath, openSettings: openSettings) { mode, select in
+        RaceBrowser(title: "Schedule", series: $store.series, path: $store.schedulePath, openSettings: openSettings) { mode, select in
             RaceScroll {
                 Text("WeatherTech weekends")
                     .font(.title2.bold())
@@ -78,7 +78,10 @@ struct WeekendDetail: View {
                     .accessibilityElement(children: .combine)
                     Spacer(minLength: 0)
                     if session.hasPublishedTime, session.date.timeIntervalSinceNow > 15 * 60 {
-                        reminderButton(session)
+                        ReminderButton(name: session.name,
+                                       on: store.reminders.contains("\(weekend.id)/\(session.id)")) {
+                            Task { await store.toggleReminder(session, in: weekend) }
+                        }
                     }
                 }
                 Divider()
@@ -88,18 +91,6 @@ struct WeekendDetail: View {
             }
             .frame(minHeight: 44)
         }
-    }
-
-    private func reminderButton(_ session: RaceSession) -> some View {
-        let on = store.reminders.contains("\(weekend.id)/\(session.id)")
-        return Button(on ? "Remove reminder for \(session.name)" : "Remind me before \(session.name)",
-                      systemImage: on ? "bell.fill" : "bell") {
-            Task { await store.toggleReminder(session, in: weekend) }
-        }
-        .labelStyle(.iconOnly)
-        .frame(minWidth: 44, minHeight: 44)
-        .buttonStyle(.plain)
-        .foregroundStyle(on ? RacePalette.critical : RacePalette.quiet)
     }
 
     @ViewBuilder private var offline: some View {
@@ -156,7 +147,7 @@ struct RaceCars: View {
     @FocusState private var searching: Bool
 
     var body: some View {
-        RaceBrowser(title: "Cars", path: $store.carsPath, openSettings: openSettings) { mode, select in
+        RaceBrowser(title: "Cars", series: $store.series, path: $store.carsPath, openSettings: openSettings) { mode, select in
             if weekend.entries.isEmpty {
                 RaceScroll {
                     EventHeader(label: weekend.track, title: weekend.name) {
@@ -311,7 +302,7 @@ struct RaceTiming: View {
     }
 
     var body: some View {
-        RaceBrowser(title: "Timing", path: $store.timingPath, openSettings: openSettings) { mode, select in
+        RaceBrowser(title: "Timing", series: $store.series, path: $store.timingPath, openSettings: openSettings) { mode, select in
             RaceScroll {
                 if mode == .single || store.timingPath.last != nil {
                     sessionHeader

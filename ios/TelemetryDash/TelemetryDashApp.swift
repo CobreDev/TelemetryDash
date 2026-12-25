@@ -45,6 +45,18 @@ final class RaceStore {
     }
 
     var tab: Tab = .timing
+    var series: Series {
+        didSet {
+            guard series != oldValue else { return }
+            defaults.set(series.rawValue, forKey: Self.seriesKey)
+            nascarPath = []
+            reminderProblem = nil
+            // The radio's only button is on the IMSA timing tab.
+            if series != .imsa { stopRadio() }
+        }
+    }
+    private(set) var nascar: [Series: NascarWeekend] = [:]
+    var nascarPath: [String] = []
     /// The weekend chosen in Schedule; until then Cars follows the next one with an entry list.
     var weekendID: String?
     private(set) var weekends: [RaceWeekend]
@@ -79,11 +91,13 @@ final class RaceStore {
     var guide: (url: URL, page: Int?)?
 
     private static let favoritesKey = "favoriteCars"
+    private static let seriesKey = "series"
     private static let serverKey = "serverAddress"
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard, bundled: [RaceWeekend] = [], radioStream: URL? = nil) {
         self.defaults = defaults
+        series = defaults.string(forKey: Self.seriesKey).flatMap(Series.init) ?? .imsa
         self.bundled = (bundled, radioStream)
         weekends = bundled
         self.radioStream = radioStream
@@ -111,6 +125,8 @@ final class RaceStore {
         timingPath = []
         carsPath = []
         schedulePath = []
+        nascarPath = []
+        nascar = [:]
         weekendID = nil
         downloadProblem = nil
         serverStatus = nil
@@ -192,6 +208,47 @@ final class RaceStore {
         }
     }
 
+    /// The next NASCAR race weekend and its qualifying. A failure keeps what's on screen.
+    func loadNascar(_ series: Series) async {
+        guard series != .imsa, let server else { return }
+        var next = nascar[series] ?? NascarWeekend()
+        do {
+            let (data, status) = try await server.response("schedule", series: series)
+            if status == 200 {
+                next.schedule = try JSONDecoder().decode(NascarSchedule.self, from: data)
+                next.problem = nil
+                let (body, found) = try await server.response("qualifying", series: series)
+                if found == 200 {
+                    next.qualifying = try JSONDecoder().decode(NascarQualifying.self, from: body)
+                } else if found == 404 {
+                    next.qualifying = nil
+                }
+            } else if status == 404, String(decoding: data, as: UTF8.self).contains("no upcoming race") {
+                next = NascarWeekend(problem: "No upcoming race on the schedule yet.")
+            } else {
+                next.problem = RaceServer.problem(URLError(.badServerResponse))
+            }
+        } catch {
+            if Task.isCancelled { return }
+            next.problem = error is DecodingError
+                ? "The server sent something this app can't read." : RaceServer.problem(error)
+        }
+        guard server == self.server else { return }
+        nascar[series] = next
+        if next.problem == nil, let schedule = next.schedule {
+            await updateReminders(series, with: schedule)
+        }
+    }
+
+    /// Loads the series on screen, plus any other with a reminder that may need moving.
+    func refreshNascar() async {
+        await loadReminders()
+        for series in Series.allCases
+        where series == self.series || reminders.contains(where: { $0.hasPrefix(series.reminderPrefix) }) {
+            await loadNascar(series)
+        }
+    }
+
     func save(_ weekend: RaceWeekend) async {
         guard let server, downloading == nil else { return }
         downloading = (weekend.id, 0)
@@ -254,27 +311,35 @@ final class RaceStore {
 
     /// Turns a 15-minute warning for a session on or off.
     func toggleReminder(_ session: RaceSession, in weekend: RaceWeekend) async {
+        await toggleReminder("\(weekend.id)/\(session.id)", title: weekend.name,
+                             name: session.name, date: session.date)
+    }
+
+    func toggleReminder(_ id: String, session: NascarSchedule.Session, race: String) async {
+        await toggleReminder(id, title: race, name: session.name, date: session.date)
+    }
+
+    private func toggleReminder(_ id: String, title: String, name: String, date: Date) async {
         let center = UNUserNotificationCenter.current()
-        let id = "\(weekend.id)/\(session.id)"
         reminderProblem = nil
         if reminders.contains(id) {
             center.removePendingNotificationRequests(withIdentifiers: [id])
         } else if (try? await center.requestAuthorization(options: [.alert, .sound])) == true {
-            await schedule(id, session: session, in: weekend)
+            await schedule(id, title: title, name: name, date: date)
         } else {
             reminderProblem = "Turn on notifications for this app in iOS Settings to get reminders."
         }
         await loadReminders()
     }
 
-    private func schedule(_ id: String, session: RaceSession, in weekend: RaceWeekend) async {
-        let seconds = session.date.timeIntervalSinceNow - 15 * 60
+    private func schedule(_ id: String, title: String, name: String, date: Date) async {
+        let seconds = date.timeIntervalSinceNow - 15 * 60
         guard seconds > 0 else { return }
         let content = UNMutableNotificationContent()
-        content.title = weekend.name
-        content.body = "\(session.name) starts in 15 minutes."
+        content.title = title
+        content.body = "\(name) starts in 15 minutes."
         content.sound = .default
-        content.userInfo = ["start": session.date.timeIntervalSince1970]
+        content.userInfo = ["start": date.timeIntervalSince1970]
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
         try? await UNUserNotificationCenter.current()
             .add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
@@ -283,7 +348,7 @@ final class RaceStore {
     /// Moves or drops reminders when a fresh schedule disagrees with them.
     private func updateReminders() async {
         let center = UNUserNotificationCenter.current()
-        for request in await center.pendingNotificationRequests() {
+        for request in await center.pendingNotificationRequests() where !request.identifier.hasPrefix("nascar:") {
             let weekend = weekends.first { request.identifier.hasPrefix($0.id + "/") }
             let session = weekend.flatMap { found in
                 found.sessions.first { "\(found.id)/\($0.id)" == request.identifier }
@@ -292,7 +357,24 @@ final class RaceStore {
             if session?.hasPublishedTime == true, start == session?.date.timeIntervalSince1970 { continue }
             center.removePendingNotificationRequests(withIdentifiers: [request.identifier])
             if let weekend, let session, session.hasPublishedTime {
-                await schedule(request.identifier, session: session, in: weekend)
+                await schedule(request.identifier, title: weekend.name, name: session.name, date: session.date)
+            }
+        }
+        await loadReminders()
+    }
+
+    private func updateReminders(_ series: Series, with weekend: NascarSchedule) async {
+        let center = UNUserNotificationCenter.current()
+        let sessions = Dictionary(weekend.reminders(for: series).map { ($0.id, $0.session) },
+                                  uniquingKeysWith: { first, _ in first })
+        for request in await center.pendingNotificationRequests()
+        where request.identifier.hasPrefix(series.reminderPrefix) {
+            let session = sessions[request.identifier]
+            if let session, !session.cancelled,
+               request.content.userInfo["start"] as? Double == session.date.timeIntervalSince1970 { continue }
+            center.removePendingNotificationRequests(withIdentifiers: [request.identifier])
+            if let session, !session.cancelled {
+                await schedule(request.identifier, title: weekend.raceName, name: session.name, date: session.date)
             }
         }
         await loadReminders()
@@ -363,17 +445,35 @@ struct RaceDashboard: View {
         @Bindable var store = store
 
         TabView(selection: $store.tab) {
-            RaceTiming(store: store, openSettings: openSettings)
+            Group {
+                if store.series == .imsa {
+                    RaceTiming(store: store, openSettings: openSettings)
+                } else {
+                    NascarPlaceholder(title: "Timing", store: store, openSettings: openSettings)
+                }
+            }
                 .tabItem { Label("Timing", systemImage: "stopwatch") }
                 .tag(RaceStore.Tab.timing)
 
             if let weekend = store.carsWeekend {
-                RaceCars(weekend: weekend, archive: store.archive, store: store, openSettings: openSettings)
-                    .tabItem { Label("Cars", systemImage: "car") }
+                Group {
+                    if store.series == .imsa {
+                        RaceCars(weekend: weekend, archive: store.archive, store: store, openSettings: openSettings)
+                    } else {
+                        NascarPlaceholder(title: "Drivers", store: store, openSettings: openSettings)
+                    }
+                }
+                    .tabItem { Label(store.series == .imsa ? "Cars" : "Drivers", systemImage: "car") }
                     .tag(RaceStore.Tab.cars)
             }
 
-            RaceSchedule(weekends: store.weekends, store: store, openSettings: openSettings)
+            Group {
+                if store.series == .imsa {
+                    RaceSchedule(weekends: store.weekends, store: store, openSettings: openSettings)
+                } else {
+                    NascarScheduleScreen(store: store, openSettings: openSettings)
+                }
+            }
                 .tabItem { Label("Schedule", systemImage: "calendar") }
                 .tag(RaceStore.Tab.schedule)
         }
@@ -382,9 +482,18 @@ struct RaceDashboard: View {
             if scenePhase == .active { await store.refresh() }
         }
         .task { await store.loadReminders() }
+        // NASCAR is re-read each minute while shown, so live qualifying and time changes appear.
+        .task(id: "\(scenePhase == .active) \(store.series) \(store.server?.base.absoluteString ?? "")") {
+            guard scenePhase == .active else { return }
+            await store.refreshNascar()
+            while store.series != .imsa, !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                if !Task.isCancelled { await store.loadNascar(store.series) }
+            }
+        }
         // Live timing is only fetched while the app is on screen.
-        .task(id: "\(scenePhase == .active) \(store.server?.base.absoluteString ?? "")") {
-            while scenePhase == .active, store.server != nil, !Task.isCancelled {
+        .task(id: "\(scenePhase == .active) \(store.series) \(store.server?.base.absoluteString ?? "")") {
+            while scenePhase == .active, store.series == .imsa, store.server != nil, !Task.isCancelled {
                 await store.pollLive()
                 try? await Task.sleep(for: .seconds(10))
             }

@@ -264,13 +264,19 @@ struct RaceServer: Equatable {
         base = url
     }
 
-    func data(_ path: String) async throws -> Data {
-        var request = URLRequest(url: base.appending(path: "api/v1/series/weathertech/" + path))
+    func data(_ path: String, series: Series = .imsa) async throws -> Data {
+        let (data, status) = try await response(path, series: series)
+        guard status == 200 else { throw URLError(.badServerResponse) }
+        return data
+    }
+
+    /// The body and status, for answers such as "no race scheduled" that arrive as 404.
+    func response(_ path: String, series: Series) async throws -> (Data, Int) {
+        var request = URLRequest(url: base.appending(path: "api/v1/series/\(series.rawValue)/\(path)"))
         request.timeoutInterval = 15
         request.cachePolicy = .reloadIgnoringLocalCacheData
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-        return data
+        return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
     }
 
     /// Saved files are kept apart for each server address.

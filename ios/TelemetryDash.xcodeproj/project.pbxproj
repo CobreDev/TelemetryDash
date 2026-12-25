@@ -8,13 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		226DB815A466F510EA53F864 /* GuideAssets in Resources */ = {isa = PBXBuildFile; fileRef = 5D1A98089599486E4CCBDB8C /* GuideAssets */; };
-		66618E809BDEBE26DC33C923 /* TelemetryDashApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 990D77567A88865728479635 /* TelemetryDashApp.swift */; };
-		75326F93C07722B94B121F5A /* RaceBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 785D64C624DD0A9D4735988C /* RaceBrowser.swift */; };
-		9FB9F8A11989689BC554329E /* RaceComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62CB96CBDCFF94CB2FC734F4 /* RaceComponents.swift */; };
 		A22D8A4FF42AC3D67805DB3A /* daytona-weekend.json in Resources */ = {isa = PBXBuildFile; fileRef = 4F7FEBBFB04F9E60F5DCBDF8 /* daytona-weekend.json */; };
-		ABEA727A0C4B58A0DBD6308D /* RaceScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CBDF65D51410FBB3CA3B7E9 /* RaceScreens.swift */; };
-		AC15F490B7B932BD59333ADF /* WeekendTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F33DB88F2FF12900B345D7B /* WeekendTests.swift */; };
-		B55ED1D3C206E200BEDFF315 /* WeekendFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 474D6F3FDC26CDB27F2D287D /* WeekendFixtures.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -28,17 +22,24 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		3F33DB88F2FF12900B345D7B /* WeekendTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekendTests.swift; sourceTree = "<group>"; };
-		474D6F3FDC26CDB27F2D287D /* WeekendFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekendFixtures.swift; sourceTree = "<group>"; };
 		4F7FEBBFB04F9E60F5DCBDF8 /* daytona-weekend.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "daytona-weekend.json"; sourceTree = "<group>"; };
-		5CBDF65D51410FBB3CA3B7E9 /* RaceScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RaceScreens.swift; sourceTree = "<group>"; };
 		5D1A98089599486E4CCBDB8C /* GuideAssets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = GuideAssets; sourceTree = SOURCE_ROOT; };
-		62CB96CBDCFF94CB2FC734F4 /* RaceComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RaceComponents.swift; sourceTree = "<group>"; };
-		785D64C624DD0A9D4735988C /* RaceBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RaceBrowser.swift; sourceTree = "<group>"; };
 		93C26E7AB11A315BF72F45D6 /* TelemetryDashTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TelemetryDashTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		990D77567A88865728479635 /* TelemetryDashApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TelemetryDashApp.swift; sourceTree = "<group>"; };
 		BE9A8C3241D08B69924C5A92 /* TelemetryDash.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TelemetryDash.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		0F0F21E530DE00CB007C7B2C /* TelemetryDash */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TelemetryDash;
+			sourceTree = "<group>";
+		};
+		0F0F21EC30DE00CF007C7B2C /* TelemetryDashTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TelemetryDashTests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXGroup section */
 		1B464F5EEB5F995F5CCB1934 /* Products */ = {
@@ -48,26 +49,6 @@
 				93C26E7AB11A315BF72F45D6 /* TelemetryDashTests.xctest */,
 			);
 			name = Products;
-			sourceTree = "<group>";
-		};
-		605576771BB4BE8E3AD2A8B8 /* TelemetryDash */ = {
-			isa = PBXGroup;
-			children = (
-				785D64C624DD0A9D4735988C /* RaceBrowser.swift */,
-				62CB96CBDCFF94CB2FC734F4 /* RaceComponents.swift */,
-				5CBDF65D51410FBB3CA3B7E9 /* RaceScreens.swift */,
-				990D77567A88865728479635 /* TelemetryDashApp.swift */,
-				474D6F3FDC26CDB27F2D287D /* WeekendFixtures.swift */,
-			);
-			path = TelemetryDash;
-			sourceTree = "<group>";
-		};
-		B233D761B37D80FE658DA8D8 /* TelemetryDashTests */ = {
-			isa = PBXGroup;
-			children = (
-				3F33DB88F2FF12900B345D7B /* WeekendTests.swift */,
-			);
-			path = TelemetryDashTests;
 			sourceTree = "<group>";
 		};
 		CBDF1DBCF3E97240405C28CF /* imsa */ = {
@@ -84,8 +65,8 @@
 			children = (
 				5D1A98089599486E4CCBDB8C /* GuideAssets */,
 				CBDF1DBCF3E97240405C28CF /* imsa */,
-				605576771BB4BE8E3AD2A8B8 /* TelemetryDash */,
-				B233D761B37D80FE658DA8D8 /* TelemetryDashTests */,
+				0F0F21E530DE00CB007C7B2C /* TelemetryDash */,
+				0F0F21EC30DE00CF007C7B2C /* TelemetryDashTests */,
 				1B464F5EEB5F995F5CCB1934 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -103,6 +84,9 @@
 			);
 			dependencies = (
 				7877B125BC9ED7A7101D93C9 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				0F0F21EC30DE00CF007C7B2C /* TelemetryDashTests */,
 			);
 			name = TelemetryDashTests;
 			packageProductDependencies = (
@@ -122,6 +106,9 @@
 			);
 			dependencies = (
 			);
+			fileSystemSynchronizedGroups = (
+				0F0F21E530DE00CB007C7B2C /* TelemetryDash */,
+			);
 			name = TelemetryDash;
 			packageProductDependencies = (
 			);
@@ -137,8 +124,6 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1600;
-				TargetAttributes = {
-				};
 			};
 			buildConfigurationList = 0BC66C05784C7EE208CD7C1A /* Build configuration list for PBXProject "TelemetryDash" */;
 			developmentRegion = en;
@@ -177,7 +162,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				AC15F490B7B932BD59333ADF /* WeekendTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -185,11 +169,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				75326F93C07722B94B121F5A /* RaceBrowser.swift in Sources */,
-				9FB9F8A11989689BC554329E /* RaceComponents.swift in Sources */,
-				ABEA727A0C4B58A0DBD6308D /* RaceScreens.swift in Sources */,
-				66618E809BDEBE26DC33C923 /* TelemetryDashApp.swift in Sources */,
-				B55ED1D3C206E200BEDFF315 /* WeekendFixtures.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

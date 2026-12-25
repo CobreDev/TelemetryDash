@@ -37,6 +37,7 @@ struct RacePaneLayout: Equatable {
 
 struct RaceBrowser<Item: Hashable, Primary: View, Detail: View>: View {
     let title: String
+    @Binding var series: Series
     @Binding var path: [Item]
     let openSettings: () -> Void
     @ViewBuilder let primary: (RacePaneLayout.Mode, @escaping (Item) -> Void) -> Primary
@@ -140,6 +141,19 @@ struct RaceBrowser<Item: Hashable, Primary: View, Detail: View>: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Menu {
+                        Picker("Series", selection: $series) {
+                            ForEach(Series.allCases, id: \.self) { Text($0.title).tag($0) }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(series.title).font(.headline).fixedSize()
+                            Image(systemName: "chevron.up.chevron.down").font(.caption2.bold())
+                        }
+                    }
+                    .accessibilityLabel("Series, \(series.title)")
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Button("Settings", systemImage: "slider.horizontal.3", action: openSettings)
                 }
