@@ -1,6 +1,6 @@
 # Race features plan
 
-Status: proposed 2026-12-24, waiting for approval.
+Status: approved 2026-12-24. Phase 0 and Phase 1 in progress. ntfy is included, with the Phase 2 alerts.
 
 Left out on purpose: packing list, ticket wallet, TV delay sync, friends (pick'em, shared pins) and
 Apple Watch.
@@ -18,7 +18,7 @@ The app is signed for the phone with a FlareStore distribution certificate (prof
   Screen updates need a second signed piece (an extension), which may not work under it. Test first.
 - No push key is available, so the server can't send Apple notifications to a closed app. While IMSA
   Radio is playing the app stays running and can alert and update by itself. Alerts with the app
-  closed would need a separate push app such as ntfy (free), pending a decision.
+  closed go through the free ntfy app, via ntfy.sh.
 - No CarPlay permission: only the standard radio controls on the car screen. A full CarPlay app is
   out.
 - Apple can revoke reseller certificates without warning. Backups: an Xcode install with the free
@@ -36,6 +36,21 @@ A feature with no reliable source is reported and dropped or reduced, never fill
 - NASCAR full-season schedule, and a usable IndyCar timing feed.
 - Sign a tiny test widget and Lock Screen activity with FlareStore and confirm both run on the phone.
 - The phone reaches the server over cellular, away from home.
+
+### Phase 0 results (2026-12-24)
+
+| Check | Result |
+| --- | --- |
+| Scanner frequencies | No current per-car list. Sheet is limited to published race control and track FM |
+| Daytona venue map | 2026 official PDF exists, 2027 not yet. Keep it on the phone only, never in the repo or image |
+| Fan schedule | Provisional and conflicting. Recheck mid-January |
+| Weather | Open-Meteo (free, non-commercial, credit required). Radar: RainViewer (personal use) |
+| Track temperature | No source. Dropped |
+| Where to watch, Rolex 24 | NBC, NBCSN and Peacock, announced by IMSA |
+| NASCAR 2027 schedule | Available from NASCAR's `cacher/2027/race_list_basic.json` |
+| IndyCar timing | Only unofficial and undocumented. Fragile |
+| IMSA recordings for stint checks | None on the Mac |
+| Widgets with FlareStore | Test app signs and installs; on-screen result pending |
 
 ## Phase 1: before the Roar (Sonnet 5.6 Medium)
 
