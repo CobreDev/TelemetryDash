@@ -15,8 +15,8 @@ type Recording = ImsaRecordedRace & {
   source: { paths: string[]; from: number };
 };
 
-/** `at` is the newest file change; `boardAt` the leaderboard's, absent from older recordings. */
-export type Frame = { at: number; boardAt?: number; results: FeedResults; session: FeedSession | null };
+/** `at` is the newest file change; `boardAt` and `sessionAt` each file's, absent from older recordings. */
+export type Frame = { at: number; boardAt?: number; sessionAt?: number; results: FeedResults; session: FeedSession | null };
 
 /** A session's recordings share this name; each server run adds its own timestamp. */
 export const recordingName = (results: FeedResults) =>
