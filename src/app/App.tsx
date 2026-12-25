@@ -131,7 +131,7 @@ function Dashboard({ status, bodySwitch }: { status: LiveState; bodySwitch: Reac
           </nav>
           <div className="topbar-right">{bodySwitch}</div>
         </div>
-        <RaceHeader seriesId={seriesId} card={card} cardError={cardError} live={status.live} stale={status.stale} />
+        <RaceHeader seriesId={seriesId} card={card} cardError={cardError} live={status.live} stale={status.stale} age={status.age} />
         <nav className="tabs" aria-label="Views">
           {TABS.map((t) => (
             <button key={t.id} className={t.id === tab ? 'active' : undefined} aria-current={t.id === tab ? 'page' : undefined} onClick={() => chooseTab(t.id)}>

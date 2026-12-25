@@ -35,6 +35,10 @@ ink on warm paper, sections separated by a single rule instead of boxes, sentenc
 figures, one system font, light and dark following the system setting. Color beyond ink and paper
 is this product's identity and status colors below, which Hairline leaves to the product.
 
+Timing views take a **pit wall** direction on top of it: a broadcast timing tower with one strong
+race header, very large numerals, class color as structure, and little boxing. See
+[Pit wall](#pit-wall-timing-views). Navigation and controls stay as they are.
+
 ### Color
 
 Hairline tokens (`src/tokens/tokens.ts`, checked by `tokens.test.ts`):
@@ -77,10 +81,14 @@ Regular, 550–849 Bold, 850 and up Black), so nothing is synthesized. The fonts
 | Race name in the bar | 19 / 700 |
 | Headline figures (Chase summary) | 30 / 650, tabular (22 on phones) |
 | Body, table cells | 15, tables 14 |
-| Driver name | first name in `text-secondary`, last name 600 |
+| Driver name (outside the timing tower) | first name in `text-secondary`, last name 600 |
+| Scoreboard: time or laps left | 56–96 (IMSA), 72 (NASCAR) / 900, tabular |
+| Tower: position, gap | 24 / 900, 18 / 700, tabular |
 | Labels, notes | 13 / 500 |
 | Table headers, chart axes, legends | 12 / 500, `text-muted` |
 
+- The timing tower and scoreboards are set in Stainless on every view, IMSA's included (the rest of
+  the IMSA view keeps its webfont).
 - Sentence case everywhere, including table headers and names. No uppercase labels, no italics.
 - Every number that lines up with another uses tabular numerals.
 
@@ -99,8 +107,8 @@ shadow is on tooltips.
   to two lines, never a mix. Narrow cards (Chase, crew averages) show last names only.
 - **Car numbers:** each team's number art (NASCAR's badge images, proxied and cached weekly), 30 px
   tall with a thin halo (dark in light mode, light in dark mode) so artwork in the page's color reads. The manufacturer logo (public-domain files in
-  `public/makes`) sits in its own column on the running order; Ram, which has no public-domain mark
-  that fits, shows its name.
+  `public/makes`) sits beside the first name on the running order; Ram, which has no public-domain
+  mark that fits, shows its name.
 - **Rows:** a single header rule and light row rules, no zebra stripes; Chase drivers get the
   tint; hover and picked rows use `surface-2`; out or unranked cars sit at the bottom at 55% opacity.
 - **Markers:** (R) rookie and (i) points-ineligible print after the last name and are explained in
@@ -111,7 +119,7 @@ shadow is on tooltips.
 ### Loading
 
 No layout shift on a fresh load (measured 0). Series profiles ship in the bundle, so the bar has
-its colors on the first paint. The header holds 76 px, the track logo has a fixed 120 × 52 slot,
+its colors on the first paint. The header holds 120 px (210 px on phones), the track logo has a fixed 120 × 52 slot,
 car badges reserve their box, and images fade in over 0.25 s (off with reduced motion).
 
 ## Layout
@@ -119,32 +127,37 @@ car badges reserve their box, and images fade in over 0.25 s (off with reduced m
 ### Top bar
 
 ```
-CUP SERIES  O'REILLY…  CRAFTSMAN…                       [ NASCAR ▾ ]
-[track logo]  BANK OF AMERICA 400  Concord, NC          [usa]
-              ⚑ STAGE 2         54 | 85                 (● Live)
-                133 To Go     134 | 267
-              ▬▬▬▬▬▬ lap bar ▬▬▬▬▬▬
+CUP SERIES  O'REILLY…  CRAFTSMAN…                                [ NASCAR ▾ ]
+[track logo]  BANK OF AMERICA 400   [ Green flag      Stage 2 · 54|85 ]  [usa]
+              Concord, NC             133 laps to go      Lap 134|267    (● Live)
+                                                                        Updated 4s ago
+▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬ lap bar ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬
 Overview  Pace  Pit road  Strategy  Fuel  Compare  Chase
 ════════ series stripes ════════
 ```
 
-| Situation | Line 1 | Line 2 |
-| --- | --- | --- |
-| Running | **Stage N** · lap in stage \| stage length | *X* To Go · lap \| total |
-| Under 10 laps left in the stage | **Stage N** · *X* To Go | |
-| Stage just ended | **Stage N** · Complete | |
-| Finished | **Final** · lap \| total | |
-| Practice / qualifying | **Session** · *N* laps | |
-| Upcoming | **Day, Mon D** · time ET | *N* laps · *M* mi, then stage lengths |
+On phones the scoreboard takes its own row under the race name.
 
-- **Flag icon:** the current flag (not the last completed lap's); the stage-end flag on the lap a
-  stage ends.
+| Situation | Band | Large number |
+| --- | --- | --- |
+| Running | flag · **Stage N** · lap in stage \| stage length | laps to go, with lap \| total |
+| Under 10 laps left in the stage | flag · **Stage N** · *X* To Go | laps to go |
+| Stage just ended | flag · **Stage N** · Complete | laps to go |
+| Last lap done | Checkered flag | laps run |
+| Finished | **Final** | none |
+| Practice / qualifying | flag · session | laps run |
+| Out of date | **Out of date** · last flag, amber hatching | as last known |
+| Upcoming | no band: **Day, Mon D** · time ET, then *N* laps · *M* mi and stage lengths | |
+
+- **Flag band:** filled with the current flag's color (not the last completed lap's) and always
+  naming the flag; checkered strips at the ends for checkered and stage-end flags.
 - **Lap bar:** completed laps in their flag color, notches at stage ends; hidden for practice and
   upcoming races.
 - **TV network** logo on a white tile (public-domain logos from Wikimedia Commons; unknown
   networks fall back to text).
-- **Badge:** Live (pulsing dot; amber if the server hasn't reached NASCAR for 30 s), Final,
-  or Upcoming.
+- **Badge:** Live (pulsing dot; amber **Out of date** if the server hasn't reached NASCAR for 30 s,
+  or the browser can't reach the server), Final, or Upcoming. Under Live: how long since anything
+  shown last changed.
 - **Times** are US Eastern, labelled "ET", in the browser's 12- or 24-hour style.
 
 ### Overview
@@ -152,8 +165,9 @@ Overview  Pace  Pit road  Strategy  Fuel  Compare  Chase
 - **During a race:** Running order on the left; on the right, a 420 px column with Race control,
   Penalties and Live Chase standings. The column sits in the same spot live and off-week, and the
   cards are centered.
-- **Running order:** Pos, make, Car, Driver, Last lap, To leader, To next, Since pit, Est. fuel,
-  10-lap avg. Live tags: **Pit** on pit road, **DVP** (red) on the damaged vehicle clock. In
+- **Running order:** a [timing tower](#pit-wall-timing-views): Pos, Car, Driver (make and first
+  name over the last name), To leader, To next, Last lap, Since pit, Est. fuel, 10-lap avg. Gap
+  sits beside the driver so a phone shows it without scrolling; the rest scroll in the card. Live tags: **Pit** on pit road, **DVP** (red) on the damaged vehicle clock. In
   practice and qualifying it becomes **Practice timing**, ranked by best lap. A finished race's is
   titled **Results**.
 - **Race control:** NASCAR's lap notes plus flag changes, newest first, car numbers in bold. The
@@ -191,6 +205,25 @@ Overview  Pace  Pit road  Strategy  Fuel  Compare  Chase
 | **Fuel** | Est. fuel gauge, laps left, and whether each car reaches the finish or stage end, or is short. |
 | **Compare** | Lap times for up to six drivers (top three by default), last 20, last 50 or all laps, and a summary table. Green-flag laps only; cautions shaded; faster plots lower. |
 | **Chase** | The whole Chase for the series, from the schedule's playoff races (Cup 10, O'Reilly 9, Trucks 7), live and off-week: summary tiles, full standings (gap to the leader and to the next driver, Chase and season stats; click a row to chart it), points after each race, and each driver's finish in every race (the live race shows the running position). |
+
+## Pit wall timing views
+
+The NASCAR running order and IMSA's Timing view. Both stay real tables: column headers, the driver
+or car as the row header.
+
+- **Rows:** two lines, with a large position and gap.
+- **Number plates:** one size in one slot. IMSA: the number in white on the class color. NASCAR:
+  the team's number art.
+- **IMSA header:** a flag band (Live, Out of date or Finished, and the flag's name) over the time
+  left, very large; then elapsed time and data age. Finished shows the time run. Out of date is
+  amber hatched, with the clock muted and "left at last update".
+- **IMSA class color:** an edge down the left of every row, with the class also named in text.
+- **IMSA "All":** a section per class, in class order (GTP, LMP2, GTD PRO, GTD), headed by the class
+  name and its leader. Overall position stays in its column (on phones, "P7 overall" under the
+  driver). A class filter shows one list with no section header.
+- **Favorites (IMSA):** lifted above the sections on their own surface, ruled above and below.
+- **Phones (IMSA):** star, position, plate and driver, and the gap over the last lap. The other
+  columns are in the car's details; favorites also show ahead, behind and time in car.
 
 ## Numbers
 

@@ -19,6 +19,8 @@
   --checkered: repeating-conic-gradient(#000 0 25%, #fff 0 50%);
   --stage-checkered: repeating-conic-gradient(var(--flag-green) 0 25%, #fff 0 50%);
   --live: var(--flag-red);
+  /* The timing tower and scoreboard are set in Stainless on every view. */
+  --font-tower: 'Stainless', system-ui, sans-serif;
   /* Chase drivers: a faint yellow tint on their rows. */
   --row-highlight: rgba(255, 209, 0, 0.09);
 }
@@ -72,28 +74,73 @@ button { font: inherit; color: inherit; }
 }
 .body-switch select option { color: #161614; background: #fff; }
 
-/* Race header: [track logo] race name and location / status block / lap bar. Held at a fixed
-   height while data loads so the page below doesn't jump. */
-.race-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; min-height: 76px; }
-.race-summary { display: flex; align-items: center; gap: 14px; }
+/* Race header: [track logo] race name and location, the scoreboard, TV and data age, then the
+   lap bar across. Held at a fixed height while data loads so the page below doesn't jump. */
+.race-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; min-height: 120px; }
+.race-meta.is-scoreboard {
+  display: grid; grid-template-columns: minmax(0, auto) minmax(300px, 520px) auto; justify-content: start;
+  align-content: center; gap: 8px 28px;
+}
+.is-scoreboard .lap-bar { grid-column: 1 / -1; height: 6px; }
+.is-scoreboard .race-badges { grid-column: -2; grid-row: 1; }
+.race-summary { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .track-logo { display: block; flex: none; width: 120px; height: 52px; object-fit: contain; }
 .track-logo.on-tile { background: #fff; border-radius: 6px; padding: 4px 6px; }
 .race-info { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .race-title { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; }
 .race-name { font-size: 19px; font-weight: 700; letter-spacing: -0.015em; }
 .race-location { font-size: 13px; color: var(--bar-muted, var(--text-secondary)); }
-.race-progress { display: grid; row-gap: 8px; align-self: flex-start; }
+.race-age { font-size: 12px; color: var(--bar-muted, var(--text-secondary)); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-/* Status block, with a flag icon for track status. */
+/* Scoreboard: flag band over the laps to go. */
+.scoreboard { min-width: 0; font-variant-numeric: tabular-nums; }
+.scoreboard .score-clock { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin: 4px 0 0; }
+.scoreboard .score-clock b { font-size: 72px; font-weight: 900; line-height: 1; letter-spacing: -0.02em; }
+.score-unit { font-size: 17px; font-weight: 700; }
+.score-lap { margin-left: auto; font-size: 17px; font-weight: 700; }
+.race-status-sep { margin: 0 3px; opacity: 0.6; }
+
+/* The flag band, shared with IMSA. The flag is always named in it, so color is never alone. */
+.flag-band {
+  --band: var(--surface-2); --band-ink: var(--text-primary);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 16px;
+  padding: 4px 10px; background: var(--band); color: var(--band-ink);
+  /* Keeps a red or green band apart from a bar of the same color. */
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+}
+.flag-band strong { display: inline-flex; align-items: center; gap: 7px; font-weight: 900; }
+.flag-band span { font-weight: 700; }
+.flag-band[data-flag="green"] { --band: var(--flag-green); --band-ink: #000; }
+.flag-band[data-flag="yellow"] { --band: var(--flag-yellow); --band-ink: #000; }
+.flag-band[data-flag="red"] { --band: #c80023; --band-ink: #fff; }
+.flag-band[data-flag="white"] { --band: #fff; --band-ink: #000; box-shadow: inset 0 0 0 1px #000; }
+/* Checkered and stage ends: a checkered strip at each end of a white band. */
+.flag-band[data-flag="checkered"], .flag-band[data-flag^="stage-"] {
+  --check: #000; --band-ink: #000; padding-inline: 34px; box-shadow: inset 0 0 0 1px #000;
+  background:
+    repeating-conic-gradient(var(--check) 0 25%, #fff 0 50%) left / 12px 12px,
+    #fff;
+  background-repeat: repeat-y, repeat;
+  background-size: 24px 12px, auto;
+}
+.flag-band[data-flag="checkered"]::after, .flag-band[data-flag^="stage-"]::after {
+  content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 24px;
+  background: repeating-conic-gradient(var(--check) 0 25%, #fff 0 50%) 0 0 / 12px 12px;
+}
+.flag-band[data-flag="checkered"], .flag-band[data-flag^="stage-"] { position: relative; }
+.flag-band[data-flag="stage-green"] { --check: #17773a; }
+.flag-band[data-flag="stage-yellow"] { --check: #b89400; }
+/* Out of date: amber hatching, whatever the last flag was. */
+.flag-band[data-flag="stale"] { --band-ink: #1c1300; background: repeating-linear-gradient(135deg, #f0bc48 0 10px, #e0a52a 10px 20px); }
+.flag-band i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+
+/* Upcoming: start time, length and stages where the scoreboard goes. */
 .race-status { display: flex; align-items: center; gap: 10px; }
-.race-status-flag-wrap { display: flex; color: var(--bar-muted, var(--text-muted)); }
-.race-status-flag { display: block; width: 24px; height: 24px; }
 .race-status-lines { display: grid; grid-template-columns: auto auto; column-gap: 24px; row-gap: 2px; }
 .race-status-line { display: contents; }
 .race-status-label { font-size: 13px; }
 .race-status-value { text-align: right; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .is-primary .race-status-label { font-size: 15px; font-weight: 700; }
-.race-status-sep { margin: 0 3px; color: var(--bar-muted, var(--text-muted)); }
 .race-status-value.upcoming-value { font-variant-numeric: normal; }
 
 .lap-bar { position: relative; height: 4px; border-radius: 2px; overflow: hidden; background: rgba(255, 255, 255, 0.18); }
@@ -185,6 +232,25 @@ button { font: inherit; color: inherit; }
 .dash-table td.change-down { color: var(--danger); }
 .dash-table td.change-same { color: var(--text-muted); }
 
+/* The running order as a timing tower: two-line rows, large position and gap. */
+.dash-table.tower { font-family: var(--font-tower); }
+.dash-table.tower td, .dash-table.tower tbody th { height: 52px; }
+.dash-table.tower tbody th { padding: 4px 10px; border-bottom: 1px solid var(--grid); font-size: 14px; font-weight: 400; color: var(--text-primary); }
+.dash-table.tower tbody tr:last-child th { border-bottom: none; }
+.dash-table.tower .tower-pos { text-align: center; }
+.dash-table.tower td.tower-pos { min-width: 36px; font-size: 24px; font-weight: 900; }
+.dash-table.tower .tower-gap { font-size: 18px; font-weight: 700; }
+.dash-table.tower tbody tr.is-highlight th { background-image: linear-gradient(var(--row-highlight), var(--row-highlight)); }
+.dash-table.tower tr.is-excluded th { opacity: 0.55; }
+.tower-name { white-space: nowrap; }
+.tower-sub { display: flex; align-items: center; gap: 5px; font-size: 13px; line-height: 1.25; color: var(--text-secondary); }
+.tower-sub .make-logo { margin: 0; width: 20px; height: 13px; }
+.dash-table .tower-sub .tag { margin-left: 0; }
+.tower-last { display: block; font-size: 17px; font-weight: 700; line-height: 1.2; }
+/* One plate slot per car, so art of any shape lines up. */
+.tower .car-badge { width: 44px; height: 32px; margin-inline: auto; object-fit: contain; }
+.tower .car-text { display: block; min-width: 44px; text-align: center; }
+
 /* Team number art is 78x70, with a thin halo (dark on paper, light at night) so artwork in
    the page's own color still reads. */
 .car-badge {
@@ -192,7 +258,6 @@ button { font: inherit; color: inherit; }
   filter: drop-shadow(0 0 0.75px var(--badge-halo));
 }
 .dash-table .car { font-size: 17px; font-weight: 700; }
-.dash-table .make { width: 26px; padding-right: 0; }
 .make-logo { display: block; width: 24px; height: 16px; margin: 0 auto; object-fit: contain; }
 /* A make without a usable logo (Ram) shows its name. */
 .make-name { display: block; text-align: center; font-size: 11px; font-weight: 700; color: var(--text-secondary); }
@@ -375,6 +440,13 @@ span.legend-chip { background: transparent; color: var(--text-muted); }
   .fade-img { transition: none; }
   .live-chip i { animation: none; }
 }
+@media (max-width: 720px) {
+  .race-meta { min-height: 210px; }
+  .race-meta.is-scoreboard { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; }
+  .is-scoreboard .scoreboard { grid-column: 1 / -1; grid-row: 2; }
+  .is-scoreboard .track-logo { width: 64px; }
+  .is-scoreboard .race-name { font-size: 17px; }
+}
 @media (max-width: 640px) {
   main { padding: 0 16px 32px; }
   .topbar { padding: 10px 16px 8px; }
@@ -385,5 +457,5 @@ span.legend-chip { background: transparent; color: var(--text-muted); }
   .figures dd:not(.figure) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 @media (max-width: 480px) {
-  .dash-table th, .dash-table td { padding-left: 5px; padding-right: 5px; }
+  .dash-table th, .dash-table td, .dash-table.tower tbody th { padding-left: 5px; padding-right: 5px; }
 }

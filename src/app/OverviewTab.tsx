@@ -5,7 +5,6 @@ import { PenaltiesCard } from './PenaltiesCard';
 import { RaceControlCard } from './RaceControlCard';
 import { DataError } from './NoLive';
 import { useSeriesApi } from './useApi';
-import { useUniformNameWrap } from './useUniformNameWrap';
 import { LastRaceMini, ResultsCard, ScheduleCard } from './WeekendCards';
 import { QualifyingCard } from './QualifyingCard';
 import { WeatherCard } from './WeatherCard';
@@ -17,7 +16,6 @@ import { WeatherCard } from './WeatherCard';
 export function OverviewTab({ seriesId, showNextRace, final }: { seriesId: string; showNextRace?: boolean; final?: boolean }) {
   const { data: view, error } = useSeriesApi(api.overview, seriesId);
   const practice = view?.mode === 'practice';
-  const { tableRef, wrapped } = useUniformNameWrap([view]);
   // Qualifying for the next race (live, final, or a rulebook lineup); 404 means none yet.
   const { data: qualifying } = useSeriesApi(api.qualifying, seriesId);
 
@@ -66,17 +64,16 @@ export function OverviewTab({ seriesId, showNextRace, final }: { seriesId: strin
           {error != null && <DataError error={error} />}
           {view && (
             <>
-              <div className="table-scroll">
-                <table ref={tableRef} className={`dash-table${wrapped ? ' names-wrapped' : ''}`}>
+              <div className="table-scroll" tabIndex={0} role="region" aria-label={final ? 'Results' : practice ? 'Practice timing' : 'Running order'}>
+                <table className="dash-table tower">
                   <thead>
                     <tr>
-                      <th className="shrink" title="Position">{view.columns.pos}</th>
-                      <th className="shrink make" aria-label="Manufacturer" />
+                      <th className="shrink tower-pos" title="Position">{view.columns.pos}</th>
                       <th className="shrink">{view.columns.car}</th>
                       <th className="left">{view.columns.name}</th>
-                      <th className="shrink">{view.columns.lastLap}</th>
                       <th className="shrink">{view.columns.gap}</th>
                       <th className="shrink" title="Gap to the car ahead">{view.columns.interval}</th>
+                      <th className="shrink">{view.columns.lastLap}</th>
                       <th className="shrink" title="Laps since last pit stop">{view.columns.pit}</th>
                       {!practice && <th className="shrink" title="Modeled, see note below">{view.columns.fuel}</th>}
                       {!practice && <th className="shrink" title="Average lap time over the last 10 laps">{view.columns.avgLap}</th>}
@@ -88,34 +85,34 @@ export function OverviewTab({ seriesId, showNextRace, final }: { seriesId: strin
                         key={r.carNumber}
                         className={[r.isLeader && 'is-leader', r.out && 'is-excluded', r.highlight && 'is-highlight'].filter(Boolean).join(' ') || undefined}
                       >
-                        <td className="num">{r.position}</td>
-                        <td className="make">
-                          {r.make?.logo && <img className="make-logo" src={r.make.logo} alt={r.make.name} title={r.make.name} />}
-                          {r.make && !r.make.logo && <span className="make-name">{r.make.name}</span>}
-                        </td>
+                        <td className="num tower-pos">{r.position}</td>
                         <td className="car">
                           <CarNumber number={r.carNumber} badge={r.carBadge} />
                         </td>
-                        <td className="left">
-                          <span className="dash-first">{r.firstName}</span>
-                          <span className="dash-last">
+                        <th scope="row" className="left tower-name">
+                          <span className="tower-sub">
+                            {r.make?.logo && <img className="make-logo" src={r.make.logo} alt={r.make.name} title={r.make.name} />}
+                            {r.make && !r.make.logo && <span className="make-name">{r.make.name}</span>}
+                            {r.firstName}
+                            {r.pit && (
+                              <span className="tag" title="On pit road">
+                                Pit
+                              </span>
+                            )}
+                            {r.dvp && (
+                              <span className="tag is-alert" title="On the damaged vehicle policy clock">
+                                DVP
+                              </span>
+                            )}
+                          </span>{' '}
+                          <span className="tower-last">
                             {r.lastName}
                             {r.markers.length > 0 && <span className="dash-marker"> {r.markers.join(' ')}</span>}
                           </span>
-                          {r.pit && (
-                            <span className="tag" title="On pit road">
-                              Pit
-                            </span>
-                          )}
-                          {r.dvp && (
-                            <span className="tag is-alert" title="On the damaged vehicle policy clock">
-                              DVP
-                            </span>
-                          )}
-                        </td>
-                        <td className="num">{r.lastLap}</td>
-                        <td className="num">{r.gapToLeader}</td>
+                        </th>
+                        <td className="num tower-gap">{r.gapToLeader}</td>
                         <td className="num">{r.interval}</td>
+                        <td className="num">{r.lastLap}</td>
                         <td className="num">{r.lapsSincePit}</td>
                         {!practice && <td className="num">{r.fuel}</td>}
                         {!practice && <td className="num">{r.avgLap}</td>}

@@ -152,27 +152,16 @@
   font-weight: 700;
 }
 
-.imsa-status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px 12px;
-  padding: 8px 0;
-  margin-bottom: 12px;
-  border-block: 1px solid var(--border);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-.imsa-live-chip, .imsa-flag { border-radius: 999px; padding: 3px 9px; font-weight: 750; }
-.imsa-live-chip { background: var(--surface-2); }
-.imsa-status.live .imsa-live-chip { background: var(--imsa-red); color: white; }
-.imsa-status.stale .imsa-live-chip { background: #f0bc48; color: #1c1300; }
-.imsa-flag[data-flag*="green"] { background: #196939; color: white; }
-.imsa-flag[data-flag*="yellow"] { background: #f0bc48; color: #1c1300; }
-.imsa-flag[data-flag*="red"] { background: #a5172b; color: white; }
-.imsa-flag[data-flag*="check"] { background: var(--text-primary); color: var(--bg); }
-.imsa-remaining { margin-left: auto; }
-.imsa-remaining b { font-size: 15px; }
+/* Scoreboard: a flag-colored band over the time left. Stainless, whatever the IMSA view's font. */
+.imsa-scoreboard { margin-bottom: 12px; border-bottom: 3px solid var(--text-primary); font-family: var(--font-tower); font-variant-numeric: tabular-nums; }
+.imsa-scoreboard .flag-band { font-size: 15px; }
+.imsa-scoreboard .score-clock { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 2px 16px; padding: 8px 0; }
+.imsa-scoreboard .score-clock p { margin: 0; }
+.imsa-scoreboard .score-clock b { font-size: clamp(56px, 12vw, 96px); font-weight: 900; line-height: .95; letter-spacing: -.02em; }
+.imsa-scoreboard .score-unit { font-size: 17px; font-weight: 700; }
+.imsa-scoreboard .score-meta { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 13px; color: var(--text-secondary); }
+.imsa-scoreboard.stale .score-clock b { color: var(--text-muted); }
+.imsa-scoreboard.stale .score-unit { display: block; }
 
 .imsa-scroll { max-width: 100%; overflow-x: auto; }
 .imsa-timing { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
@@ -181,7 +170,25 @@
 .imsa-timing thead th { color: var(--text-secondary); font-size: 12px; white-space: nowrap; }
 .imsa-timing td { white-space: nowrap; }
 .imsa-timing td small { display: block; }
+.imsa-live-table { font-family: var(--font-tower); }
 .imsa-live-table .imsa-favorite-cell { width: 40px; padding: 0; }
+.imsa-live-table th.imsa-car-cell { width: 100%; max-width: 0; min-width: 190px; font-weight: 400; }
+.imsa-row > :first-child { box-shadow: inset 5px 0 0 var(--class, var(--border)); }
+.imsa-row > td.imsa-favorite-cell { padding-left: 5px; }
+.imsa-live-table .imsa-pos { font-size: 24px; font-weight: 900; text-align: center; }
+.imsa-live-table .imsa-gap { font-size: 18px; font-weight: 700; text-align: right; }
+.imsa-live-table .imsa-gap small { font-size: 12px; font-weight: 400; }
+.imsa-live-table .imsa-col-gap { text-align: right; }
+.imsa-live-table .imsa-col-pos { text-align: center; }
+.imsa-class-head th { padding: 18px 0 0; border-bottom: 3px solid var(--class, var(--border)); font-weight: 400; }
+.imsa-class-head th span { display: inline-block; vertical-align: bottom; }
+.imsa-class-name { padding: 3px 12px; background: var(--class, #49494c); color: #fff; font-size: 15px; font-weight: 900; }
+.imsa-class-leader { padding: 3px 10px; font-size: 13px; color: var(--text-secondary); }
+.imsa-class-leader b { color: var(--text-primary); }
+/* Favorites are lifted off the tower: their own surface, ruled above and below. */
+.imsa-pinned { background: var(--surface-1); }
+.imsa-pinned-head th { padding-block: 5px; border-top: 3px solid var(--text-primary); font-size: 13px; font-weight: 900; }
+.imsa-pinned tr:last-child > * { border-bottom: 3px solid var(--text-primary); }
 .imsa-entry-button {
   display: flex;
   align-items: center;
@@ -197,26 +204,28 @@
 .imsa-entry-button:hover strong, .imsa-entries button:hover strong { text-decoration: underline; text-underline-offset: 3px; }
 .imsa-car-identity { display: block; min-width: 0; }
 .imsa-car-identity strong, .imsa-car-identity small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imsa-car-identity .tag { margin-right: 5px; border-color: currentColor; color: var(--text-primary); }
+.imsa-live-table .imsa-car-identity strong { font-size: 17px; font-weight: 700; }
 .imsa-number {
   flex: none;
-  min-width: 34px;
-  box-sizing: border-box;
-  padding: 4px 5px;
-  border-radius: 5px;
-  background: #49494c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 46px;
+  height: 30px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--class, #49494c);
   color: white;
-  font-size: 13px;
-  font-weight: 800;
-  line-height: 1.2;
-  letter-spacing: -.03em;
-  text-align: center;
+  font-family: var(--font-tower);
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 .imsa-star { width: 38px; min-height: 42px; padding: 0; border: 0; background: transparent; color: var(--text-primary); font-size: 22px; }
 .imsa-star[aria-pressed="true"] { color: var(--accent); }
-.imsa-pinned { background: var(--surface-1); }
-.imsa-pinned [scope="rowgroup"] { color: var(--accent); font-size: 12px; font-weight: 750; }
-.imsa-narrow { display: none !important; }
+.imsa-main .imsa-narrow { display: none; }
 .imsa-footnote { margin: 8px 0 0; font-size: 12px; }
 .imsa-weather { max-width: 760px; margin: 0 0 20px; }
 .imsa-weather .panel { margin-top: 16px; }
@@ -260,7 +269,7 @@
 .imsa-car-detail { max-width: 760px; }
 .imsa-car-heading { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
 .imsa-car-heading h1 { font-size: clamp(24px, 4vw, 36px); }
-.imsa-car-heading .imsa-number { font-size: 24px; padding: 7px 8px; }
+.imsa-car-heading .imsa-number { min-width: 64px; height: 44px; font-size: 28px; }
 .imsa-car-detail h2, .imsa-schedule h2 { margin: 0; font-size: 18px; }
 .imsa-car-stats {
   display: grid;
@@ -329,18 +338,19 @@
 .imsa-play:disabled { opacity: .6; }
 
 @media (max-width: 780px) {
-  .imsa-live-table .imsa-wide { display: none; }
-  .imsa-narrow { display: block !important; }
-  .imsa-live-table { table-layout: fixed; }
-  .imsa-live-table th, .imsa-live-table td { padding-inline: 4px; }
-  .imsa-live-table td { font-size: 12px; }
-  .imsa-live-table .imsa-col-favorite { width: 34px; }
-  .imsa-live-table thead .imsa-col-pos { width: 27px; }
-  .imsa-live-table .imsa-col-value { width: 61px; }
-  .imsa-live-table .imsa-car { min-height: 40px; }
-  .imsa-live-table .imsa-star { width: 32px; }
-  .imsa-car-identity strong { font-size: 13px; }
-  .imsa-car-identity small { font-size: 11px; }
+  .imsa-main .imsa-live-table .imsa-wide { display: none; }
+  .imsa-main .imsa-live-table span.imsa-narrow { display: inline; }
+  .imsa-main .imsa-live-table small.imsa-narrow { display: block; }
+  .imsa-live-table th, .imsa-live-table td { padding-inline: 3px; }
+  .imsa-live-table th.imsa-car-cell { min-width: 0; }
+  .imsa-live-table thead th { white-space: normal; }
+  .imsa-live-table .imsa-favorite-cell { width: 34px; }
+  .imsa-live-table .imsa-car { min-height: 40px; gap: 6px; }
+  .imsa-live-table .imsa-star { width: 30px; }
+  .imsa-live-table .imsa-pos { width: 30px; font-size: 21px; }
+  .imsa-live-table .imsa-gap { font-size: 16px; }
+  .imsa-live-table .imsa-car-identity strong { font-size: 15px; }
+  .imsa-car-identity small { font-size: 12px; }
 }
 @media (max-width: 480px) {
   .imsa-header, .imsa-main, .imsa-radio { padding-inline: 12px; }
@@ -350,8 +360,5 @@
   .imsa-event-date { flex-basis: 74px; }
   .imsa-filters label { flex: 1 1 135px; }
   .imsa-filters input, .imsa-filters select { width: 100%; }
-  .imsa-status .imsa-elapsed { display: none; }
-  .imsa-status .imsa-updated { flex-basis: 100%; font-size: 12px; }
-  .imsa-live-table .imsa-col-value { width: 52px; }
-  .imsa-live-table .imsa-number { min-width: 31px; padding-inline: 3px; font-size: 12px; }
+  .imsa-live-table .imsa-number { min-width: 38px; height: 28px; padding-inline: 3px; font-size: 16px; }
 }

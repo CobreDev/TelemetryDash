@@ -11,23 +11,25 @@ const LIVE_MS = 2_000;
 export type LiveState = ReturnType<typeof useLiveStatus>;
 
 /**
- * What's live (any series), polled from the server. `stale` is about the connection to NASCAR,
- * not laps: qualifying or a red flag can go a long time without a lap while data is current.
+ * What's live (any series), polled from the server. `stale` is about the connection to our
+ * server and from it to NASCAR, not laps: qualifying or a red flag can go a long time without a lap while data is current.
  */
 export function useLiveStatus() {
   const [live, setLive] = useState<LiveStatus | null>(null);
   const [skew, setSkew] = useState(0); // server clock minus ours
   const [now, setNow] = useState(Date.now());
+  const [failed, setFailed] = useState(false);
   const active = !!live?.active;
 
   useEffect(() => {
     const load = () =>
       api.live().then(
         (r) => {
+          setFailed(false);
           setLive(r.live);
           setSkew(r.now - Date.now());
         },
-        () => setLive(null),
+        () => setFailed(true),
       );
     void load();
     const poll = setInterval(load, active ? LIVE_MS : IDLE_MS);
@@ -38,5 +40,10 @@ export function useLiveStatus() {
     };
   }, [active]);
 
-  return { live, stale: live ? now + skew - live.polledAt > STALE_MS : false };
+  return {
+    live,
+    stale: live ? failed || now + skew - live.polledAt > STALE_MS : false,
+    /** Time since anything shown last changed, by the server's clock. */
+    age: live ? Math.max(0, now + skew - (live.dataAt ?? live.updatedAt)) : 0,
+  };
 }
