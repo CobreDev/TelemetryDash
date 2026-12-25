@@ -240,16 +240,17 @@ private struct RaceDayGroups: View {
     }
 }
 
-/// Preview and recap, from either sport's Schedule on one line.
+/// Preview, recap and replay, from either sport's Schedule on one line.
 struct RaceWeekStrip: View {
-    static let screens = [(path: "preview", title: "Preview"), (path: "recap", title: "Recap")]
+    static let screens = [(path: "preview", title: "Preview"), (path: "recap", title: "Recap"),
+                          (path: "replay", title: "Replay")]
 
     let path: [String]
     let mode: RacePaneLayout.Mode
     let select: (String) -> Void
 
     var body: some View {
-        StripButtons(items: Self.screens, open: mode == .single ? nil : path.last, name: "Race preview and recap",
+        StripButtons(items: Self.screens, open: mode == .single ? nil : path.last, name: "Preview, recap and replay",
                      select: select)
     }
 }
@@ -262,6 +263,7 @@ struct RaceWeekDetail: View {
     var body: some View {
         switch path {
         case "preview": RacePreviewScreen(store: store)
+        case "replay": ReplayScreen(store: store)
         default: RaceRecapScreen(store: store)
         }
     }

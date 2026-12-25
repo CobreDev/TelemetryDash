@@ -51,3 +51,30 @@ struct RaceDayTests {
         #expect(none.value == nil && none.none == "No finished race yet.")
     }
 }
+
+struct ReplayTests {
+    private static let json = #"""
+        {"seriesId":"weathertech","id":"daytona-2027","name":"Rolex 24","venue":"Daytona","date":"2027-01-30","source":"imsa-recording","official":false,"cars":[{"number":"7","name":"Penske","classId":"GTP","badge":null},{"number":"04","name":"CrowdStrike","classId":"LMP2","badge":null}],"frames":[{"lap":1,"flag":"green","elapsed":"0:01:40","rows":[{"car":1,"pos":1,"classPos":1,"laps":1,"time":"1:40.000","gap":"—","driver":"A B","pit":true,"stops":1},{"car":0,"pos":null,"laps":0},{"car":9,"pos":3,"laps":1}]}],"notes":[]}
+        """#
+
+    @Test func theOrderFollowsTheClassAndSkipsRowsWithNoCar() async throws {
+        let replay = try #require(await Replay.decode(Data(Self.json.utf8)))
+        #expect(replay.order(0, classId: nil).map(\.car.number) == ["04", "7"])
+        #expect(replay.order(0, classId: nil).map(\.position) == [1, nil])
+        #expect(replay.order(0, classId: "GTP").map(\.car.number) == ["7"])
+        #expect(replay.order(5, classId: nil).isEmpty)
+    }
+
+    @Test @MainActor func aReadReplayIsKeptAndAFailedReadLeavesItAlone() async throws {
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let server = try #require(RaceServer("example.local"))
+        #expect(server.replayFile(.imsa, "../x", in: root) == nil)
+        let file = try #require(server.replayFile(.imsa, "daytona-2027", in: root))
+        _ = try await RaceServer.readReplay("p", to: file) { _ in (Data(Self.json.utf8), 200) }
+        await #expect(throws: URLError.self) {
+            try await RaceServer.readReplay("p", to: file) { _ in (Data("{}".utf8), 200) }
+        }
+        #expect(await RaceServer.keptReplay(file)?.replay.frames.count == 1)
+    }
+}
