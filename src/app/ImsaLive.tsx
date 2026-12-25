@@ -17,21 +17,28 @@ export const liveLabel: Record<LiveState, string> = { live: 'Live', stale: 'Out 
 
 /** Polls the server, keeping the last table (and ageing it) when a request fails. */
 export function useImsaLive() {
-  const [last, setLast] = useState<{ data: ImsaLive | null; serverNow: number; receivedAt: number }>();
+  const [last, setLast] = useState<{ data: ImsaLive | null; serverNow: number; askedAt: number }>();
   const [failed, setFailed] = useState(false);
   const [now, setNow] = useState(Date.now);
 
   useEffect(() => {
     let active = true;
+    // Requests can finish out of order: only one sent after the answer on screen may replace it.
+    let sent = 0;
+    let shown = 0;
     const refresh = () => {
-      setNow(Date.now());
+      const order = ++sent;
+      const askedAt = Date.now();
+      setNow(askedAt);
       api.imsaLive().then(
         (res) => {
-          if (!active) return;
+          if (!active || order < shown) return;
+          shown = order;
           setFailed(false);
-          setLast({ data: res.live, serverNow: res.now, receivedAt: Date.now() });
+          setLast({ data: res.live, serverNow: res.now, askedAt });
+          setNow(Date.now());
         },
-        () => { if (active) setFailed(true); },
+        () => { if (active && order > shown) setFailed(true); },
       );
     };
     refresh();
@@ -40,8 +47,9 @@ export function useImsaLive() {
   }, []);
 
   const data = last?.data ?? null;
-  // Age by the server's clock plus time since we heard from it, so a wrong device clock doesn't matter.
-  const age = last && data ? last.serverNow - data.updatedAt + Math.max(0, now - last.receivedAt) : 0;
+  // Age by the server's clock plus time since we asked it, so a wrong device clock doesn't matter and
+  // an answer slow to arrive doesn't look newer than it is.
+  const age = last && data ? last.serverNow - data.updatedAt + Math.max(0, now - last.askedAt) : 0;
   return { loaded: !!last, failed, data, now, age, state: liveState(data?.flag ?? null, age) };
 }
 
