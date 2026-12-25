@@ -60,9 +60,58 @@ export interface ImsaLiveCar {
   bestLap: string | null;
   pitStops: number | null;
   inPit: boolean;
+  /** Neighbours in class, in races only. */
+  battle?: { ahead: ImsaBattle | null; behind: ImsaBattle | null };
+  /** Pit stops and stints; absent when the feed gives no stop count. */
+  pit?: ImsaPitInfo;
   /** From Al Kamel, when turned on: team, and the sector times of `lastLap`. */
   team?: string;
   sectors?: string[];
+}
+
+export interface ImsaBattle {
+  number: string;
+  driver: string | null;
+  inPit: boolean;
+  /** "1.234s", "2 laps", or null when the feed doesn't settle it. */
+  gap: string | null;
+  text: string;
+}
+
+export interface ImsaTimeInfo {
+  driver: string | null;
+  /** Epoch ms; null when the start wasn't seen. */
+  since: number | null;
+  /** Up to the last update. When `startSeen` is false, at least this long. Null in the pits. */
+  seconds: number | null;
+  startSeen: boolean;
+  /** "42m", "1h 05m", "12m+" (start not seen) or "In pit". */
+  text: string;
+}
+
+export interface ImsaStint {
+  number: number;
+  driver: string | null;
+  startedAt: number | null;
+  endedAt: number | null;
+  seconds: number | null;
+  text: string;
+  current: boolean;
+}
+
+export interface ImsaPitInfo {
+  stops: number;
+  driverChanges: number;
+  /** False when stints were missed, so there may have been more changes. */
+  driverChangesComplete: boolean;
+  stint: ImsaTimeInfo;
+  /** Null while the feed hasn't named the driver. */
+  inCar: ImsaTimeInfo | null;
+  /** An estimate from this car's own stint lengths; needs two seen in full. */
+  nextStop: { estimatedAt: number; minutes: number; text: string; basedOnStints: number } | null;
+  history: ImsaStint[];
+  /** Stints the server never saw. */
+  missedStints: number;
 }
 
 export interface ImsaLive {

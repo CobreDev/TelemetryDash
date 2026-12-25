@@ -94,10 +94,14 @@ export function ImsaLiveBoard({ data, classFilter, onOpen, recorded = false }: {
   const pinned = recorded ? [] : cars.filter((car) => favorites.includes(car.number));
   const others = cars.filter((car) => !pinned.includes(car));
   const showSectors = data.cars.some((car) => car.sectors);
+  // Races have neighbours in class; other sessions keep the feed's interval.
+  const showBattle = data.cars.some((car) => car.battle);
+  const showPit = data.cars.some((car) => car.pit);
+  const columns = 10 + Number(showSectors) + Number(showBattle) + Number(showPit);
   if (!cars.length) return <p role="status">No cars in this class.</p>;
 
   const renderRow = (car: ImsaLiveCar, starred: boolean) =>
-    <Row key={car.number} car={car} starred={starred} showSectors={showSectors}
+    <Row key={car.number} car={car} starred={starred} showSectors={showSectors} showBattle={showBattle} showPit={showPit}
       onToggle={recorded ? undefined : toggle} onOpen={onOpen} />;
 
   return <div className="imsa-scroll" tabIndex={0} role="region" aria-label={recorded ? 'Recorded timing' : 'Live timing'}>
@@ -105,22 +109,25 @@ export function ImsaLiveBoard({ data, classFilter, onOpen, recorded = false }: {
       <thead><tr>
         {!recorded && <th scope="col" className="imsa-col-favorite"><span className="visually-hidden">Favorite</span></th>}
         <th scope="col" className="imsa-col-pos"><span className="imsa-wide">Class</span> pos.</th><th scope="col">Car</th><th scope="col" className="imsa-col-value"><span className="imsa-wide">Class </span>Gap</th>
-        <th scope="col" className="imsa-wide">Interval</th><th scope="col" className="imsa-col-value">Last lap</th>
+        <th scope="col" className="imsa-wide">{showBattle ? 'Ahead' : 'Interval'}</th>
+        {showBattle && <th scope="col" className="imsa-wide">Behind</th>}<th scope="col" className="imsa-col-value">Last lap</th>
+        {showPit && <th scope="col" className="imsa-wide" title="Time the current driver has been in the car">In car</th>}
         {showSectors && <th scope="col" className="imsa-wide">Sectors</th>}
         <th scope="col" className="imsa-wide">Best lap</th><th scope="col" className="imsa-wide">Laps</th>
         <th scope="col" className="imsa-wide">Pit stops</th><th scope="col" className="imsa-wide">Overall</th>
       </tr></thead>
       {!!pinned.length && <tbody className="imsa-pinned">
-        <tr><th scope="rowgroup" colSpan={showSectors ? 11 : 10}>Favorites</th></tr>
+        <tr><th scope="rowgroup" colSpan={columns}>Favorites</th></tr>
         {pinned.map((car) => renderRow(car, true))}
       </tbody>}
       {!!others.length && <tbody>{others.map((car) => renderRow(car, false))}</tbody>}
     </table>
+    {showPit && <p className="imsa-footnote secondary">In car is since the driver was seen to get in. “+” means at least that long: the start wasn’t seen.</p>}
   </div>;
 }
 
-function Row({ car, starred, showSectors, onToggle, onOpen }: {
-  car: ImsaLiveCar; starred: boolean; showSectors: boolean;
+function Row({ car, starred, showSectors, showBattle, showPit, onToggle, onOpen }: {
+  car: ImsaLiveCar; starred: boolean; showSectors: boolean; showBattle: boolean; showPit: boolean;
   onToggle?: (number: string) => void; onOpen: (number: string) => void;
 }) {
   return <tr>
@@ -136,12 +143,20 @@ function Row({ car, starred, showSectors, onToggle, onOpen }: {
         <span className="imsa-car-identity">
           <strong>{car.driver ?? car.team ?? car.vehicle ?? `Car ${car.number}`}</strong>
           <small className="secondary">{classNameOf(car.classId)}{(car.team ?? car.vehicle) && ` · ${car.team ?? car.vehicle}`}{car.inPit && ' · In pit'}</small>
+          {/* Phones drop the wide columns, so pinned cars carry their battle and stint here. */}
+          {starred && (car.battle || car.pit) && <small className="secondary imsa-narrow">{[
+            car.battle?.ahead && `Ahead ${car.battle.ahead.text}`,
+            car.battle?.behind && `Behind ${car.battle.behind.text}`,
+            car.pit?.inCar && `In car ${car.pit.inCar.text}`,
+          ].filter(Boolean).join(' · ')}</small>}
         </span>
       </button>
     </th>
     <td>{car.classGap ?? '—'}</td>
-    <td className="imsa-wide">{car.interval ?? '—'}</td>
+    <td className="imsa-wide">{showBattle ? car.battle?.ahead?.text ?? '—' : car.interval ?? '—'}</td>
+    {showBattle && <td className="imsa-wide">{car.battle?.behind?.text ?? '—'}</td>}
     <td>{car.lastLap ?? '—'}</td>
+    {showPit && <td className="imsa-wide">{car.pit?.inCar?.text ?? '—'}</td>}
     {showSectors && <td className="imsa-wide">{sectorText(car.sectors) ?? '—'}</td>}
     <td className="imsa-wide">{car.bestLap ?? '—'}</td>
     <td className="imsa-wide">{car.laps}</td>

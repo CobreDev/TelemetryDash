@@ -8,6 +8,7 @@ import { useSeriesApi } from './useApi';
 import { useUniformNameWrap } from './useUniformNameWrap';
 import { LastRaceMini, ResultsCard, ScheduleCard } from './WeekendCards';
 import { QualifyingCard } from './QualifyingCard';
+import { WeatherCard } from './WeatherCard';
 
 /**
  * `showNextRace`: a finished race seen from the next day on also gets the Next Race card on top.
@@ -25,7 +26,10 @@ export function OverviewTab({ seriesId, showNextRace, final }: { seriesId: strin
   if (qualifying && (isNoLive(error) || view?.mode === 'practice')) {
     return (
       <div className="overview-view is-overview is-offweek">
-        <ScheduleCard seriesId={seriesId} />
+        <div className="overview-main">
+          <ScheduleCard seriesId={seriesId} />
+          <WeatherCard seriesId={seriesId} />
+        </div>
         <QualifyingCard view={qualifying} />
         <div className="offweek-side">
           <ChaseStandingsCard seriesId={seriesId} />
@@ -39,7 +43,10 @@ export function OverviewTab({ seriesId, showNextRace, final }: { seriesId: strin
   if (isNoLive(error)) {
     return (
       <div className="overview-view is-overview is-offweek">
-        <ScheduleCard seriesId={seriesId} />
+        <div className="overview-main">
+          <ScheduleCard seriesId={seriesId} />
+          <WeatherCard seriesId={seriesId} />
+        </div>
         <ResultsCard seriesId={seriesId} />
         <div className="offweek-side">
           <ChaseStandingsCard seriesId={seriesId} />
@@ -131,6 +138,7 @@ export function OverviewTab({ seriesId, showNextRace, final }: { seriesId: strin
         {!practice && <RaceControlCard seriesId={seriesId} />}
         {!practice && <PenaltiesCard seriesId={seriesId} />}
         <ChaseCard seriesId={seriesId} />
+        <WeatherCard seriesId={seriesId} />
       </div>
     </div>
   );

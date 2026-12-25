@@ -6,6 +6,7 @@ import { getProfile } from './bundle';
 import { config } from './config';
 import { imsaRoutes } from './routes/imsa';
 import { raceRoutes } from './routes/race';
+import { weatherRoutes } from './routes/weather';
 import { weekendRoutes } from './routes/weekend';
 import { liveStatus } from './sources/nascarLive';
 
@@ -22,6 +23,7 @@ api.get('/series/:id', (c) => {
   return profile ? c.json(profile) : c.json({ error: 'unknown series' }, 404);
 });
 
+weatherRoutes(api); // first: it has a weathertech path of its own
 imsaRoutes(api); // before the NASCAR routes: it claims every /series/weathertech/* path
 raceRoutes(api);
 weekendRoutes(api);

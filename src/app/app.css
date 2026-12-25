@@ -257,9 +257,23 @@ button { font: inherit; color: inherit; }
 .schedule-broadcast { display: flex; align-items: center; gap: 12px; margin: -6px 0 14px; font-size: 13px; color: var(--text-secondary); }
 .schedule-table td { height: 36px; }
 .schedule-table .schedule-day { width: 1%; padding-right: 16px; color: var(--text-muted); }
+.schedule-table .schedule-watch { font-size: 12px; color: var(--text-muted); }
 .schedule-table tr.is-race td:not(.schedule-day) { font-weight: 650; }
 .schedule-table tr.is-done td:not(.schedule-day) { color: var(--text-muted); }
 .qual-pole { font-weight: 600; color: var(--text-primary); }
+
+/* Track weather: now, three facts, and the hours scrolling sideways. */
+.weather-card a { color: inherit; text-underline-offset: 3px; }
+.weather-now { margin: 0 0 10px; font-size: 13px; color: var(--text-secondary); }
+.weather-now b { margin-right: 6px; font-size: 22px; font-weight: 650; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.weather-facts { margin: 0 0 10px; font-size: 14px; }
+.weather-facts div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--grid); }
+.weather-facts dt { color: var(--text-muted); }
+.weather-facts dd { margin: 0; text-align: right; }
+.weather-hours { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 6px; border-block: 1px solid var(--grid); font-size: 12px; font-variant-numeric: tabular-nums; }
+.weather-hours div { display: grid; flex: none; min-width: 40px; padding-top: 6px; text-align: center; }
+.weather-hours b { font-size: 14px; }
+.weather-links { margin: 8px 0 0; font-size: 12px; color: var(--text-muted); }
 
 /* ---- 8. Race control ----------------------------------------------------------------- */
 .rc-list { list-style: none; margin: 0; padding: 0 4px 0 0; max-height: 360px; overflow-y: auto; }

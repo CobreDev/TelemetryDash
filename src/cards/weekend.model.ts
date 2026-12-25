@@ -33,6 +33,8 @@ export interface ScheduleView {
     done: boolean;
     /** Practice/qualifying that never ran: no timed results an hour after its start. */
     cancelled: boolean;
+    /** The race's TV network. NASCAR's schedule data names none for other sessions. */
+    watch: string;
   }[];
   tv: TvNetwork | null;
   radio: string | null;
@@ -50,6 +52,8 @@ const timeFmt = new Intl.DateTimeFormat('en-US', { timeZone: ET, hour: 'numeric'
 export function buildScheduleView(seriesId: string, race: FeedRace, now: number, runs?: FeedWeekendRun[]): ScheduleView {
   const timedRuns = (runType: number) => (runs ?? []).filter((r) => r.run_type === runType && runHasTimes(r)).length;
   const seen: Record<number, number> = {};
+  const tv = tvNetwork(race.television_broadcaster) ?? null;
+  const watch = (kind: SessionKind) => (kind === 'race' && tv ? tv.name : 'Not listed');
   const sessions = (race.schedule ?? [])
     .filter((e) => KIND[e.run_type])
     .map((e) => {
@@ -65,13 +69,14 @@ export function buildScheduleView(seriesId: string, race: FeedRace, now: number,
         startsAt,
         done: startsAt + RUNS_FOR_MS[kind] < now,
         cancelled,
+        watch: watch(kind),
       };
     })
     .sort((a, b) => a.startsAt - b.startsAt);
   // No on-track times published yet: fall back to the race start from the season schedule.
   if (!sessions.length) {
     const startsAt = easternToEpoch(race.race_date);
-    sessions.push({ name: 'Race', kind: 'race', day: dayFmt.format(startsAt), time: `${timeFmt.format(startsAt)} ET`, startsAt, done: false, cancelled: false });
+    sessions.push({ name: 'Race', kind: 'race', day: dayFmt.format(startsAt), time: `${timeFmt.format(startsAt)} ET`, startsAt, done: false, cancelled: false, watch: watch('race') });
   }
   return {
     seriesId,
@@ -79,7 +84,7 @@ export function buildScheduleView(seriesId: string, race: FeedRace, now: number,
     raceName: race.race_name,
     venue: race.track_name,
     sessions,
-    tv: tvNetwork(race.television_broadcaster) ?? null,
+    tv,
     radio: race.radio_broadcaster || null,
   };
 }

@@ -1,6 +1,6 @@
 // IMSA's leaderboard data, as imsa.com's live timing page loads it. Unofficial and
 // undocumented: every field is treated as optional.
-import type { ImsaLive, ImsaLiveCar } from './types';
+import type { ImsaBattle, ImsaLive, ImsaLiveCar } from './types';
 
 export interface FeedCar {
   A?: number; C?: string; N?: string; F?: string; V?: string; L?: number; LL?: string; BL?: string;
@@ -8,6 +8,9 @@ export interface FeedCar {
 }
 export interface FeedResults { R?: number; S?: string; E?: string; B?: FeedCar[] }
 export const isWeatherTechSession = (name: string) => /weathertech/i.test(name);
+
+export const isRaceSession = (name: string) =>
+  /\brace\b/i.test(name) && !/\b(?:practice|qualifying|warmup|warm-up)\b/i.test(name);
 
 export interface FeedSession { R?: number; F?: string; TT?: string; TR?: string }
 
@@ -26,7 +29,42 @@ export function liveState(flag: string | null, age: number): LiveState {
 }
 
 /** The feed writes "--.---", "--:---" or blanks for "no value". */
-const value = (v: string | undefined) => (v && v.trim() && !v.startsWith('--') ? v.trim() : null);
+export const value = (v: string | undefined) => (v && v.trim() && !v.startsWith('--') ? v.trim() : null);
+
+/**
+ * The gap between two cars in a class, `behind` following `ahead`. The feed's time is used
+ * while they're on the same lap; with a lap or more between them it's laps, never a time.
+ */
+function gapBetween(ahead: ImsaLiveCar, behind: ImsaLiveCar, feedGap: string | null) {
+  const laps = ahead.laps - behind.laps;
+  const lapped = !!feedGap && /lap/i.test(feedGap);
+  // One lap apart with a time is normal: the car ahead has crossed the line and this one hasn't.
+  if (feedGap && !lapped && laps <= 1) return /^[\d:.]+$/.test(feedGap) ? `${feedGap.replace(/^\+/, '')}${feedGap.includes(':') ? '' : 's'}` : feedGap;
+  if (laps >= 2) return `${laps} laps`;
+  return lapped ? feedGap.toLowerCase().replace(/laps\b/, feedGap.trim().startsWith('1 ') ? 'lap' : 'laps') : null;
+}
+
+/** Each car's neighbours in class. */
+function withBattles(cars: ImsaLiveCar[]): ImsaLiveCar[] {
+  const classes = new Map<string, ImsaLiveCar[]>();
+  for (const car of cars) if (car.classPosition !== null) classes.set(car.classId, [...(classes.get(car.classId) ?? []), car]);
+  for (const list of classes.values()) list.sort((a, b) => a.classPosition! - b.classPosition!);
+  const rival = (other: ImsaLiveCar, gap: string | null): ImsaBattle => ({ number: other.number, driver: other.driver, inPit: other.inPit, gap, text: gap ?? '—' });
+  return cars.map((car) => {
+    const list = classes.get(car.classId);
+    const at = list?.indexOf(car) ?? -1;
+    if (!list || at < 0) return car;
+    const ahead = list[at - 1];
+    const behind = list[at + 1];
+    return {
+      ...car,
+      battle: {
+        ahead: ahead ? rival(ahead, gapBetween(ahead, car, car.interval)) : null,
+        behind: behind ? rival(behind, gapBetween(car, behind, behind.interval)) : null,
+      },
+    };
+  });
+}
 
 export function toLive(results: FeedResults, session: FeedSession | null, updatedAt: number): ImsaLive {
   // A clock or flag from another session would be wrong, so drop it.
@@ -60,6 +98,7 @@ export function toLive(results: FeedResults, session: FeedSession | null, update
     flag: value(info?.F),
     elapsed: value(info?.TT),
     remaining: value(info?.TR),
-    cars,
+    // Outside a race the feed's gaps compare best laps, which isn't a battle.
+    cars: isRaceSession(results.S ?? '') ? withBattles(cars) : cars,
   };
 }

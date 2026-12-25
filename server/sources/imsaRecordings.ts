@@ -3,22 +3,34 @@ import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createGunzip } from 'node:zlib';
 import { matchImsaEvent } from '../../src/data/imsa/calendar';
-import { isWeatherTechSession, toLive, type FeedResults, type FeedSession } from '../../src/data/imsa/live';
+import { isRaceSession, isWeatherTechSession, toLive, type FeedResults, type FeedSession } from '../../src/data/imsa/live';
+import { stintTracker, type StintTracker } from '../../src/data/imsa/stints';
 import type { ImsaLive, ImsaRecordedRace } from '../../src/data/imsa/types';
 import { config } from '../config';
 
 type Recording = ImsaRecordedRace & { board: ImsaLive };
-type Frame = { at: number; results: FeedResults; session: FeedSession | null };
 
-function raceFrame(frame: Frame) {
-  const title = frame.results?.S ?? '';
-  return Number.isFinite(frame.at) && isWeatherTechSession(title)
-    && /\brace\b/i.test(title) && !/\b(?:practice|qualifying|warmup|warm-up)\b/i.test(title)
-    && Array.isArray(frame.results.B) && frame.results.B.length > 0;
+export type Frame = { at: number; results: FeedResults; session: FeedSession | null };
+
+/** A session's recordings share this name; each server run adds its own timestamp. */
+export const recordingName = (results: FeedResults) =>
+  `${results.R ?? 0}-${results.E ?? ''} ${results.S ?? ''}`.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+const RUN = /-\d{14}\.jsonl\.gz$/;
+
+/** Recording files by session name, each session's in the order they were written. */
+async function recordingFiles(dir: string) {
+  const sessions = new Map<string, string[]>();
+  for (const file of (await readdir(dir).catch(() => [])).sort()) {
+    if (!RUN.test(file)) continue;
+    const name = file.replace(RUN, '');
+    sessions.set(name, [...(sessions.get(name) ?? []), join(dir, file)]);
+  }
+  return sessions;
 }
 
 /** Existing recordings contain one gzip member per update. Keep each complete line. */
-async function readRace(path: string): Promise<Recording | undefined> {
+async function readFrames(path: string, onFrame: (frame: Frame) => void) {
   const file = createReadStream(path);
   const unzip = createGunzip();
   file.on('error', (error) => unzip.destroy(error));
@@ -26,8 +38,6 @@ async function readRace(path: string): Promise<Recording | undefined> {
   unzip.setEncoding('utf8');
 
   let remainder = '';
-  let last: Frame | undefined;
-  let firstAt: number | undefined;
   try {
     for await (const chunk of unzip) {
       const lines = (remainder + chunk).split('\n');
@@ -35,10 +45,7 @@ async function readRace(path: string): Promise<Recording | undefined> {
       for (const line of lines) {
         try {
           const frame = JSON.parse(line) as Frame;
-          if (raceFrame(frame)) {
-            firstAt ??= frame.at;
-            if (!last || frame.at >= last.at) last = frame;
-          }
+          if (Number.isFinite(frame.at) && Array.isArray(frame.results?.B)) onFrame(frame);
         } catch {
           // Skip a malformed frame and continue with the next complete line.
         }
@@ -49,35 +56,69 @@ async function readRace(path: string): Promise<Recording | undefined> {
   } finally {
     file.destroy();
   }
-  if (!last || firstAt === undefined) return undefined;
-  const board = toLive(last.results, last.session, last.at);
-  if (!board.cars.length || !board.event.trim()) return undefined;
-  const event = matchImsaEvent(board.event, firstAt) ?? matchImsaEvent(board.event, last.at);
-  const year = new Date(firstAt).getUTCFullYear();
+}
+
+/** Every recorded update of one session, oldest first: how stints survive a restart. */
+export async function replaySession(name: string, onFrame: (frame: Frame) => void) {
+  for (const path of (await recordingFiles(join(config.dataDir, 'imsa'))).get(name) ?? []) await readFrames(path, onFrame);
+}
+
+function raceFrame(frame: Frame) {
+  const title = frame.results.S ?? '';
+  return isWeatherTechSession(title) && isRaceSession(title) && frame.results.B!.length > 0;
+}
+
+/** Longer than any race: updates further apart under one name are different sessions. */
+export const SAME_SESSION = 36 * 3600_000;
+
+interface Run { first: number; last: Frame; stints: StintTracker }
+
+function recordingOf({ first, last, stints }: Run): Recording | undefined {
+  const live = toLive(last.results, last.session, last.at);
+  if (!live.cars.length || !live.event.trim()) return undefined;
+  // A recording is over, so there's no next stop to estimate.
+  const board = { ...live, cars: live.cars.map((car) => ({ ...car, pit: stints.info(car.number, true) })) };
+  const event = matchImsaEvent(board.event, first) ?? matchImsaEvent(board.event, last.at);
+  const year = new Date(first).getUTCFullYear();
   const key = board.event.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   return { id: event?.id ?? `recorded-${year}-${last.results.R ?? 0}-${key}`, name: event?.name ?? board.event, updatedAt: last.at, board };
 }
 
-const cache = new Map<string, { size: number; modified: number; race: Promise<Recording | undefined> }>();
+/** One name's files; usually one race, but a later year can reuse the name. */
+async function readRaces(paths: string[]): Promise<Recording[]> {
+  const runs: Run[] = [];
+  for (const path of paths) {
+    await readFrames(path, (frame) => {
+      if (!raceFrame(frame)) return;
+      let run = runs.at(-1);
+      if (!run || frame.at - run.last.at > SAME_SESSION) runs.push((run = { first: frame.at, last: frame, stints: stintTracker() }));
+      if (frame.at >= run.last.at) run.last = frame;
+      run.stints.observe(frame.results, frame.session, frame.at);
+    });
+  }
+  return runs.map(recordingOf).filter((race): race is Recording => !!race);
+}
+
+const cache = new Map<string, { stamp: string; races: Promise<Recording[]> }>();
 
 export async function recordedRaces() {
-  const dir = join(config.dataDir, 'imsa');
-  const names = await readdir(dir).catch(() => []);
-  const files = names.filter((name) => /-race-/.test(name) && /^\d+-[a-z0-9-]+-\d{14}\.jsonl\.gz$/.test(name));
-  const paths = new Set(files.map((name) => join(dir, name)));
-  for (const key of cache.keys()) if (!paths.has(key)) cache.delete(key);
+  const sessions = [...await recordingFiles(join(config.dataDir, 'imsa'))].filter(([name]) => /^\d+-[a-z0-9-]+-race(-|$)/.test(name));
+  const names = new Set(sessions.map(([, paths]) => paths.join('|')));
+  for (const key of cache.keys()) if (!names.has(key)) cache.delete(key);
 
   const races = new Map<string, Recording>();
-  for (const path of paths) {
-    const info = await stat(path).catch(() => undefined);
-    if (!info?.isFile()) continue;
-    let saved = cache.get(path);
-    if (!saved || saved.size !== info.size || saved.modified !== info.mtimeMs) {
-      saved = { size: info.size, modified: info.mtimeMs, race: readRace(path) };
-      cache.set(path, saved);
+  for (const [, paths] of sessions) {
+    const infos = await Promise.all(paths.map((path) => stat(path).catch(() => undefined)));
+    const stamp = infos.map((info) => info && `${info.size}:${info.mtimeMs}`).join();
+    const key = paths.join('|');
+    let saved = cache.get(key);
+    if (!saved || saved.stamp !== stamp) {
+      saved = { stamp, races: readRaces(paths) };
+      cache.set(key, saved);
     }
-    const race = await saved.race;
-    if (race && (races.get(race.id)?.updatedAt ?? 0) <= race.updatedAt) races.set(race.id, race);
+    for (const race of await saved.races) {
+      if ((races.get(race.id)?.updatedAt ?? 0) <= race.updatedAt) races.set(race.id, race);
+    }
   }
   return [...races.values()].sort((a, b) => b.updatedAt - a.updatedAt);
 }
