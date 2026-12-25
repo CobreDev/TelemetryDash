@@ -363,8 +363,10 @@ struct SessionRow<Trailing: View>: View {
     let time: String
     var zone = ""
     let name: String
-    /// "Final" or "Cancelled".
+    /// "Final", "Cancelled" or "Next"; the first two dim the row.
     var state: String?
+    /// A second line under the name.
+    var detail: String?
     var watch: String?
     var race = false
     /// The whole row in words.
@@ -379,6 +381,7 @@ struct SessionRow<Trailing: View>: View {
         let layout = large
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(spacing: 12))
+        let past = state != nil && state != "Next"
         HStack(spacing: 0) {
             layout {
                 VStack(alignment: .leading, spacing: -2) {
@@ -391,15 +394,21 @@ struct SessionRow<Trailing: View>: View {
                         Text(zone).font(.tower(.caption, .bold)).foregroundStyle(RacePalette.quiet)
                     }
                 }
-                .foregroundStyle(state == nil ? .primary : RacePalette.quiet)
+                .foregroundStyle(past ? RacePalette.quiet : .primary)
                 .frame(width: large ? nil : timeWidth, alignment: .leading)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(name)
                         .font(.tower(.headline, .bold))
-                        .foregroundStyle(state == nil ? .primary : RacePalette.quiet)
+                        .foregroundStyle(past ? RacePalette.quiet : .primary)
                         .fixedSize(horizontal: false, vertical: true)
                     if let state {
                         Text(state.uppercased()).font(.tower(.caption, .heavy)).foregroundStyle(RacePalette.quiet)
+                    }
+                    if let detail {
+                        Text(detail)
+                            .font(.tower(.footnote, .medium))
+                            .foregroundStyle(RacePalette.quiet)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     if let watch { ChannelTags(watch: watch) }
                 }
