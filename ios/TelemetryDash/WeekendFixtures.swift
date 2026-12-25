@@ -245,13 +245,44 @@ struct LiveFeed: Decodable {
         let event, session: String
         /// When IMSA last changed its file, in epoch milliseconds.
         let updatedAt: Double
-        let flag, remaining: String?
+        var flag, remaining, elapsed: String?
         let cars: [Car]
+        /// When IMSA's last change happened by this phone's clock; never sent by the server.
+        var seen: Date?
 
-        var updated: Date { Date(timeIntervalSince1970: updatedAt / 1000) }
+        var updated: Date { seen ?? Date(timeIntervalSince1970: updatedAt / 1000) }
+        var isFinished: Bool { flag?.localizedCaseInsensitiveContains("check") == true }
     }
-    let live: Session?
-    let eventId: String?
+    var live: Session?
+    var eventId: String?
+    /// The server's clock when it answered, in epoch milliseconds.
+    let now: Double?
+
+    /// A session is this old by the server's clock when it arrives, and ages by the phone's
+    /// from then on, so the two clocks never have to agree.
+    mutating func received(at date: Date) {
+        guard let now, let updatedAt = live?.updatedAt else { return }
+        live?.seen = date.addingTimeInterval(-max(0, now - updatedAt) / 1000)
+    }
+
+    /// How long a final result stays up after its session, once the server has dropped it.
+    static let finalShownFor: TimeInterval = 24 * 3600
+
+    /// What to show after `next` arrives over `held`. A final result stays until another
+    /// session has cars, or for a day.
+    static func following(_ held: LiveFeed?, with next: LiveFeed, at date: Date) -> LiveFeed {
+        guard let held, let done = held.live, done.isFinished else { return next }
+        guard let session = next.live, !session.cars.isEmpty else {
+            return date.timeIntervalSince(done.updated) < finalShownFor ? held : next
+        }
+        // The same session sent again without its flag is still over.
+        guard session.flag == nil, session.event == done.event, session.session == done.session,
+              abs(session.updatedAt - done.updatedAt) < 36 * 3_600_000 else { return next }
+        var over = next
+        over.live?.flag = done.flag
+        over.live?.elapsed = session.elapsed ?? done.elapsed
+        return over
+    }
 }
 
 // MARK: - Server and saved files

@@ -327,7 +327,7 @@ struct CarDetail: View {
                                           position: standing.position > 0 ? standing.position : nil,
                                           battle: live.battle, pit: live.pit, stale: stale,
                                           fetched: store.carHistory[car.number].flatMap { $0.belongs(to: session) ? $0 : nil },
-                                          updatedAt: session.updatedAt)
+                                          updatedAt: session.updatedAt, finished: session.isFinished)
                         }
                     }
                 }
@@ -368,6 +368,7 @@ struct CarDetail: View {
 
     private func timingNote(at now: Date) -> String {
         if let session = store.live?.live {
+            if session.isFinished { return "Final · updated \(Stamp.text(session.updated, now: now))" }
             let stale = store.isStale(session, at: now)
             return stale ? Stamp.updated(session.updated, now: now)
                 : "Live · updated \(session.updated.formatted(date: .omitted, time: .standard))"

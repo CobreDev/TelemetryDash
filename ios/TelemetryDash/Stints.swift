@@ -118,6 +118,8 @@ struct StintSections: View {
     /// The history fetched for this car, if it is from the session on screen.
     let fetched: ImsaCarHistory?
     let updatedAt: Double
+    /// Nothing is still running or coming after the checkered flag.
+    var finished = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -128,7 +130,7 @@ struct StintSections: View {
             if let pit {
                 PageHeading("Stints")
                 Figures(items: figures(pit), stale: stale)
-                if let next = pit.nextStop {
+                if let next = pit.nextStop, !finished {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Next stop (estimate)").font(.tower(.caption, .heavy)).foregroundStyle(RacePalette.quiet)
                         Text(next.shown(stale: stale)).font(.tower(.title3)).monospacedDigit()
@@ -180,7 +182,7 @@ struct StintSections: View {
         HStack(spacing: 10) {
             color.frame(width: 5).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
-                Text("Stint \(stint.number)\(stint.current ? old ? " · running at last update" : " · now" : "")")
+                Text("Stint \(stint.number)\(stint.current && !finished ? old ? " · running at last update" : " · now" : "")")
                     .font(.tower(.caption, .heavy))
                     .foregroundStyle(RacePalette.quiet)
                 Text("\(stint.driver ?? "Driver not named") · \(stint.text)")

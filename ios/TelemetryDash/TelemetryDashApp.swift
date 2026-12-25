@@ -79,7 +79,12 @@ final class RaceStore {
     /// What the last server request said, shown in Settings.
     private(set) var serverStatus: String?
     private(set) var live: LiveFeed?
-    private(set) var liveFailed = false
+    /// Polls that have failed in a row.
+    private var liveMisses = 0
+    /// The standings were read back from the phone and no poll has succeeded since.
+    private(set) var liveKept = false
+    /// One lost poll is normal on a weak signal, so it takes two to say the server can't be reached.
+    var liveFailed: Bool { liveKept || liveMisses > 1 }
     /// Stint histories by car number, for the detail screens that have been opened.
     private(set) var carHistory: [String: ImsaCarHistory] = [:]
     /// When the season on screen was fetched; nil while it is the app's own.
@@ -180,10 +185,10 @@ final class RaceStore {
         downloadProblem = nil
         serverStatus = nil
         GuideAssets.clearCache()
-        // The last session seen, marked old until a poll succeeds.
-        live = server.flatMap { try? Data(contentsOf: $0.folder().appending(path: "live.json")) }
-            .flatMap { try? JSONDecoder().decode(LiveFeed.self, from: $0) }
-        liveFailed = live != nil
+        // The last session seen, marked old until a poll succeeds unless it had finished.
+        live = server.flatMap { keptLive($0) }
+        liveKept = live != nil
+        liveMisses = 0
         carHistory = [:]
         seasonDate = nil
         seasonFailed = false
@@ -198,6 +203,17 @@ final class RaceStore {
         }
         fillRosters()
         savedRevision += 1
+    }
+
+    private func keptLive(_ server: RaceServer) -> LiveFeed? {
+        let file = server.folder().appending(path: "live.json")
+        guard let data = try? Data(contentsOf: file),
+              var feed = try? JSONDecoder().decode(LiveFeed.self, from: data) else { return nil }
+        let received = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+        feed.received(at: received ?? .distantPast)
+        if let session = feed.live, session.isFinished,
+           Date.now.timeIntervalSince(session.updated) > LiveFeed.finalShownFor { return nil }
+        return feed
     }
 
     /// An event with no published entry list uses the roster from its saved guide.
@@ -278,19 +294,37 @@ final class RaceStore {
         guard let server else { return false }
         do {
             let data = try await server.data("live")
-            let feed = try JSONDecoder().decode(LiveFeed.self, from: data)
             guard server == self.server else { return false }
-            live = feed
-            liveFailed = false
-            // Only a session with cars replaces the standings kept for no signal.
-            if feed.live?.cars.isEmpty == false {
-                server.keep(data, at: server.folder().appending(path: "live.json"))
-            }
+            try showLive(data)
             return true
         } catch {
-            if server == self.server { liveFailed = true }
+            if server == self.server { missedLive() }
             return false
         }
+    }
+
+    /// Takes in one answer from the live endpoint.
+    func showLive(_ data: Data, at date: Date = .now) throws {
+        var feed = try JSONDecoder().decode(LiveFeed.self, from: data)
+        feed.received(at: date)
+        live = LiveFeed.following(live, with: feed, at: date)
+        liveKept = false
+        liveMisses = 0
+        // Only a session with cars replaces the standings kept for no signal.
+        if let server, feed.live?.cars.isEmpty == false {
+            server.keep(data, at: server.folder().appending(path: "live.json"))
+        }
+    }
+
+    func missedLive() { liveMisses += 1 }
+
+    /// Seconds to the next poll: quick while a session is running and once after a lost one.
+    func livePollWait(at now: Date = .now) -> Int {
+        if liveMisses == 1 { return 10 }
+        guard let session = live?.live, !session.cars.isEmpty, !session.isFinished else { return 60 }
+        // A session last seen before the signal dropped may well still be running.
+        let age = now.timeIntervalSince(session.updated)
+        return age < (liveMisses > 0 ? 3 * 3600 : 600) ? 10 : 60
     }
 
     /// The kept history straight away, then a fresh one if the server answers.
@@ -452,8 +486,9 @@ final class RaceStore {
         savedRevision += 1
     }
 
+    /// The web's rule: old after a minute without a change. A final result doesn't get old.
     func isStale(_ session: LiveFeed.Session, at now: Date) -> Bool {
-        liveFailed || now.timeIntervalSince(session.updated) > 60
+        !session.isFinished && (liveKept || now.timeIntervalSince(session.updated) > 60)
     }
 
     /// The saved copy this weekend uses, if it was saved.
@@ -658,8 +693,12 @@ struct RaceDashboard: View {
                 .tag(RaceStore.Tab.schedule)
         }
         .tint(RacePalette.critical)
-        .task(id: scenePhase == .active) {
-            if scenePhase == .active { await store.refresh() }
+        // Read on each return to the app, and again each minute until it works.
+        .task(id: "\(scenePhase == .active) \(store.server?.base.absoluteString ?? "")") {
+            while scenePhase == .active, store.server != nil, !Task.isCancelled {
+                if await store.refresh() { break }
+                try? await Task.sleep(for: .seconds(60))
+            }
         }
         .task { await store.loadReminders() }
         // NASCAR is re-read each minute while shown, so live qualifying and time changes appear.
@@ -689,7 +728,7 @@ struct RaceDashboard: View {
         .task(id: "\(scenePhase == .active) \(store.series) \(store.server?.base.absoluteString ?? "")") {
             while scenePhase == .active, store.series == .imsa, store.server != nil, !Task.isCancelled {
                 await store.pollLive()
-                try? await Task.sleep(for: .seconds(10))
+                try? await Task.sleep(for: .seconds(store.livePollWait()))
             }
         }
         .sheet(isPresented: $store.showsGuide) {

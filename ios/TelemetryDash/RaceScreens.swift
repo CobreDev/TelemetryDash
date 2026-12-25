@@ -640,7 +640,11 @@ struct RaceTiming: View {
     }
 
     @ViewBuilder private func sessionHeader(at now: Date) -> some View {
-        if let session {
+        if let session, session.isFinished {
+            ScoreHeader(label: "", title: session.event, flag: .checkered, band: "Final",
+                        figure: session.elapsed, figureLabel: session.elapsed.map { _ in "Run" },
+                        details: [session.session, "Updated \(Stamp.text(session.updated, now: now))"])
+        } else if let session {
             let stale = store.isStale(session, at: now)
             ScoreHeader(label: stale ? "" : "Live", title: session.event,
                         flag: TowerFlag(session.flag),
