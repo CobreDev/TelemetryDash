@@ -531,6 +531,9 @@ while dimmed, at the next launch.
   been seen. Lost or old data neither rings nor counts as the flag clearing. IMSA's file can stand
   still under a red, so a red flag counts for 10 minutes after the last change; other news needs an
   answer in the last 30 seconds.
+- **A second red:** with an IMSA red still out, each later answer is checked against the server's flag
+  history, and it rings again only if another flag began since the red was last heard. If the server
+  saw neither, or for NASCAR across a signal gap, the second red stays quiet.
 - **Lost the server:** no answer for 30 seconds, said in red with "A red flag would not wake you."
 - **It only works with this screen open.** Closed or locked, only the ntfy alert reaches the phone.
 
