@@ -283,6 +283,40 @@ look the same. A row is never shorter than 29 stage pixels; cars that don't fit 
   else the last race (how a car finished if it wasn't running at the end). IMSA adds the last
   recorded class winners.
 
+## Overnight mode (iPhone)
+
+The moon button opens one dim screen (black, muted amber, brightness 12%, kept awake) to leave on
+beside the bed: clock, series and event, the flag in large letters, time or laps left, pinned cars
+and how old the timing is. It follows the sport on screen and asks the server every 10 seconds.
+Brightness and auto-lock are put back on leaving, on any step off screen and, if the app was closed
+while dimmed, at the next launch.
+
+- **Alarm:** a siren and vibration, with a flashing full-brightness screen and one large **Stop
+  alarm** button. It plays as media, so the ring/silent switch doesn't mute it, but the media volume
+  does; a volume under 60%, sound going elsewhere than the speaker and a phone not charging are
+  warned about.
+- **It rings** once each time a red flag comes out. A red already showing when the screen opens has
+  been seen. Lost or old data neither rings nor counts as the flag clearing. IMSA's file can stand
+  still under a red, so a red flag counts for 10 minutes after the last change; other news needs an
+  answer in the last 30 seconds.
+- **Lost the server:** no answer for 30 seconds, said in red with "A red flag would not wake you."
+- **It only works with this screen open.** Closed or locked, only the ntfy alert reaches the phone.
+
+## Widgets and Lock Screen activity (iPhone)
+
+Home Screen (small, medium) and Lock Screen (rectangular, inline) widgets, and a Lock Screen
+activity switched on in Settings. All show what the app last saved for the sport on screen: flag,
+time or laps left, up to three pinned cars, and the clock time of the data.
+
+- They change only while the app is open or IMSA Radio is playing. Widgets don't fetch.
+- Data 90 seconds old reads **Last seen** with its time, and the flag turns gray. A finished race
+  reads **Final** and doesn't age.
+- **Time left** is a fixed figure as of that time, not a running countdown.
+- iOS starts an activity only from the open app and ends it after 8 hours; opening the app starts
+  another. Swiping it away switches it off.
+- The app and widgets share an app group read from the signing profile, so a re-signed copy works
+  with whatever group its signer allows (`Shared/AppGroup.swift`).
+
 ## IMSA car pages
 
 Live, entry-list, archive and recorded cars share one layout. From 1060 px it is two columns: the
