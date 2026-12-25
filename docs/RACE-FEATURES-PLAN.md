@@ -1,6 +1,6 @@
 # Race features plan
 
-Status: approved 2026-12-24. Phase 0 and Phase 1 in progress. ntfy is included, with the Phase 2 alerts.
+Status: approved 2026-12-24; on 2026-12-25 all remaining phases were approved (`BUILD-PLAN.md`). ntfy is included, with the Phase 2 alerts.
 
 Left out on purpose: packing list, ticket wallet, TV delay sync, friends (pick'em, shared pins) and
 Apple Watch.

@@ -1,4 +1,4 @@
-# Follow-up fixes plan (written December 25, 2026, not yet approved)
+# Follow-up fixes plan (written December 25, 2026, approved the same day; order in BUILD-PLAN.md)
 
 Everything the alert review and the branch cleanup review left unfixed. Branch: `race-features`
 (not pushed past the last GitHub copy). Each stage: Sonnet builds, Haiku runs the tests, Opus
