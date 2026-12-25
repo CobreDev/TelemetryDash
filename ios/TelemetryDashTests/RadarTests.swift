@@ -33,6 +33,14 @@ struct RadarTests {
         #expect(!radar.missing && radar.revision == drawn + 1)
     }
 
+    @Test func aTileLostAfterArrivingIsReportedMissing() async {
+        let radar = picture()
+        _ = await radar.take(first)
+        for tile in tiles { radar.record(tile, of: first, arrived: true) }
+        radar.record(tiles[0], of: first, arrived: false)
+        #expect(radar.partial)
+    }
+
     @Test func theLastGoodPictureStaysUntilTheNewOneHasLoaded() async {
         let radar = picture()
         _ = await radar.take(first)

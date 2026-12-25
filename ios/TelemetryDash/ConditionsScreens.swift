@@ -319,7 +319,9 @@ final class RadarPicture {
         if arrived {
             bad.remove(tile)
             good.insert(tile)
-        } else if !good.contains(tile) {
+        } else {
+            // Even one that arrived before: the map is asking again because it no longer has it.
+            good.remove(tile)
             bad.insert(tile)
         }
     }
