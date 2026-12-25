@@ -68,6 +68,22 @@ struct OvernightTests {
         #expect(rang && !watch.unsure)
     }
 
+    @Test func aSecondRedRingsWhenIMSAsClockRunsBehind() throws {
+        var watch = RedFlagWatch(reading(false, heard: 10))
+        func saw(_ next: RedFlagWatch.Reading?) -> Bool { watch.saw(next) }
+        #expect(saw(reading(true, heard: 100)))
+        #expect(!saw(reading(true, heard: 125)))
+        // The green is dated before the red was last heard, but the server heard it afterwards.
+        let history = try JSONDecoder().decode(FlagHistory.self, from: Data(#"""
+            {"now":9000000,"live":{"event":"E","session":"Race","periods":[
+            {"flag":"red","from":40000,"to":95000,"gapBefore":false,"seen":50000},
+            {"flag":"green","from":95000,"to":115000,"gapBefore":false,"seen":110000},
+            {"flag":"red","from":115000,"to":null,"gapBefore":false,"seen":120000}]}}
+            """#.utf8))
+        let rang = watch.confirm(history)
+        #expect(rang)
+    }
+
     @Test func theSameRedStaysQuietWhenIMSAsClockRunsAhead() throws {
         var watch = RedFlagWatch(reading(false, heard: 10))
         func saw(_ next: RedFlagWatch.Reading?) -> Bool { watch.saw(next) }

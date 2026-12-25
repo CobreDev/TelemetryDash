@@ -172,6 +172,8 @@ export function ScannerView({ entryList }: { entryList?: EntryList }) {
     }
     const { channel } = checked;
     const next = withChannel(rest, channel);
+    // Typed and typed back: saying "changed" would swap the last change's Undo for one that does nothing.
+    if (toCsv(next) === toCsv(draft)) { setForm(undefined); return draft; }
     change(next, `${called(channel)} ${form.original ? 'changed' : 'added'}.${lostPriority(next, channel) ?? ''}`);
     setForm(undefined);
     return next;

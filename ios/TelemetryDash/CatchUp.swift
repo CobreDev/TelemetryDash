@@ -147,6 +147,8 @@ struct FlagHistory: Decodable {
         let from: Double
         let to: Double?
         let gapBefore: Bool
+        /// When the server first heard it, by its own clock; `from` is often IMSA's. Nil from an older server.
+        var seen: Double? = nil
     }
     struct Session: Decodable {
         let event, session: String

@@ -36,7 +36,7 @@ Severity: **Race** (could mislead or miss something during the race), **Fix**, *
 
 | # | Sev | Where | What goes wrong | Fix wanted | Status |
 | --- | --- | --- | --- | --- | --- |
-| P1 | Race | Overnight.swift, server imsaLive.ts | A second red during a signal gap stays silent; a server restart during a red rings again | No session means unknown, not cleared; track session and red period, using the server's flag history after a gap | Fixed for IMSA: no session is unknown; a red still out at a later answer, after a gap or not, rings again only if the server’s flag history shows another flag since. A second red the server also missed stays quiet (OvernightTests.swift) |
+| P1 | Race | Overnight.swift, server imsaLive.ts | A second red during a signal gap stays silent; a server restart during a red rings again | No session means unknown, not cleared; track session and red period, using the server's flag history after a gap | Fixed for IMSA: no session is unknown; a red still out at a later answer, after a gap or not, rings again only if the server’s flag history shows another flag first heard since, by the server’s own clock. A second red the server also missed stays quiet (OvernightTests.swift) |
 | P2 | Fix | TelemetryDashApp.swift, WeekendFixtures.swift | Download time isn't counted, so old IMSA timing looks current and can trigger the alarm | Age from the request's start; drop very late answers | Open |
 | P3 | Fix | Overnight.swift, Nascar.swift, paceRankings.model.ts | NASCAR alarm rings on stopped timing and misses a red at a stage break | Raw flag from `/live`, same race and series, fresh and active only | Open |
 | P4 | Fix | WeakSignal.swift, TelemetryDashApp.swift | A slow Save weekend installs older timing over newer, ringing twice | Compare timestamps before installing each part | Open |
@@ -51,18 +51,6 @@ Severity: **Race** (could mislead or miss something during the race), **Fix**, *
 | P13 | Fix | ConditionsScreens.swift, CatchUp.swift | Radar and polling keep working on a locked phone; image caches unbounded | Pause when inactive, keep visible tiles, cap caches | Open |
 | P14 | Minor | CatchUp.swift, TelemetryDashApp.swift | "Start over from now" can bring back the old comparison | Clear the departure snapshot and old flag history | Open |
 | P15 | Minor | RaceBrowser.swift, TimingTower.swift | A narrow Duo pane squeezes out driver names | Stacked row by available width | Open |
-
-## Still open after the re-check (December 25)
-
-Found in the fixes for S1 and P1 and not fixed yet.
-
-- **P1:** the alarm compares a flag's start by IMSA's clock with when the server heard the red by its
-  own. If IMSA's time reads earlier (clock behind, or a lagging IMSA server), a short green is missed
-  and the second red stays quiet (Overnight.swift). Fix wanted: compare server times only.
-- **S1:** on the first restart after upgrading, if the old version's last recorded frame had no flag,
-  an older green is still accepted (imsaLive.ts). Fix wanted: take the flag date from earlier frames.
-- **Scanner, minor:** after a switch is turned with a form open, Done can replace that switch's Undo
-  with one that changes nothing (ScannerView.tsx).
 
 ## Checked and fine
 

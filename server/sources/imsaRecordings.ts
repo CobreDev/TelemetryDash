@@ -18,8 +18,9 @@ type Recording = ImsaRecordedRace & {
 /**
  * `at` is the newest file change; `boardAt` and `sessionAt` each file's, absent from older recordings.
  * `flagDated` is the newest flag file taken, kept while that file is out of reach and `session` null.
+ * `heardAt` is when the feed answered for `session`, by the server's clock.
  */
-export type Frame = { at: number; boardAt?: number; sessionAt?: number; flagDated?: number; results: FeedResults; session: FeedSession | null };
+export type Frame = { at: number; boardAt?: number; sessionAt?: number; flagDated?: number; heardAt?: number; results: FeedResults; session: FeedSession | null };
 
 /** A session's recordings share this name; each server run adds its own timestamp. */
 export const recordingName = (results: FeedResults) =>
@@ -75,8 +76,11 @@ export async function replaySession(name: string, onFrame: (frame: Frame) => voi
   for (const path of (await recordingFiles(join(config.dataDir, 'imsa'))).get(name) ?? []) await readFrames(path, onFrame);
 }
 
-/** The session most recently written: its last update, stints and flags, from one read of its files. */
-export async function latestSession(): Promise<{ name: string; frame: Frame; stints: StintTracker; flags: FlagTracker } | undefined> {
+/**
+ * The session most recently written: its last update, stints, flags and newest flag file's date, from
+ * one read of its files. The last frame may have no flag file, and older recordings no `flagDated`.
+ */
+export async function latestSession(): Promise<{ name: string; frame: Frame; stints: StintTracker; flags: FlagTracker; flagDated: number } | undefined> {
   const sessions = await recordingFiles(join(config.dataDir, 'imsa'));
   const files = await Promise.all([...sessions].flatMap(([name, paths]) => paths.map(async (path) =>
     ({ name, path, written: (await stat(path).catch(() => undefined))?.mtimeMs ?? 0 }))));
@@ -85,19 +89,22 @@ export async function latestSession(): Promise<{ name: string; frame: Frame; sti
     let last: Frame | undefined;
     let stints = stintTracker();
     let flags = flagTracker();
+    let flagDated = 0;
     for (const path of sessions.get(name)!) {
       await readFrames(path, (frame) => {
         // A later year can reuse the name.
         if (last && frame.at - last.at > SAME_SESSION) {
           stints = stintTracker();
           flags = flagTracker();
+          flagDated = 0;
         }
         observeFrame(stints, frame);
-        flags.observe(frame.results, frame.session, frame.at);
+        flags.observe(frame.results, frame.session, frame.at, undefined, frame.heardAt);
+        flagDated = Math.max(flagDated, frame.flagDated ?? frame.sessionAt ?? 0);
         last = frame;
       });
     }
-    if (last) return { name, frame: last, stints, flags };
+    if (last) return { name, frame: last, stints, flags, flagDated };
   }
   return undefined;
 }

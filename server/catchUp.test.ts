@@ -18,9 +18,9 @@ describe('IMSA flag periods', () => {
     flags.observe(results, flag('Full Course Yellow'), 21_000);
     flags.observe(results, flag('Red'), 31_000);
     expect(flags.periods()).toEqual([
-      { flag: 'green', from: 1_000, to: 21_000, gapBefore: true },
-      { flag: 'yellow', from: 21_000, to: 31_000, gapBefore: false },
-      { flag: 'red', from: 31_000, to: null, gapBefore: false },
+      { flag: 'green', from: 1_000, to: 21_000, gapBefore: true, seen: 1_000 },
+      { flag: 'yellow', from: 21_000, to: 31_000, gapBefore: false, seen: 21_000 },
+      { flag: 'red', from: 31_000, to: null, gapBefore: false, seen: 31_000 },
     ]);
   });
 
@@ -39,8 +39,8 @@ describe('IMSA flag periods', () => {
     flags.observe(results, flag('Green'), 1_000, 10_000);
     flags.observe(results, flag('Green'), 3 * FLAG_GAP);
     expect(flags.periods()).toEqual([
-      { flag: 'green', from: 0, to: 10_000, gapBefore: true },
-      { flag: 'green', from: 3 * FLAG_GAP, to: null, gapBefore: true },
+      { flag: 'green', from: 0, to: 10_000, gapBefore: true, seen: 0 },
+      { flag: 'green', from: 3 * FLAG_GAP, to: null, gapBefore: true, seen: 3 * FLAG_GAP },
     ]);
   });
 

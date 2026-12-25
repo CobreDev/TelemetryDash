@@ -1,8 +1,8 @@
 // Made-up session data: the real feed only changes while cars are on track.
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { gunzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GONE_AFTER, liveState, toLive } from '../src/data/imsa/live';
 import { config } from './config';
@@ -36,6 +36,13 @@ const recorded = async () => {
   const [file] = await readdir(join(dir, 'imsa'));
   return gunzipSync(await readFile(join(dir, 'imsa', file!))).toString().trim().split('\n').map((line) => JSON.parse(line));
 };
+
+/** The recording as the version before `flagDated` and `heardAt` wrote it. */
+async function recordedByOldVersion() {
+  const lines = (await recorded()).map(({ flagDated: _, heardAt: __, ...frame }) => JSON.stringify(frame));
+  const [file] = await readdir(join(dir, 'imsa'));
+  await writeFile(join(dir, 'imsa', file!), gzipSync(`${lines.join('\n')}\n`));
+}
 
 describe('IMSA live timing', () => {
   it('keeps car numbers as text, drops support vehicles and tolerates missing fields', () => {
@@ -222,7 +229,7 @@ describe('IMSA live timing', () => {
     expect(restarted.flags().map((p) => p.flag)).toEqual(['red']);
   });
 
-  it('still refuses an older flag after a restart when the flag file had been out of reach', async () => {
+  it.each(['this', 'an older'])('refuses an older flag after a restart, %s version having lost the flag file', async (version) => {
     const { feed, fetcher } = fakeFeed();
     let failFlag = false;
     const flaky = ((url: string, init: RequestInit) =>
@@ -230,14 +237,17 @@ describe('IMSA live timing', () => {
     let clock = START + 1_000;
     const collector = imsaCollector(flaky, () => clock);
     feed.session = { R: 1, F: 'Red', TR: '00:30:00' };
-    feed.modified = clock = START + 20_000;
+    feed.modified = START + 20_000;
+    clock = START + 25_000;
     await collector.poll();
+    const redSeen = clock;
     // The leaderboard carries on for longer than a flag is trusted.
     failFlag = true;
     feed.results = board([car(1, '023', { L: 302 })]);
     feed.modified = clock = START + 120_000;
     await collector.poll();
     expect((await recorded()).at(-1).session).toBeNull();
+    if (version === 'an older') await recordedByOldVersion();
 
     failFlag = false;
     feed.session = { R: 1, F: 'Green', TR: '00:31:00' };
@@ -245,7 +255,8 @@ describe('IMSA live timing', () => {
     const restarted = imsaCollector(flaky, () => clock);
     await restarted.poll();
     expect(restarted.current()?.flag).not.toBe('Green');
-    expect(restarted.flags().map((p) => p.flag)).toEqual(['red']);
+    // When the red was first heard survives too, by our clock. An older recording only has IMSA's.
+    expect(restarted.flags()).toMatchObject([{ flag: 'red', seen: version === 'this' ? redSeen : START + 20_000 }]);
   });
 
   it('follows the flag while only the leaderboard fails, keeping the last board', async () => {
