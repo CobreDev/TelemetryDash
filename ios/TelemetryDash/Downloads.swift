@@ -5,8 +5,9 @@ import UIKit
 // stopped, and keeps the screen awake while it runs.
 
 /// Puts the file at `path` under /api/v1/ into `destination`, reporting how much of it has arrived.
-typealias RaceDownload = (_ path: String, _ destination: URL,
-                          _ progress: @escaping @Sendable (Double) -> Void) async throws -> Void
+/// Returns the server's tag for that version; a file still the same as `held` is copied from there.
+typealias RaceDownload = (_ path: String, _ destination: URL, _ held: ResumingDownload.Held?,
+                          _ progress: @escaping @Sendable (Double) -> Void) async throws -> String?
 
 nonisolated enum Retry {
     static let waits: [Duration] = [.seconds(2), .seconds(5), .seconds(10)]
@@ -41,6 +42,12 @@ nonisolated enum Retry {
 /// A download that keeps what arrived and asks only for the rest next time. A server without
 /// Range support sends the whole file again, which also works. No limit on the total time.
 nonisolated enum ResumingDownload {
+    /// A copy already on the phone, and the tag the server gave it.
+    struct Held {
+        let tag: String
+        let file: URL
+    }
+
     static func part(_ destination: URL) -> URL { destination.appendingPathExtension("part") }
     /// What identifies the version the part came from.
     static func validator(_ destination: URL) -> URL { destination.appendingPathExtension("validator") }
@@ -49,9 +56,11 @@ nonisolated enum ResumingDownload {
         (try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int) ?? 0
     }
 
-    static func run(_ url: URL, to destination: URL,
-                    configuration: URLSessionConfiguration = .default,
-                    progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws {
+    /// Every file goes through one session, so a save reuses its connections.
+    @discardableResult
+    static func run(_ url: URL, to destination: URL, unless known: Held? = nil,
+                    session: URLSession = RaceServer.downloads,
+                    progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> String? {
         var request = URLRequest(url: url)
         // Silence for this long ends a try; a slow transfer can take as long as it needs.
         request.timeoutInterval = 60
@@ -65,13 +74,15 @@ nonisolated enum ResumingDownload {
             request.setValue(version, forHTTPHeaderField: "If-Range")
         } else {
             held = 0
+            // A half-arrived file is finished first; only a fresh request can be answered 304.
+            if let known { request.setValue(known.tag, forHTTPHeaderField: "If-None-Match") }
         }
 
-        let receiver = Receiver(destination: destination, held: held, progress: progress)
-        let session = URLSession(configuration: configuration, delegate: receiver, delegateQueue: nil)
-        defer { session.finishTasksAndInvalidate() }
+        let receiver = Receiver(destination: destination, held: held, known: held == 0 ? known : nil,
+                                progress: progress)
         let task = session.dataTask(with: request)
-        try await withTaskCancellationHandler {
+        task.delegate = receiver
+        return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 receiver.done = continuation
                 task.resume()
@@ -83,18 +94,22 @@ nonisolated enum ResumingDownload {
 
     /// The session calls these one at a time.
     private final class Receiver: NSObject, URLSessionDataDelegate, @unchecked Sendable {
-        var done: CheckedContinuation<Void, Error>?
+        var done: CheckedContinuation<String?, Error>?
         private let destination: URL
         private let held: Int
+        private let known: Held?
+        private var unchanged = false
+        private var tag: String?
         private let progress: @Sendable (Double) -> Void
         private var file: FileHandle?
         private var written = 0
         private var total: Int?
         private var problem: Error?
 
-        init(destination: URL, held: Int, progress: @escaping @Sendable (Double) -> Void) {
+        init(destination: URL, held: Int, known: Held?, progress: @escaping @Sendable (Double) -> Void) {
             self.destination = destination
             self.held = held
+            self.known = known
             self.progress = progress
         }
 
@@ -113,7 +128,12 @@ nonisolated enum ResumingDownload {
             let files = FileManager.default
             let part = ResumingDownload.part(destination)
             let version = ResumingDownload.validator(destination)
+            // A weak ETag can't say the bytes are the same.
+            tag = response?.value(forHTTPHeaderField: "ETag").flatMap { $0.hasPrefix("W/") ? nil : $0 }
             switch response?.statusCode ?? 0 {
+            case 304 where known != nil:
+                unchanged = true
+                return
             case 206:
                 // "bytes 100-199/200"
                 let range = response?.value(forHTTPHeaderField: "Content-Range")?
@@ -130,8 +150,6 @@ nonisolated enum ResumingDownload {
                 try Data().write(to: part)
                 written = 0
                 total = response.map { Int($0.expectedContentLength) }.flatMap { $0 > 0 ? $0 : nil }
-                // A weak ETag can't say the bytes are the same.
-                let tag = response?.value(forHTTPHeaderField: "ETag").flatMap { $0.hasPrefix("W/") ? nil : $0 }
                 if let mark = tag ?? response?.value(forHTTPHeaderField: "Last-Modified") {
                     try Data(mark.utf8).write(to: version)
                 }
@@ -164,6 +182,11 @@ nonisolated enum ResumingDownload {
                 if let problem { throw problem }
                 if let error { throw error }
                 let files = FileManager.default
+                if unchanged, let known {
+                    try? files.removeItem(at: destination)
+                    try files.copyItem(at: known.file, to: destination)
+                    return Optional(known.tag)
+                }
                 let part = ResumingDownload.part(destination)
                 if let total, written != total {
                     if written > total { try? files.removeItem(at: part) }
@@ -172,6 +195,7 @@ nonisolated enum ResumingDownload {
                 try? files.removeItem(at: destination)
                 try files.moveItem(at: part, to: destination)
                 try? files.removeItem(at: ResumingDownload.validator(destination))
+                return tag
             }
             done?.resume(with: result)
             done = nil
@@ -189,11 +213,11 @@ extension RaceServer {
         }
     }
 
-    func persistentDownload(_ path: String, to destination: URL,
-                            progress: @escaping @Sendable (Double) -> Void) async throws {
+    func persistentDownload(_ path: String, to destination: URL, unless held: ResumingDownload.Held? = nil,
+                            progress: @escaping @Sendable (Double) -> Void) async throws -> String? {
         let url = base.appending(path: "api/v1/" + path)
-        try await Retry.run(reached: { ResumingDownload.size(ResumingDownload.part(destination)) }) {
-            try await ResumingDownload.run(url, to: destination, progress: progress)
+        return try await Retry.run(reached: { ResumingDownload.size(ResumingDownload.part(destination)) }) {
+            try await ResumingDownload.run(url, to: destination, unless: held, progress: progress)
         }
     }
 }

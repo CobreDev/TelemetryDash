@@ -315,7 +315,7 @@ struct RaceServer: Equatable {
     /// A weak signal can trickle for minutes, so each request also has a total limit.
     static let quick = session(limit: 30)
     /// What a save reads can take as long as it keeps arriving.
-    private static let downloads = URLSession(configuration: .default)
+    nonisolated static let downloads = URLSession(configuration: .default)
 
     private static func session(limit: TimeInterval) -> URLSession {
         let configuration = URLSessionConfiguration.default
@@ -396,6 +396,12 @@ enum GuideDownload {
     /// Half a download is picked up again for this long.
     private static let resumable: TimeInterval = 24 * 3600
 
+    /// The server's tag for each file in a copy, by the path it was fetched from.
+    private static func tags(in copy: URL) -> [String: String] {
+        let file = copy.appending(path: "tags.json")
+        return (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
+    }
+
     static func staging(_ event: String, in folder: URL) -> URL {
         folder.appending(path: "guides/.staging-\(event)", directoryHint: .isDirectory)
     }
@@ -435,14 +441,25 @@ enum GuideDownload {
             try JSONEncoder().encode(pending).write(to: note)
         }
 
+        // Filed under the event it covers, which is what the app looks up.
+        let destination = folder.appending(path: "guides/\(guide.event)", directoryHint: .isDirectory)
+        // Only read here: the installed copy stays whole until the new one replaces it.
+        let installed = tags(in: destination)
+        var arrived = tags(in: staging)
         var bytes = 0
         let count = Double(names.count)
         for (index, name) in names.enumerated() {
             let file = staging.appending(path: name)
             if !files.fileExists(atPath: file.path) {
-                try await download("\(path)/\(guide.id)/\(name)", file) { part in
+                let remote = "\(path)/\(guide.id)/\(name)"
+                let old = destination.appending(path: name)
+                let held = installed[remote].flatMap {
+                    files.fileExists(atPath: old.path) ? ResumingDownload.Held(tag: $0, file: old) : nil
+                }
+                arrived[remote] = try await download(remote, file, held) { part in
                     Task { @MainActor in progress((Double(index) + part) / count) }
                 }
+                try JSONEncoder().encode(arrived).write(to: staging.appending(path: "tags.json"), options: .atomic)
             }
             bytes += ResumingDownload.size(file)
             progress(Double(index + 1) / Double(names.count))
@@ -453,8 +470,6 @@ enum GuideDownload {
         try JSONEncoder().encode(info).write(to: staging.appending(path: "info.json"))
         try files.removeItem(at: note)
 
-        // Filed under the event it covers, which is what the app looks up.
-        let destination = folder.appending(path: "guides/\(guide.event)", directoryHint: .isDirectory)
         try RaceServer.install(staging, at: destination)
         return guide.event
     }

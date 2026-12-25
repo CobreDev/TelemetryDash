@@ -614,7 +614,7 @@ final class RaceStore {
             if try await GuideDownload.save(
                 for: weekend.id, from: server,
                 get: { try await server.persistentFetch($0) },
-                download: { try await server.persistentDownload($0, to: $1, progress: $2) },
+                download: { try await server.persistentDownload($0, to: $1, unless: $2, progress: $3) },
                 progress: { [weak self] value in
                     // Reports can arrive late and out of order.
                     guard let self, let held = downloading, held.weekend == weekend.id else { return }

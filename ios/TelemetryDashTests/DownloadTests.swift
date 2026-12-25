@@ -54,7 +54,7 @@ private nonisolated final class Stub: URLProtocol, @unchecked Sendable {
     }
 
     private func get() async throws {
-        try await ResumingDownload.run(url, to: file, configuration: Stub.configuration)
+        try await ResumingDownload.run(url, to: file, session: URLSession(configuration: Stub.configuration))
     }
 
     private func text() throws -> String { try String(contentsOf: file, encoding: .utf8) }
@@ -122,6 +122,61 @@ private nonisolated final class Stub: URLProtocol, @unchecked Sendable {
         #expect(tries == 1)
     }
 
+    @Test func anUnchangedFileIsCopiedFromTheHeldOne() async throws {
+        let old = folder.appending(path: "old.pdf")
+        try Data("held".utf8).write(to: old)
+        Stub.answers = [.init(status: 304, headers: ["ETag": "\"v1\""])]
+        let tag = try await ResumingDownload.run(url, to: file, unless: .init(tag: "\"v1\"", file: old),
+                                                 session: URLSession(configuration: Stub.configuration))
+        #expect(tag == "\"v1\"")
+        #expect(try text() == "held")
+        #expect(Stub.asked.last?.value(forHTTPHeaderField: "If-None-Match") == "\"v1\"")
+    }
+
+    @Test @MainActor func anUpdateFetchesOnlyWhatChangedAndAFailedOneChangesNothing() async throws {
+        let server = try #require(RaceServer("guide.local"))
+        var versions = ["5.jpg": "a", "7.jpg": "b", "guide.pdf": "c"]
+        var fetched: [String] = []
+        var down = ""
+        func save() async throws {
+            _ = try await GuideDownload.save(
+                for: "x-2027", from: server, in: folder,
+                get: { _ in (Data(#"[{"id":"x-2027","label":"X","cars":["5","7"],"pdf":true}]"#.utf8), 200) },
+                download: { path, destination, held, _ in
+                    let name = destination.lastPathComponent
+                    if name == down { throw URLError(.notConnectedToInternet) }
+                    let version = versions[name]!
+                    if let held, held.tag == version {
+                        try FileManager.default.copyItem(at: held.file, to: destination)
+                    } else {
+                        fetched.append(name)
+                        try Data(version.utf8).write(to: destination)
+                    }
+                    return version
+                },
+                progress: { _ in })
+        }
+        func installed(_ name: String) -> String? {
+            try? String(contentsOf: server.folder(in: folder).appending(path: "guides/x-2027/\(name)"), encoding: .utf8)
+        }
+
+        try await save()
+        #expect(fetched == ["5.jpg", "7.jpg", "guide.pdf"])
+
+        versions["5.jpg"] = "new"
+        fetched = []
+        down = "guide.pdf"
+        await #expect(throws: URLError.self) { try await save() }
+        #expect(fetched == ["5.jpg"])
+        #expect(installed("cars/5.jpg") == "a" && installed("guide.pdf") == "c")
+
+        down = ""
+        fetched = []
+        try await save()
+        #expect(fetched.isEmpty)
+        #expect(installed("cars/5.jpg") == "new" && installed("cars/7.jpg") == "b" && installed("guide.pdf") == "c")
+    }
+
     @Test @MainActor func aHalfSaveKeepsItsFilesAndTheEarlierCopy() async throws {
         let server = try #require(RaceServer("guide.local"))
         var label = "Daytona"
@@ -133,10 +188,11 @@ private nonisolated final class Stub: URLProtocol, @unchecked Sendable {
                 get: { _ in
                     (Data(#"[{"id":"x-2027","label":"\#(label)","cars":["5","7"],"pdf":true}]"#.utf8), 200)
                 },
-                download: { path, destination, _ in
+                download: { path, destination, _, _ in
                     if !down.isEmpty, path.hasSuffix(down) { throw URLError(.notConnectedToInternet) }
                     fetched.append(destination.lastPathComponent)
                     try Data(label.utf8).write(to: destination)
+                    return nil
                 },
                 progress: { _ in })
         }
