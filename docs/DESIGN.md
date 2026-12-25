@@ -291,19 +291,33 @@ session clock file, so a stalled leaderboard counts as a gap.
 polled every few seconds. A car's details ask `/live/cars/{number}` for it, again every 30 s, and
 keep the last answer on the device for when the server can't be reached. API replies are gzipped.
 
-- **Pit stops:** IMSA's own count. A visit to pit road that doesn't raise it (a drive-through, a
-  flickering flag) isn't a stop. A new count is used once the next update agrees, so a one-off
-  glitch is ignored. A lower count that holds removes the stints the higher one started.
+The feed is unofficial and any field can be wrong for a while. A time is only given as certain
+when the pit flag was seen going on or off; where the stop count, flag and name disagree, the time
+is unknown. A stint is only dropped when nothing but a since-corrected count or name said it began.
+
+- **Pit stops:** IMSA's own count, used once two updates agree. A visit to pit road that doesn't
+  raise it (a drive-through, a flickering flag) isn't a stop. A lower count is believed only if it
+  takes back just the latest stop and holds 3 minutes; a bigger drop is a feed fault, and stops
+  counted afterwards from the lower number add to the old total.
+- **Stop taken back:** its stint goes if only the count said it began. Otherwise it stays: with
+  its times if a different driver got in, without them if not.
 - **Stint:** from pit exit to the next pit entry, within one 10-second poll. The first stint
-  starts when the race did (from the race clock), if the car had no stops when first seen.
+  starts when the race did (once two race clock readings agree), if the car had no stops when
+  first seen within an hour of the start.
+- **Matching a count to a pit visit:** a count belongs to a visit in progress, one that ended in
+  the last 3 minutes, or one starting within 90 seconds. With none, the stint's start and the last
+  one's end are unknown. If the count could be for a stop already recorded, no stint is added, but
+  the current one's start becomes unknown. The start shows "+" while waiting for the visit.
 - **In car:** time since the current driver got in, running over stints where they stayed aboard.
-- **Start not seen:** if the server joined late, or updates stopped for over 60 seconds around a
-  stop, the start is unknown. It reads "12m+" (at least that long) and the history says
-  "Not seen". Stints missed entirely are counted and noted.
+- **Start not seen:** if the server joined late, the car's updates stopped for over 60 seconds
+  around a stop, a pit visit of a minute or more is never counted, or the pit flag stuck on while
+  the car kept lapping. It reads "12m+" (at least that long) and the history says "Not seen".
+  Stints missed entirely are counted and noted.
 - **Driver changes:** times the named driver differs from the last one named. "At least" when any
-  stint went unseen. A blank name changes nothing; a new name must hold 15 seconds. A new name
-  on a stint that already has a driver (and isn't within a minute of a counted stop) starts a new
-  stint at the last pit exit, or with its start unseen; the earlier stint keeps its driver.
+  stint went unseen or is in doubt. A blank name changes nothing; a name must hold 15 seconds. In
+  the first 3 minutes of a stint a new name corrects who got in. Later it starts a new stint, at
+  the last pit exit if that visit took a minute or more, otherwise with its start unseen. With no
+  recent pit visit or gap it must hold 3 minutes, and the time in car is left out meanwhile.
 - **Next stop (estimate):** this stint's start plus the median of the car's last five full stints
   of 10 minutes or more. Needs two; races only; none while the car is in the pits. It doesn't
   allow for cautions, damage or drive-time rules.

@@ -128,6 +128,179 @@ describe('IMSA stints', () => {
     expect(info).toMatchObject({ driverChanges: 1, inCar: { driver: 'Bo', startSeen: false } });
   });
 
+  // Ann, Bo and Cy ran full stints; Dee has been in since 121.
+  const long: [number, number, number, string][] = [
+    [0, 0, 0, 'Ann'], [40, 0, 1, 'Ann'], [41, 1, 0, 'Bo'], [80, 1, 1, 'Bo'], [81, 2, 0, 'Cy'], [120, 2, 1, 'Cy'], [121, 3, 0, 'Dee'],
+  ];
+  const seen = [[1, 'Ann', '40m'], [2, 'Bo', '39m'], [3, 'Cy', '39m']];
+
+  it.each([[0, 1], [2, 1], [0, 20], [1, 20]])('keeps every stint when the stop count drops to %i for %i min', (low, minutes) => {
+    const dip: typeof long = [...long, [130, low, 0, 'Dee']];
+    for (const updates of [[...dip, [130 + minutes - 0.5, low, 0, 'Dee']] as typeof long, [...dip, [130 + minutes, 3, 0, 'Dee'], [155, 3, 0, 'Dee']] as typeof long]) {
+      const info = run(updates);
+      expect(info).toMatchObject({ stops: 3, driverChanges: 3, driverChangesComplete: true, missedStints: 0, inCar: { driver: 'Dee', since: START + 121 * MIN } });
+      expect(drivers(info).slice(0, 3)).toEqual(seen);
+    }
+  });
+
+  it('follows a stop IMSA takes back for good, but keeps the stint seen from the pit exit', () => {
+    const lower = run([...long, [130, 2, 0, 'Dee'], [140, 2, 0, 'Dee']]);
+    expect(lower).toMatchObject({ stops: 2, inCar: { driver: 'Dee', since: START + 121 * MIN } });
+    expect(drivers(lower)).toEqual([...seen, [4, 'Dee', '19m']]);
+    const next = run([...long, [130, 2, 0, 'Dee'], [160, 2, 1, 'Dee'], [161, 3, 0, 'Eve'], [170, 3, 0, 'Eve']]);
+    expect(drivers(next)).toEqual([...seen, [4, 'Dee', '39m'], [5, 'Eve', '9m']]);
+    // The count coming back that late could be a stop with no pit flag.
+    const back = run([...long, [130, 2, 0, 'Dee'], [140, 3, 0, 'Dee'], [150, 3, 0, 'Dee']]);
+    expect(back).toMatchObject({ stops: 3, inCar: { driver: 'Dee', startSeen: false } });
+    expect(back.history).toHaveLength(4);
+  });
+
+  it('goes on recording stops when the feed starts counting again from zero', () => {
+    const info = run([...long, [130, 0, 0, 'Dee'], [160, 0, 1, 'Dee'], [161, 1, 0, 'Dee'], [200, 1, 1, 'Dee'], [201, 2, 0, 'Eve'], [210, 2, 0, 'Eve']]);
+    expect(drivers(info)).toEqual([...seen, [4, 'Dee', '39m'], [5, 'Dee', '39m'], [6, 'Eve', '9m']]);
+    expect(info.stops).toBe(5);
+  });
+
+  it('does not take a later stop for the late count of an uncounted driver swap', () => {
+    const info = run([[0, 0, 0, 'Ann'], [40, 0, 1, 'Ann'], [41, 0, 0, 'Bo'], [80, 1, 0, 'Bo'], [80.5, 1, 1, 'Bo'], [81.5, 1, 0, 'Bo'], [90, 1, 0, 'Bo']]);
+    expect(info.stint).toMatchObject({ since: START + 81.5 * MIN, text: '8m' });
+    expect(drivers(info)).toEqual([[1, 'Ann', '40m'], [2, 'Bo', '39m'], [3, 'Bo', '8m']]);
+  });
+
+  it('takes a name that comes late as the driver who got in at the stop', () => {
+    const late: typeof long = [[0, 0, 0, 'Ann'], [40, 0, 1, 'Ann'], [41, 1, 0, 'Ann'], [42.5, 1, 0, 'Bo']];
+    const info = run([...late, [60, 1, 0, 'Bo']]);
+    expect(drivers(info)).toEqual([[1, 'Ann', '40m'], [2, 'Bo', '19m']]);
+    expect(info).toMatchObject({ driverChanges: 1, driverChangesComplete: true, inCar: { since: START + 41 * MIN } });
+    const after = run([...late, [80, 2, 0, 'Bo'], [80.5, 2, 1, 'Bo'], [81.5, 2, 0, 'Bo'], [90, 2, 0, 'Bo']]);
+    expect(drivers(after)).toEqual([[1, 'Ann', '40m'], [2, 'Bo', '39m'], [3, 'Bo', '8m']]);
+  });
+
+  it('keeps the driver between two feed gaps when the first driver is back', () => {
+    const info = run([[0, 0, 0, 'Ann'], [45, 0, 0, 'Bo'], [85, 0, 0, 'Ann'], [90, 0, 0, 'Ann']], stintTracker(), [[35, 45], [75, 85]]);
+    expect(info.history.map((s) => [s.driver, s.text])).toEqual([['Ann', 'Not seen'], ['Bo', 'Not seen'], ['Ann', 'Not seen']]);
+    expect(info).toMatchObject({ driverChanges: 2, driverChangesComplete: false, inCar: { driver: 'Ann', startSeen: false, text: '5m+' } });
+  });
+
+  it('does not stretch a stint over a stop counted in a gap', () => {
+    const info = run([[0, 0, 0, 'Ann'], [45, 0, 0, 'Bo'], [85, 1, 0, 'Bo'], [90, 1, 0, 'Bo']], stintTracker(), [[35, 45], [75, 85]]);
+    expect(info.stint).toMatchObject({ startSeen: false, text: '5m+' });
+  });
+
+  it('gives no time for a stop counted without a pit flag', () => {
+    const info = run([[0, 0, 0, 'Ann'], [40, 1, 0, 'Ann'], [50, 1, 0, 'Ann']]);
+    expect(info).toMatchObject({ stops: 1, stint: { startSeen: false, text: '8m+' }, nextStop: null });
+    expect(drivers(info)).toEqual([[1, 'Ann', 'Not seen'], [2, 'Ann', 'Not seen']]);
+  });
+
+  it('doubts a stint with a long pit visit that is never counted', () => {
+    const info = run([[0, 0, 0, 'Ann'], [40, 0, 1, 'Ann'], [42, 0, 0, 'Ann'], [60, 0, 0, 'Ann']]);
+    expect(info).toMatchObject({ stops: 0, driverChangesComplete: false, stint: { startSeen: false, text: '18m+' }, inCar: { startSeen: false } });
+  });
+
+  it('does not time a stop from a drive-through when the count could be for an earlier stop', () => {
+    const info = run([[0, 0, 0, 'Ann'], [40, 0, 1, 'Ann'], [41, 0, 0, 'Bo'], [70, 1, 0, 'Bo'], [70.5, 1, 1, 'Bo'], [71, 1, 0, 'Bo'], [80, 1, 0, 'Bo']]);
+    expect(info).toMatchObject({ stint: { startSeen: false }, inCar: { driver: 'Bo', startSeen: false } });
+    expect(info.history[1]!.text).toBe('Not seen');
+  });
+
+  it('holds back a driver who changes with no pit visit', () => {
+    const during = run([[0, 0, 0, 'Ann'], [30, 0, 0, 'Bo'], [32, 0, 0, 'Bo']]);
+    expect(during).toMatchObject({ driverChangesComplete: false, inCar: null });
+    const back = run([[0, 0, 0, 'Ann'], [30, 0, 0, 'Bo'], [32, 0, 0, 'Ann'], [40, 0, 0, 'Ann']]);
+    expect(back).toMatchObject({ driverChanges: 0, driverChangesComplete: true, inCar: { driver: 'Ann', since: START } });
+    // The next driver named shortly before the car comes in.
+    const early = run([[0, 0, 0, 'Ann'], [39, 0, 0, 'Bo'], [40, 0, 1, 'Bo'], [41, 1, 0, 'Bo'], [50, 1, 0, 'Bo']]);
+    expect(drivers(early)).toEqual([[1, 'Ann', '40m'], [2, 'Bo', '9m']]);
+  });
+
+  it('does not time a stint from a pit flag that stuck on while the car kept lapping', () => {
+    const tracker = stintTracker();
+    for (let m = 0; m <= 90; m += 0.5) {
+      const PS = m < 41 ? 0 : 1;
+      const results = board(PS, m >= 40 && m < 80 ? 1 : 0, 'Ann');
+      results.B![0]!.L = Math.floor(m / 2);
+      tracker.observe(results, { R: 1, TT: elapsed(m * MIN) }, START + m * MIN);
+    }
+    expect(tracker.info('10')!.stint).toMatchObject({ startSeen: false, text: '10m+' });
+  });
+
+  it('treats a car missing from the leaderboard as a gap for that car', () => {
+    const tracker = stintTracker();
+    for (let m = 0; m <= 60; m += 0.5) {
+      const results = board(m < 45 ? 0 : 1, 0, m < 45 ? 'Ann' : 'Bo');
+      if (m > 30 && m < 45) results.B = [];
+      tracker.observe(results, { R: 1, TT: elapsed(m * MIN) }, START + m * MIN);
+    }
+    expect(tracker.info('10')!.history.map((s) => s.text)).toEqual(['Not seen', 'Not seen']);
+  });
+
+  it('does not believe the first stop count or clock reading alone', () => {
+    const first = run([[300, 0, 0, 'Ann'], [300.5, 7, 0, 'Ann'], [310, 7, 0, 'Ann']]);
+    expect(first).toMatchObject({ stops: 7, driverChangesComplete: false, stint: { startSeen: false } });
+    expect(run([[300, 0, 0, 'Ann'], [310, 0, 0, 'Ann']]).stint).toMatchObject({ startSeen: false, text: '10m+' });
+    const tracker = stintTracker();
+    tracker.observe(board(0, 0, 'Ann'), { R: 1, TT: '05:00:00' }, START);
+    expect(run([[0.5, 0, 0, 'Ann'], [20, 0, 0, 'Ann']], tracker).stint).toMatchObject({ since: START, text: '20m' });
+  });
+
+  it('starts the first stint at the green flag for a car that waited in the pits', () => {
+    const tracker = stintTracker();
+    for (let m = -20; m < 0; m += 0.5) tracker.observe(board(0, 1, m < -5 ? 'Zed' : 'Ann'), { R: 1, TT: '00:00:00' }, START + m * MIN);
+    expect(run([[0, 0, 0, 'Ann'], [30, 0, 0, 'Ann']], tracker)).toMatchObject({ driverChanges: 0, inCar: { driver: 'Ann', since: START } });
+  });
+
+  it('never calls a time certain that is not, whatever glitches come', () => {
+    // A real race with random faults: any start called certain must be a real pit exit.
+    let seed = 1;
+    const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    const names = ['Ann', 'Bo', 'Cy', 'Dee'];
+    let certain = 0;
+    const wrong: string[] = [];
+    for (let round = 0; round < 200; round++) {
+      const tracker = stintTracker();
+      const polled = stintTracker(); // sent every update twice, as polling an unchanged file does
+      const from = random() * 200;
+      const until = from + (random() < 0.5 ? 0.4 : random() * 15);
+      const fault = Math.floor(random() * 5);
+      const bad = Math.floor(random() * 6);
+      for (let m = 0; m <= 220; m += 1 / 6) {
+        const lap = Math.floor(m / 41);
+        const pit = m - lap * 41 >= 40; // in the pits for the last minute of each 41
+        let PS = lap;
+        let P = pit ? 1 : 0;
+        let F = names[lap % 4]!;
+        if (m >= from && m < until) {
+          if (fault === 0) PS = bad;
+          if (fault === 1) P = 0;
+          if (fault === 2) F = names[bad % 4]!;
+          if (fault === 3) continue;
+          if (fault === 4) F = '';
+        }
+        const at = START + Math.round(m * 60) * 1000;
+        const update = [board(PS, P, F), { R: 1, TT: elapsed(at - START) }, at] as const;
+        for (const each of [tracker, polled, polled]) each.observe(...update);
+        if (Math.round(m * 6) % 6 || pit || m - lap * 41 < 5 || (m >= from && m < until + 5)) continue;
+        const info = tracker.info('10')!;
+        const what = `round ${round}: fault ${fault} (${bad}) ${from}-${until}, at ${m}`;
+        for (const time of [info.stint, info.inCar]) {
+          if (!time?.startSeen) continue;
+          certain++;
+          if (Math.abs(time.since! - START - lap * 41 * MIN) >= MIN) wrong.push(`${what}: start`);
+        }
+        for (const s of info.history) {
+          if (s.current || s.seconds === null) continue;
+          const real = Math.round((s.startedAt! - START) / MIN / 41);
+          if (Math.abs(s.startedAt! - START - real * 41 * MIN) >= MIN || Math.abs(s.seconds - 40 * 60) >= 60) wrong.push(`${what}: stint ${s.number}`);
+          if (s.driver && s.driver !== names[real % 4]) wrong.push(`${what}: driver of ${s.number}`);
+        }
+      }
+      expect(polled.info('10')).toEqual(tracker.info('10'));
+    }
+    expect(wrong).toEqual([]);
+    expect(certain).toBeGreaterThan(50_000);
+  });
+
   it('compares same-lap cars by time and lapped cars by laps', () => {
     const car = (PIC: number, L: number, GIC: string) => ({ A: PIC, N: `${PIC}`, C: 'GTD', PIC, L, GIC, F: `D${PIC}` });
     const results = { S: 'WeatherTech Championship - Race', E: 'T', B: [car(1, 100, '--.---'), car(2, 99, '1.200'), car(3, 96, '4.000'), car(4, 95, '1 LAPS')] };
