@@ -25,12 +25,25 @@
 		4F7FEBBFB04F9E60F5DCBDF8 /* daytona-weekend.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "daytona-weekend.json"; sourceTree = "<group>"; };
 		5D1A98089599486E4CCBDB8C /* GuideAssets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = GuideAssets; sourceTree = SOURCE_ROOT; };
 		93C26E7AB11A315BF72F45D6 /* TelemetryDashTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TelemetryDashTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		BE9A8C3241D08B69924C5A92 /* TelemetryDash.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TelemetryDash.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		BE9A8C3241D08B69924C5A92 /* TelemetryDash.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TelemetryDash.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		0FF73F4B30DED07B00773F34 /* Exceptions for "TelemetryDash" folder in "TelemetryDash" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = E23954A4C866FD302CBEDE1C /* TelemetryDash */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		0F0F21E530DE00CB007C7B2C /* TelemetryDash */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				0FF73F4B30DED07B00773F34 /* Exceptions for "TelemetryDash" folder in "TelemetryDash" target */,
+			);
 			path = TelemetryDash;
 			sourceTree = "<group>";
 		};
@@ -246,7 +259,9 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 4BN7V65X8J;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TelemetryDash/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -284,7 +299,9 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 4BN7V65X8J;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TelemetryDash/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
