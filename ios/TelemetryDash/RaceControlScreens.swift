@@ -119,6 +119,8 @@ struct RaceDataScreen: View {
         switch screen {
         case .raceControl: RaceControlScreen(store: store)
         case .penalties: PenaltiesScreen(store: store)
+        case .pace: PaceScreen(store: store)
+        case .pitStops: PitStopsScreen(store: store)
         }
     }
 }
