@@ -106,8 +106,12 @@ export function nascarReplay(head: Head, lapTimes: FeedLapTimes, pits: FeedPitSt
 
   const end = frames.at(-1);
   if (results && end) {
+    // NASCAR's lap file can stop short: the result then gets its own frame, and the last recorded one stays.
+    const distance = Math.max(0, ...results.map((r) => r.laps_completed));
+    const final = distance > end.lap ? { ...end, lap: distance, flag: flagFromFeed(flags.get(distance)) } : end;
+    if (final !== end) frames.push(final);
     const official = new Map(results.filter((r) => r.finishing_position > 0).map((r) => [r.car_number, r]));
-    end.rows = end.rows
+    final.rows = end.rows
       .map((row) => {
         const r = official.get(cars[row.car]!.number);
         if (!r) return { ...row, pos: null };

@@ -86,7 +86,7 @@ export interface ImsaDriverData {
   /** Published entry lists by event id. */
   entries: Record<string, ImsaEntry[]>;
   /** Finished races, newest first: imported official results and this server's recordings. */
-  races: { eventId: string; name: string; date: string; official: boolean; entries: ImsaEntry[]; results: Pick<ImsaResult, 'number' | 'classPosition'>[]; drivers?: Map<string, string> }[];
+  races: { eventId: string; name: string; date: string; official: boolean; entries: ImsaEntry[]; results: (Pick<ImsaResult, 'number' | 'classPosition'> & { classId?: string })[]; drivers?: Map<string, string> }[];
   nextEventId?: string;
 }
 
@@ -158,7 +158,7 @@ export function buildDriverCards(nascar: NascarSeriesData[], imsa: ImsaDriverDat
       s.number ??= number;
       s.last = {
         race: race.name, date: race.date, position: row.classPosition, official: race.official, status: null,
-        classId: race.entries.find((e) => e.number === number)?.classId ?? null,
+        classId: race.entries.find((e) => e.number === number)?.classId ?? row.classId ?? null,
       };
     };
     for (const entry of race.entries) for (const driver of entry.drivers) finish(driver, entry.number);

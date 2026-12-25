@@ -179,13 +179,13 @@ struct NumberArt: View {
 @MainActor
 final class NumberArtMemory {
     private var held: [URL: (image: UIImage, written: Date)] = [:]
-    private var missing: Set<URL> = []
+    private var missing: [URL: Date] = [:]
 
     func image(_ file: URL) -> UIImage? { held[file]?.image }
 
     func forget() {
         held = [:]
-        missing = []
+        missing = [:]
     }
 
     /// Shows what is in memory or on the phone, then asks the server if there is none or it is
@@ -199,9 +199,11 @@ final class NumberArtMemory {
             show(saved.image)
             if saved.written.timeIntervalSinceNow > -7 * 24 * 3600 { return }
         }
-        guard !missing.contains(file), let (data, status) = try? await fetch() else { return }
+        // The server also answers 404 when NASCAR is briefly out of reach, so "none" isn't for good.
+        if let asked = missing[file], asked.timeIntervalSinceNow > -10 * 60 { return }
+        guard let (data, status) = try? await fetch() else { return }
         // A lost signal or a server error is asked again; only "there is none" is remembered.
-        if status == 404 { missing.insert(file) }
+        if status == 404 { missing[file] = .now }
         guard status == 200, let image = UIImage(data: data) else { return }
         SavedCopies.write(data, to: file)
         held[file] = (image, .now)
