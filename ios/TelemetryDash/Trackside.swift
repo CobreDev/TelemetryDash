@@ -40,7 +40,7 @@ struct TracksideSheet: View {
                 switch screen {
                 case .catchUp: CatchUpScreen(store: store)
                 case .spot: SpotScreen(store: store)
-                case .scanner: ScannerScreen()
+                case .scanner: ScannerScreen(store: store)
                 case .map: VenueMapScreen(store: store)
                 }
             }
@@ -73,6 +73,7 @@ struct SpotScreen: View {
     var body: some View {
         RaceScroll(spacing: 8, margin: 10) {
             let _ = store.savedRevision
+            let scanner = store.scanner
             TextField("Number", text: $number)
                 .keyboardType(.numberPad)
                 .focused($typing)
@@ -84,16 +85,39 @@ struct SpotScreen: View {
             if let weekend = store.carsWeekend {
                 Text(weekend.name).font(.tower(.footnote, .medium)).foregroundStyle(RacePalette.quiet)
                 let found = weekend.spot(number)
-                if !number.isEmpty, found.isEmpty { NoteLine("No car \(number) on this entry list.") }
-                ForEach(found) { car($0, in: weekend) }
+                if !number.isEmpty, found.isEmpty {
+                    NoteLine("No car \(number) on this entry list.")
+                    channels(of: number, on: scanner.value)
+                        .padding(.leading, 17)
+                }
+                ForEach(found) { car($0, in: weekend, scanner: scanner.value) }
             } else {
                 NoteLine("No entry list on this phone.")
+                channels(of: number, on: scanner.value)
+                    .padding(.leading, 17)
+            }
+            if scanner.value?.channels.isEmpty == false {
+                Text("Channels are from your own scanner list.").font(.footnote).foregroundStyle(RacePalette.quiet)
+                ScannerAge(card: scanner)
             }
         }
         .onAppear { typing = true }
+        .task { await store.loadScanner() }
     }
 
-    private func car(_ car: CarEntry, in weekend: RaceWeekend) -> some View {
+    /// The car's channels on the owner's list; nothing until there is a list.
+    @ViewBuilder private func channels(of number: String, on list: ScannerList?) -> some View {
+        if let list, !list.channels.isEmpty, !number.isEmpty {
+            let found = list.channels(for: number)
+            if found.isEmpty {
+                Label("Not on your scanner list", systemImage: "antenna.radiowaves.left.and.right.slash")
+                    .font(.subheadline)
+            }
+            ForEach(found) { ScannerChannelRow(channel: $0) }
+        }
+    }
+
+    private func car(_ car: CarEntry, in weekend: RaceWeekend, scanner: ScannerList?) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             NumberPlate(number: car.number, raceClass: car.classId, style: .largeTitle)
             if let art = GuideAssets.image(for: car, weekend: weekend, archive: store.archive) {
@@ -111,6 +135,7 @@ struct SpotScreen: View {
                 Label("No livery picture on this phone. Save the weekend while you have signal.", systemImage: "photo")
                     .font(.subheadline)
             }
+            channels(of: car.number, on: scanner)
             Text("\(car.classId.title) · \(car.team)").font(.tower(.headline, .bold))
             Text(car.vehicle).font(.tower(.subheadline, .semibold))
             Text(car.drivers.joined(separator: ", "))
@@ -148,26 +173,43 @@ struct ScannerFrequency: Identifiable {
     ]
 }
 
+/// The owner's list and the published frequencies, never on screen together.
 struct ScannerScreen: View {
+    let store: RaceStore
+    @State private var published = false
+    @State private var query = ""
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some View {
         RaceScroll(spacing: 8, margin: 10) {
-            ForEach(ScannerFrequency.published) { item in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.name).font(.tower(.headline, .bold))
-                    Text(item.frequency).font(.tower(.title, .black)).monospacedDigit().textSelection(.enabled)
-                    if let code = item.code { Text(code).font(.tower(.subheadline, .semibold)) }
-                    Link(destination: item.url) {
-                        Label(item.source, systemImage: "arrow.up.right").font(.footnote)
-                    }
-                    .frame(minHeight: 44)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.leading, 17)
-                .padding(.trailing, 12)
-                .padding(.top, 10)
-                .panel(edge: RacePalette.line)
+            Picker("Frequencies", selection: $published) {
+                Text("Your list").tag(false)
+                Text("Published").tag(true)
             }
-            NoteLine("Not yet confirmed: taken from search results on Dec 25, 2026. Open the sources and confirm at the track, as 2027 rules may differ. Team radios aren't listed.")
+            .pickerStyle(.segmented)
+            if published { official } else { ScannerListSection(store: store, query: $query) }
         }
+        .refreshable { await store.loadScanner() }
+        .task(id: scenePhase == .active) { if scenePhase == .active { await store.loadScanner() } }
+    }
+
+    @ViewBuilder private var official: some View {
+        ForEach(ScannerFrequency.published) { item in
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.name).font(.tower(.headline, .bold))
+                Text(item.frequency).font(.tower(.title, .black)).monospacedDigit().textSelection(.enabled)
+                if let code = item.code { Text(code).font(.tower(.subheadline, .semibold)) }
+                Link(destination: item.url) {
+                    Label(item.source, systemImage: "arrow.up.right").font(.footnote)
+                }
+                .frame(minHeight: 44)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, 17)
+            .padding(.trailing, 12)
+            .padding(.top, 10)
+            .panel(edge: RacePalette.line)
+        }
+        NoteLine("Not yet confirmed: taken from search results on Dec 25, 2026. Open the sources and confirm at the track, as 2027 rules may differ. Team radios aren't listed here.")
     }
 }

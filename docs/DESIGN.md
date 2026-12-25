@@ -527,11 +527,22 @@ What changed since the last look: pinned cars first, then the flags, then the cl
 
 ### Spot the car and scanner
 
-- **Spot the car:** type a number for the guide's picture of it, from the saved weekend. An exact
-  number wins over the ones it begins.
-- **Scanner:** only frequencies that are officially published, each with its source and the date
+- **Spot the car:** type a number for the guide's picture of it, from the saved weekend, with that
+  car's channels from your scanner list. An exact number wins over the ones it begins.
+- **Scanner:** two lists that are never on screen together, **Your list** and **Published**.
+- **Published:** only frequencies that are officially published, each with its source and the date
   checked (`Trackside.swift`): IMSA race control primary and backup (2026 Sporting Regulations)
   and Daytona's public address FM. No team radios.
+- **Your list:** the owner's own channels (`GET /scanner`), read only here and edited on the web
+  dashboard. Grouped by bank (50 channels each), with the channel number as the large figure because
+  it is what gets typed into the scanner. Priority and Locked out are said in words with a symbol; a
+  locked-out number is also muted. Car numbers are text: 04 and 4 are different cars.
+- **Search:** a car number, or part of a channel's name. A number finds that car, else the cars it
+  begins.
+- **Saved copy:** kept each time the list is read and by Save weekend, with when it was saved. It
+  stays when the server can't be reached or answers with an error, and when the server says it has
+  never had a list (revision 0), as the phone may hold the only copy. A list the owner emptied is
+  shown as empty.
 
 ### Venue map
 
