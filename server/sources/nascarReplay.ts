@@ -22,6 +22,8 @@ export const UA = { 'User-Agent': 'TelemetryDash (personal, unofficial)' };
 const failedAt = new Map<string, { at: number; error: Error }>();
 /** How long a failed fetch is remembered, so polling clients don't re-ask NASCAR every request. */
 const RETRY_AFTER_MS = 2 * 60_000;
+/** A request NASCAR never finishes would otherwise hold up whoever asked. */
+export const timeLimit = () => AbortSignal.timeout(15_000);
 
 /**
  * A NASCAR file, cached under DATA_DIR/nascar. A copy is used while it's younger than
@@ -39,7 +41,7 @@ export async function cachedJson<T>(path: string, url: string, maxAgeMs = Infini
   try {
     const failed = failedAt.get(url);
     if (failed && Date.now() - failed.at < RETRY_AFTER_MS) throw failed.error;
-    const res = await fetch(url, { headers: UA });
+    const res = await fetch(url, { headers: UA, signal: timeLimit() });
     if (!res.ok) throw new Error(`${res.status} ${url}`);
     text = await res.text();
     failedAt.delete(url);
@@ -246,6 +248,11 @@ export async function lastRaceResults(
   return { race: result, livePoints };
 }
 
+/** Badges not to ask for again yet, by cache file. */
+const badgeRetryAt = new Map<string, number>();
+/** NASCAR having no badge for a number rarely changes. */
+const NO_BADGE_MS = 24 * 60 * 60 * 1000;
+
 /**
  * A team's stylized car number (transparent PNG) as NASCAR's site shows it, or null when
  * NASCAR has none for that number. Served stale if a refresh fails.
@@ -262,16 +269,23 @@ export async function carBadge(seriesId: string, carNumber: string): Promise<Buf
   } catch {
     /* not cached yet */
   }
+  if (Date.now() < (badgeRetryAt.get(file) ?? 0)) return cached;
+  let wait = RETRY_AFTER_MS;
   try {
-    const res = await fetch(`https://cf.nascar.com/data/images/carbadges/${feedSeries}/${carNumber}.png`, { headers: UA });
-    if (!res.ok || !res.headers.get('content-type')?.startsWith('image/png')) return cached;
-    const buf = Buffer.from(await res.arrayBuffer());
-    await mkdir(dirname(file), { recursive: true });
-    await writeFile(file, buf);
-    return buf;
+    const res = await fetch(`https://cf.nascar.com/data/images/carbadges/${feedSeries}/${carNumber}.png`, { headers: UA, signal: timeLimit() });
+    if (res.ok && res.headers.get('content-type')?.startsWith('image/png')) {
+      const buf = Buffer.from(await res.arrayBuffer());
+      await mkdir(dirname(file), { recursive: true });
+      await writeFile(file, buf);
+      return buf;
+    }
+    // NASCAR answers 403 for a file it doesn't have; a server error is worth another try sooner.
+    if (res.ok || res.status === 403 || res.status === 404) wait = NO_BADGE_MS;
   } catch {
-    return cached;
+    /* unreachable */
   }
+  badgeRetryAt.set(file, Date.now() + wait);
+  return cached;
 }
 
 /** A race's practice/qualifying runs from its weekend feed, re-checked every couple of minutes. */
