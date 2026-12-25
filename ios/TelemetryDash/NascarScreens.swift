@@ -145,23 +145,6 @@ private struct QualifyingList: View {
     }
 }
 
-/// Stands in on the tab NASCAR doesn't have yet.
-struct NascarPlaceholder: View {
-    let title: String
-    @Bindable var store: RaceStore
-    let openSettings: () -> Void
-
-    var body: some View {
-        RaceBrowser(title: title, series: $store.series, path: .constant([String]()),
-                    openSettings: openSettings) { _, _ in
-            ContentUnavailableView("\(title) coming soon", systemImage: "hammer",
-                                   description: Text("Timing and Schedule are ready for NASCAR."))
-        } detail: { _ in
-            Color.clear
-        }
-    }
-}
-
 struct ReminderButton: View {
     let name: String
     let on: Bool

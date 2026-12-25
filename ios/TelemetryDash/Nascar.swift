@@ -20,8 +20,8 @@ enum Series: String, CaseIterable {
     var reminderPrefix: String { "nascar:\(rawValue):" }
 }
 
-struct NascarSchedule: Decodable {
-    struct Session: Decodable {
+struct NascarSchedule: Codable {
+    struct Session: Codable {
         let name: String
         /// "Fri, Oct 9"
         let day: String
@@ -34,7 +34,7 @@ struct NascarSchedule: Decodable {
 
         var date: Date { Date(timeIntervalSince1970: startsAt / 1000) }
     }
-    struct Network: Decodable { let name: String }
+    struct Network: Codable { let name: String }
 
     let title: String
     let raceName: String
@@ -55,8 +55,8 @@ struct NascarSchedule: Decodable {
     }
 }
 
-struct NascarQualifying: Decodable {
-    struct Row: Decodable, Identifiable, NascarDriver {
+struct NascarQualifying: Codable {
+    struct Row: Codable, Identifiable, NascarDriver {
         let position: Int
         let carNumber, firstName, lastName: String
         let markers: [String]
@@ -79,13 +79,13 @@ struct NascarQualifying: Decodable {
 }
 
 /// Flag and lap for the session in progress or just finished (the server's pace card).
-struct NascarStatus: Decodable {
-    struct Progress: Decodable {
+struct NascarStatus: Codable {
+    struct Progress: Codable {
         let lap, totalLaps: Int
         let stage: Int?
     }
-    struct Line: Decodable { let label, value: String }
-    struct Header: Decodable { let raceName, venue: String }
+    struct Line: Codable { let label, value: String }
+    struct Header: Codable { let raceName, venue: String }
 
     let header: Header
     let progress: Progress?
@@ -127,8 +127,8 @@ extension NascarDriver {
     var name: String { ([firstName, lastName] + markers).filter { !$0.isEmpty }.joined(separator: " ") }
 }
 
-struct NascarOrder: Decodable {
-    struct Row: Decodable, NascarDriver {
+struct NascarOrder: Codable {
+    struct Row: Codable, NascarDriver {
         let position: Int
         let carNumber, firstName, lastName: String
         let markers: [String]
@@ -140,8 +140,8 @@ struct NascarOrder: Decodable {
     let rows: [Row]
 }
 
-struct NascarResults: Decodable {
-    struct Row: Decodable, NascarDriver {
+struct NascarResults: Codable {
+    struct Row: Codable, NascarDriver {
         let position: Int
         let carNumber, firstName, lastName: String
         let markers: [String]
@@ -152,8 +152,8 @@ struct NascarResults: Decodable {
     let rows: [Row]
 }
 
-struct NascarChase: Decodable {
-    struct Row: Decodable {
+struct NascarChase: Codable {
+    struct Row: Codable {
         let rank: Int
         let carNumber, firstName, lastName, points, gap, running, earned: String
     }
@@ -162,7 +162,7 @@ struct NascarChase: Decodable {
 }
 
 /// Either the session in progress or, between sessions, the last race's results.
-struct NascarTiming {
+struct NascarTiming: Codable {
     var status: NascarStatus?
     var order: NascarOrder?
     var results: NascarResults?
@@ -172,10 +172,31 @@ struct NascarTiming {
 }
 
 /// What the server last said about one NASCAR series.
-struct NascarWeekend {
+struct NascarWeekend: Codable {
     var schedule: NascarSchedule?
     var qualifying: NascarQualifying?
     var chase: NascarChase?
     /// Why there is no schedule, or why the one on screen may be old.
     var problem: String?
+}
+
+/// The last copy of each NASCAR screen and its number art, kept per server for no signal.
+extension RaceServer {
+    func nascarFile(_ series: Series, _ name: String, in root: URL = URL.applicationSupportDirectory) -> URL {
+        folder(in: root).appending(path: "nascar/\(series.rawValue)/\(name)")
+    }
+
+    func keep(_ data: Data, at file: URL) {
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
+                                                 withIntermediateDirectories: true)
+        try? data.write(to: file, options: .atomic)
+    }
+
+    func keep(_ value: some Encodable, _ series: Series, _ name: String) {
+        if let data = try? JSONEncoder().encode(value) { keep(data, at: nascarFile(series, name)) }
+    }
+
+    func kept<Value: Decodable>(_ series: Series, _ name: String) -> Value? {
+        (try? Data(contentsOf: nascarFile(series, name))).flatMap { try? JSONDecoder().decode(Value.self, from: $0) }
+    }
 }

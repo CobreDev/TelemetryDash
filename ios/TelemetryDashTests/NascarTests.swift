@@ -33,3 +33,25 @@ struct NascarTimingTests {
         #expect(decoded.map(\.flagTitle) == ["Caution", "No flag"])
     }
 }
+
+struct NascarSavingTests {
+    @Test @MainActor func pinsStayWithTheirSeries() throws {
+        let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        let store = RaceStore(defaults: defaults)
+        store.series = .cup
+        store.toggleNascarPin("5")
+        store.series = .truck
+        #expect(store.nascarPins[.truck]?.isEmpty == true)
+        #expect(RaceStore(defaults: defaults).nascarPins[.cup] == ["5"])
+    }
+
+    @Test func theLastScreenCanBeReadBack() throws {
+        let server = try #require(RaceServer("saved-\(UUID().uuidString).local"))
+        defer { try? FileManager.default.removeItem(at: server.folder()) }
+        server.keep(NascarWeekend(problem: "old"), .cup, "weekend.json")
+        let kept: NascarWeekend? = server.kept(.cup, "weekend.json")
+        #expect(kept?.problem == "old")
+        let other: NascarWeekend? = server.kept(.oreilly, "weekend.json")
+        #expect(other?.problem == nil)
+    }
+}

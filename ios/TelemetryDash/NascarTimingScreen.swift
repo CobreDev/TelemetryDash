@@ -26,11 +26,11 @@ struct NascarTimingScreen: View {
             .refreshable { await store.loadNascarTiming(store.series) }
         } detail: { number in
             if let row = timing?.order?.rows.first(where: { $0.carNumber == number }) {
-                DriverStats(row: row, title: "P\(row.position)", stats: stats(row))
+                DriverStats(row: row, title: "P\(row.position)", stats: stats(row), store: store)
             } else if let row = timing?.results?.rows.first(where: { $0.carNumber == number }) {
                 DriverStats(row: row, title: "Finished P\(row.position)", stats: [
                     ("Started", row.start), ("Laps led", row.led), ("Status", row.status), ("Points", row.points)
-                ])
+                ], store: store)
             } else {
                 ContentUnavailableView("Choose a driver", systemImage: "person")
             }
@@ -62,7 +62,7 @@ struct NascarTimingScreen: View {
                 }
             }
         }
-        ForEach(order.rows, id: \.carNumber) { row in
+        pinnedFirst(order.rows, rest: "Running order") { row in
             driverRow(row, position: row.position, detail: "\(row.gapToLeader) · \(row.lastLap)",
                       mode: mode, select: select)
         }
@@ -77,28 +77,43 @@ struct NascarTimingScreen: View {
         if let problem = timing?.problem {
             Label(problem, systemImage: "wifi.slash").font(.subheadline)
         }
-        ForEach(results.rows, id: \.carNumber) { row in
+        pinnedFirst(results.rows, rest: "Results") { row in
             driverRow(row, position: row.position, detail: "\(row.status) · \(row.points) pts",
                       mode: mode, select: select)
         }
     }
 
+    @ViewBuilder private func pinnedFirst<Row: NascarDriver>(
+        _ rows: [Row], rest: String, @ViewBuilder row: @escaping (Row) -> some View) -> some View {
+        let pins = store.nascarPins[store.series] ?? []
+        let pinned = rows.filter { pins.contains($0.carNumber) }
+        if !pinned.isEmpty {
+            Text("Pinned drivers").font(.headline).accessibilityAddTraits(.isHeader)
+            ForEach(pinned, id: \.carNumber, content: row)
+            Text(rest).font(.headline).accessibilityAddTraits(.isHeader)
+        }
+        ForEach(rows.filter { !pins.contains($0.carNumber) }, id: \.carNumber, content: row)
+    }
+
     @ViewBuilder private func driverRow(_ row: some NascarDriver & ChaseMarked, position: Int, detail: String,
                                         mode: RacePaneLayout.Mode,
                                         select: @escaping (String) -> Void) -> some View {
-        Button {
-            select(row.carNumber)
-        } label: {
-            RaceRow {
-                Text("\(position). #\(row.carNumber) \(row.name)").font(.headline)
-                Text(detail)
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(RacePalette.quiet)
-                if row.highlight { ChaseBadge() }
+        HStack(spacing: 4) {
+            Button {
+                select(row.carNumber)
+            } label: {
+                RaceRow {
+                    Text("\(position). #\(row.carNumber) \(row.name)").font(.headline)
+                    Text(detail)
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(RacePalette.quiet)
+                    if row.highlight { ChaseBadge() }
+                }
             }
+            .buttonStyle(.plain)
+            .openRow(store.nascarTimingPath.last == row.carNumber, in: mode)
+            PinButton(number: row.carNumber, store: store)
         }
-        .buttonStyle(.plain)
-        .openRow(store.nascarTimingPath.last == row.carNumber, in: mode)
         Divider()
     }
 }
@@ -116,14 +131,20 @@ struct ChaseBadge: View {
     }
 }
 
-private struct DriverStats: View {
+struct DriverStats: View {
     let row: any NascarDriver
     let title: String
     let stats: [(String, String)]
+    let store: RaceStore
 
     var body: some View {
         RaceScroll {
-            EventHeader(label: title, title: "#\(row.carNumber) \(row.name)") { EmptyView() }
+            EventHeader(label: title, title: "#\(row.carNumber) \(row.name)") {
+                NumberArt(number: row.carNumber, store: store, height: 56)
+                Button(store.nascarPins[store.series]?.contains(row.carNumber) == true ? "Unpin driver" : "Pin driver",
+                       systemImage: "star") { store.toggleNascarPin(row.carNumber) }
+                    .frame(minHeight: 44)
+            }
             ForEach(stats, id: \.0) { label, value in
                 LabeledContent(label) { Text(value).font(.headline.monospacedDigit()) }
                     .frame(minHeight: 36)

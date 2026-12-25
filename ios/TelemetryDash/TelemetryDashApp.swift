@@ -51,6 +51,8 @@ final class RaceStore {
             defaults.set(series.rawValue, forKey: Self.seriesKey)
             nascarPath = []
             nascarTimingPath = []
+            nascarDriversPath = []
+            nascarQuery = ""
             reminderProblem = nil
             // The radio's only button is on the IMSA timing tab.
             if series != .imsa { stopRadio() }
@@ -60,6 +62,10 @@ final class RaceStore {
     var nascarPath: [String] = []
     private(set) var nascarTiming: [Series: NascarTiming] = [:]
     var nascarTimingPath: [String] = []
+    var nascarDriversPath: [String] = []
+    var nascarQuery = ""
+    /// Pinned car numbers, kept apart for each NASCAR series.
+    private(set) var nascarPins: [Series: Set<String>] = [:]
     /// The weekend chosen in Schedule; until then Cars follows the next one with an entry list.
     var weekendID: String?
     private(set) var weekends: [RaceWeekend]
@@ -105,6 +111,9 @@ final class RaceStore {
         weekends = bundled
         self.radioStream = radioStream
         favorites = Set(defaults.stringArray(forKey: Self.favoritesKey) ?? [])
+        for series in Series.allCases {
+            nascarPins[series] = Set(defaults.stringArray(forKey: "pins.\(series.rawValue)") ?? [])
+        }
         use(RaceServer(serverAddress))
     }
 
@@ -132,6 +141,7 @@ final class RaceStore {
         nascar = [:]
         nascarTimingPath = []
         nascarTiming = [:]
+        nascarDriversPath = []
         weekendID = nil
         downloadProblem = nil
         serverStatus = nil
@@ -216,6 +226,7 @@ final class RaceStore {
     /// The next NASCAR race weekend and its qualifying. A failure keeps what's on screen.
     func loadNascar(_ series: Series) async {
         guard series != .imsa, let server else { return }
+        if nascar[series] == nil { nascar[series] = server.kept(series, "weekend.json") }
         var next = nascar[series] ?? NascarWeekend()
         // Standings outlast the schedule: in the off-season they are all there is.
         var chase = next.chase
@@ -247,6 +258,7 @@ final class RaceStore {
         guard server == self.server else { return }
         next.chase = chase
         nascar[series] = next
+        server.keep(next, series, "weekend.json")
         if next.problem == nil, let schedule = next.schedule {
             await updateReminders(series, with: schedule)
         }
@@ -255,6 +267,7 @@ final class RaceStore {
     /// One poll of a NASCAR series: the running order, or the last results between sessions.
     func loadNascarTiming(_ series: Series) async {
         guard series != .imsa, let server else { return }
+        if nascarTiming[series] == nil { nascarTiming[series] = server.kept(series, "timing.json") }
         var next = nascarTiming[series] ?? NascarTiming()
         do {
             let decoder = JSONDecoder()
@@ -278,6 +291,14 @@ final class RaceStore {
         }
         guard server == self.server else { return }
         nascarTiming[series] = next
+        server.keep(next, series, "timing.json")
+    }
+
+    func toggleNascarPin(_ number: String) {
+        var pins = nascarPins[series] ?? []
+        if !pins.insert(number).inserted { pins.remove(number) }
+        nascarPins[series] = pins
+        defaults.set(pins.sorted(), forKey: "pins.\(series.rawValue)")
     }
 
     /// Loads the series on screen, plus any other with a reminder that may need moving.
@@ -500,7 +521,7 @@ struct RaceDashboard: View {
                     if store.series == .imsa {
                         RaceCars(weekend: weekend, archive: store.archive, store: store, openSettings: openSettings)
                     } else {
-                        NascarPlaceholder(title: "Drivers", store: store, openSettings: openSettings)
+                        NascarDriversScreen(store: store, openSettings: openSettings)
                     }
                 }
                     .tabItem { Label(store.series == .imsa ? "Cars" : "Drivers", systemImage: "car") }
