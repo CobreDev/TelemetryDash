@@ -1,0 +1,84 @@
+// A made-up forecast: when rain is due, sunset, the overnight low and the age of the data.
+import { describe, expect, it } from 'vitest';
+import { imsaWatch } from '../src/data/imsa/watch';
+import { venueByName } from '../src/data/venues';
+import { calendar } from '../src/data/imsa/calendar';
+import { buildWeather, type OpenMeteo } from '../src/data/weather';
+import { weatherSource } from './sources/weather';
+
+// Noon on January 30, 2027 in Daytona.
+const NOON = Date.UTC(2027, 0, 30, 17);
+const s = (ms: number) => ms / 1000;
+const hours = Array.from({ length: 96 }, (_, i) => NOON + (i - 12) * 3600_000);
+const data: OpenMeteo = {
+  timezone: 'America/New_York',
+  current: { time: s(NOON), temperature_2m: 68.4, weather_code: 2, wind_speed_10m: 8, wind_direction_10m: 44, wind_gusts_10m: 15, precipitation: 0 },
+  hourly: {
+    time: hours.map(s),
+    temperature_2m: hours.map((t) => (t === NOON + 18 * 3600_000 ? 48 : 60)),
+    precipitation_probability: hours.map((t) => (t === NOON + 4 * 3600_000 ? 60 : 10)),
+    precipitation: hours.map(() => 0),
+    weather_code: hours.map(() => 2),
+    wind_speed_10m: hours.map(() => 8),
+    wind_direction_10m: hours.map(() => 0),
+  },
+  daily: {
+    sunrise: [NOON - 5 * 3600_000, NOON + 19 * 3600_000].map(s),
+    sunset: [NOON + 6 * 3600_000, NOON + 30 * 3600_000].map(s),
+  },
+};
+const place = { track: 'Daytona International Speedway', eventName: 'Rolex 24', lat: 29.186, lon: -81.071, startsAt: NOON, fetchedAt: NOON, now: NOON };
+
+describe('track weather', () => {
+  it('reports rain arrival, sunset, the overnight low and age in track time', () => {
+    const view = buildWeather(data, { ...place, now: NOON + 12 * 60_000 });
+    expect(view).toMatchObject({
+      ageText: 'Updated 12 min ago',
+      stale: false,
+      current: { temperature: '68°F', conditions: 'Partly cloudy', wind: '8 mph NE' },
+      rain: { text: 'Rain likely around Sat 4 PM' },
+      sunset: { text: '6:00 PM EST' },
+      overnightLow: { text: '48°F around 6 AM' },
+    });
+    expect(view.hourly).toHaveLength(24);
+    expect(view.hourly[0]!.label).toBe('12 PM');
+  });
+
+  it('serves the last forecast when Open-Meteo stops answering', async () => {
+    let now = NOON;
+    let down = false;
+    let calls = 0;
+    const source = weatherSource((async () => {
+      calls++;
+      if (down) throw new Error('offline');
+      return Response.json(data);
+    }) as typeof fetch, () => now);
+    const venue = venueByName(place.track)!;
+    await source(venue);
+    await source(venue);
+    expect(calls).toBe(1);
+    down = true;
+    now += 3600_000;
+    expect(await source(venue)).toMatchObject({ fetchedAt: NOON });
+    expect(calls).toBe(2);
+  });
+
+  it('knows where every IMSA track is', () => {
+    expect(calendar.filter((event) => !venueByName(event.track))).toEqual([]);
+  });
+});
+
+describe('where to watch', () => {
+  const event = (id: string) => imsaWatch.find((e) => e.eventId === id)!;
+  it('says "Not announced" for what has no published platform', () => {
+    expect(new Set(event('roar-2027').sessions.map((x) => x.watch))).toEqual(new Set(['Not announced']));
+    const daytona = event('daytona-2027').sessions;
+    expect(daytona.find((x) => x.name === 'Practice 1')!.watch).toBe('Not announced');
+    expect(daytona.find((x) => x.name === 'Qualifying · GTP')!.watch).toBe('Peacock');
+    expect(daytona.find((x) => x.kind === 'race')!.watch).toBe('NBC, Peacock, NBCSN');
+  });
+
+  it('does not count an encore as live coverage', () => {
+    expect(event('long-beach-2027').sessions.find((x) => x.kind === 'race')!.watch).toBe('Peacock');
+  });
+});

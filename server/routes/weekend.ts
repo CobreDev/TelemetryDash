@@ -52,6 +52,24 @@ export function weekendRoutes(api: Hono) {
     return c.json(buildScheduleView(s.profile.id, race, Date.now(), runs));
   });
 
+  /** Where to watch the next weekend's sessions, in the same shape as IMSA's. */
+  api.get('/series/:id/watch', async (c) => {
+    const s = seriesOf(c);
+    if (!s) return c.json({ error: 'unknown series' }, 404);
+    const race = await nextRace(s.feedSeries, new Date(), raceIsOver).catch(() => undefined);
+    if (!race) return c.json({ error: 'no upcoming race on the schedule' }, 404);
+    const runs = await weekendRuns(s.feedSeries, race).catch(() => undefined);
+    const view = buildScheduleView(s.profile.id, race, Date.now(), runs);
+    const sessions = view.sessions.map(({ name, kind, startsAt, watch }) => ({
+      name, kind, startsAt, date: null, watch, platforms: kind === 'race' && view.tv ? [view.tv.name] : [],
+    }));
+    return c.json({
+      seriesId: s.profile.id,
+      source: { label: 'NASCAR schedule feed', url: 'https://www.nascar.com/tv-schedule/' },
+      events: [{ eventId: String(race.race_id), name: view.raceName, track: view.venue, sessions, broadcasts: [], note: null }],
+    });
+  });
+
   /**
    * Qualifying for the next race: live best laps during the session, the official order once it
    * has times, or the rulebook lineup when it didn't run (no times an hour past its start).

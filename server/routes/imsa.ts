@@ -2,6 +2,7 @@
 import type { Hono } from 'hono';
 import { archiveId, archiveResultsUrl, calendar, calendarVerified, matchImsaEvent } from '../../src/data/imsa/calendar';
 import rosters from '../../src/data/imsa/daytona-2027-entries.json';
+import { imsaWatch, watchSource } from '../../src/data/imsa/watch';
 import type { ImsaCarReport, ImsaEntry, ImsaSnapshot, ImsaWeekend } from '../../src/data/imsa/types';
 import reports from '../data/imsa/daytona-reports.json';
 import timing from '../data/imsa/daytona-timing.json';
@@ -43,6 +44,7 @@ const season = {
 
 export function imsaRoutes(api: Hono) {
   api.get('/series/weathertech/events', (c) => c.json(season));
+  api.get('/series/weathertech/watch', (c) => c.json({ seriesId: 'weathertech', source: watchSource, events: imsaWatch }));
   api.get('/series/weathertech/live', (c) => {
     const live = imsaLive.current();
     return c.json({
