@@ -1,0 +1,76 @@
+# Race features plan
+
+Status: proposed 2026-12-24, waiting for approval.
+
+Left out on purpose: packing list, ticket wallet, TV delay sync, friends (pick'em, shared pins) and
+Apple Watch.
+
+Order follows the calendar: the Roar (Jan 22–24, practice, a rehearsal), the Rolex 24 a week later,
+then NASCAR from mid-February. Each phase ships and gets used before the next is detailed.
+
+## Phase 0: check the data (Haiku 5.5 Low searches, Sonnet 5.6 Medium decides)
+
+A feature with no reliable source is reported and dropped or reduced, never filled with invented data.
+
+- Driver scanner frequencies (NASCAR and IMSA) and whether they may be reused.
+- Daytona venue map points: grandstands, fan zones, merch, restrooms, parking.
+- Fan schedule: autograph sessions, grid walk, concerts.
+- Track temperature; weather and radar source that also covers Canada.
+- IMSA recordings: do pit flag, stop count and driver name change cleanly enough to build stints?
+- NASCAR full-season schedule, and a usable IndyCar timing feed.
+- Apple account type, which decides what Phase 2 alerts and Lock Screen updates can do.
+
+## Phase 1: before the Roar (Sonnet 5.6 Medium)
+
+| Feature | Where | Done when |
+| --- | --- | --- |
+| Weak-signal mode, plus "Save weekend" for NASCAR | iPhone | Airplane Mode keeps schedule, cars and last timing, each with its age |
+| IMSA pit and stint tracking: stops, time in car, driver changes | Server, web, iPhone | A replayed recording gives stints that match its stops |
+| Class battles | Web, iPhone | Gap to the car ahead and behind within class |
+| Weather: forecast, radar, rain arrival, sunset, overnight low | Web, iPhone | Daytona shows current data and its age |
+| Where to watch, per session | Web, iPhone | Every published session shows TV or stream, or "not announced" |
+
+Next likely driver stop is an estimate and is labelled as one.
+
+## Phase 2: before the Rolex 24 (Sonnet 5.6 Medium)
+
+| Feature | Where | Done when |
+| --- | --- | --- |
+| Lock Screen and Home Screen widgets | iPhone | Flag, time left and pinned cars, with data age |
+| Smart alerts: pit, penalty, lead, restart, red flag | Server, iPhone | Each alert fires once from a replayed session |
+| Overnight mode: dim screen, wake-me alerts | iPhone | A replayed red flag raises the alert |
+| Catch me up | Web, iPhone | Changes since last look, pinned cars first |
+| Big-screen mode | Web | Fills a TV or iPad with no scrolling |
+| Venue map with "where I parked" | iPhone | Works offline |
+| Day planner with "leave now" reminders | iPhone | Reminder fires at the set lead time |
+| Spot the car and scanner sheet | iPhone | Number search shows livery and any verified frequency, offline |
+
+## Phase 3: before NASCAR opens (Sonnet 5.6 Medium)
+
+- iPhone catches up with the web: pace, pit stops, strategy, fuel, race control, penalties and
+  head-to-head.
+- Full-season calendar with add-to-calendar (web, iPhone).
+- Restart and pit crew rankings (web, iPhone).
+- Who benefits from this caution (web, iPhone; Opus 5.6 High for the logic).
+
+## Phase 4: during the season (Sonnet 5.6 Medium, Opus 5.6 High for estimates)
+
+In this order, a few at a time:
+
+1. Battle finder, race preview, one-screen recap.
+2. My drivers across series, race replay.
+3. Projected finish and live championship standings, including IMSA points.
+4. Track map with moving cars, then the "coming around" timer. Positions are estimated from timing
+   lines, so both are approximate.
+5. Race log, share cards, photo helper.
+6. Siri ("where's car 10?") and radio controls on the car screen. A full CarPlay app needs Apple's
+   approval and is only attempted if they grant it.
+7. IndyCar.
+
+## Every phase
+
+- Haiku 5.5 runs builds and tests. Sonnet 5.6 does Simulator and browser checks.
+- Opus 5.6 High reviews before any push.
+- A push to `main` updates the server image, so it waits for approval. Update the server outside
+  race sessions.
+- Each new number gets its meaning recorded in `DESIGN.md`.
