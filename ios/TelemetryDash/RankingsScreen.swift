@@ -38,7 +38,7 @@ struct RankingsScreen: View {
         } content: { (card: RankingsCard, stale) in
             if crews {
                 if card.crews.rows.isEmpty { NoteLine("No four-tire stops yet.") }
-                ForEach(card.crews.rows, id: \.who.carNumber) { row in
+                ForEach(card.crews.rows, id: \.[list: "crew"]) { row in
                     let crew = row.extra
                     DataRow(position: crew.rank.map(String.init) ?? "–", number: row.who.carNumber,
                             name: row.who.name, chase: row.who.highlight, value: crew.average, caption: "avg",
@@ -46,7 +46,7 @@ struct RankingsScreen: View {
                             spoken: "\(spoken(crew.rank)), car \(row.who.carNumber), \(row.who.name), average "
                                 + "\(crew.average), best \(crew.best), \(crew.stops) stops, positions \(crew.gained)",
                             store: store) {
-                        RowDetail("Best \(crew.best) · \(crew.stops) stops · ± \(crew.gained)")
+                        RowDetail("Best \(crew.best) · \(crew.stops) stops · Places \(crew.gained)")
                     }
                     .opacity(crew.rank == nil ? 0.6 : 1)
                 }
@@ -56,7 +56,7 @@ struct RankingsScreen: View {
                     NoteLine("Restarts on lap \(card.restarts.laps.map(String.init).joined(separator: ", "))")
                 }
                 if card.restarts.rows.isEmpty { NoteLine("No restarts yet.") }
-                ForEach(card.restarts.rows, id: \.who.carNumber) { row in
+                ForEach(card.restarts.rows, id: \.[list: "restart"]) { row in
                     let restart = row.extra
                     DataRow(position: restart.rank.map(String.init) ?? "–", number: row.who.carNumber,
                             name: row.who.name, chase: row.who.highlight, value: restart.average,

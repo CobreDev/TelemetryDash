@@ -85,11 +85,17 @@ extension RaceStore {
         }
         // A screen that was left cancels its read; that isn't a lost signal.
         guard server == self.server, !Task.isCancelled else { return false }
-        raceCards[cardKey(path)] = next
-        if next.problem == nil, let data = try? JSONEncoder().encode(next) {
+        keepCard(next, path)
+        return next.problem == nil
+    }
+
+    /// Shows an answer, and saves one the server actually gave.
+    func keepCard<Value: Codable>(_ card: RaceCard<Value>, _ path: String) {
+        guard let server else { return }
+        raceCards[cardKey(path)] = card
+        if card.problem == nil, let data = try? JSONEncoder().encode(card) {
             server.keep(data, at: server.cardFile(path))
         }
-        return next.problem == nil
     }
 }
 
@@ -179,7 +185,9 @@ struct RaceCardScreen<Value: Codable, Top: View, Content: View>: View {
             } else {
                 // Redrawn each second so an old copy is marked old even when nothing new arrives.
                 TimelineView(.periodic(from: .now, by: 1)) { context in
-                    header(store.card(path, as: Value.self), at: context.date)
+                    VStack(alignment: .leading, spacing: 8) {
+                        header(store.card(path, as: Value.self), at: context.date)
+                    }
                 }
                 let card = store.card(path, as: Value.self)
                 if let value = card.value {
@@ -222,7 +230,7 @@ struct RaceCardScreen<Value: Codable, Top: View, Content: View>: View {
                         title: card.race ?? status?.header.raceName ?? store.series.title,
                         flag: status.map { TowerFlag($0.flag) } ?? .none, band: band, stale: stale,
                         details: [status?.lapTitle].compactMap { $0 })
-            AgeNote(what: title, date: card.checked, failed: stale, reason: card.problem, marked: true)
+            AgeNote(what: "Figures", date: card.checked, failed: stale, reason: card.problem, marked: true)
         }
     }
 }

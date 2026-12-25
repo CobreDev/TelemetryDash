@@ -39,6 +39,9 @@ struct WithWho<Extra: Codable>: Codable {
         try who.encode(to: encoder)
         try extra.encode(to: encoder)
     }
+
+    /// A row id per list: the lazy stack mixes rows up when two lists on a screen share car numbers.
+    subscript(list list: String) -> String { "\(list) \(who.carNumber)" }
 }
 
 struct FastestLaps: Codable {
@@ -134,7 +137,7 @@ struct PitStopsScreen: View {
                 if let waiting = card.onPitRoad, !stale {
                     PageHeading("On pit road now")
                     if waiting.isEmpty { NoteLine("No one on pit road.") }
-                    ForEach(waiting, id: \.who.carNumber) { row in
+                    ForEach(waiting, id: \.[list: "waiting"]) { row in
                         DataRow(position: row.extra.now, number: row.who.carNumber, name: row.who.name,
                                 chase: row.who.highlight, value: row.extra.gained,
                                 spoken: "Car \(row.who.carNumber), \(row.who.name), position \(row.extra.now), "
@@ -171,7 +174,7 @@ struct PitStopsScreen: View {
     @ViewBuilder private func crews(_ title: String, _ rows: [WithWho<PitRoad.Crew>], stale: Bool) -> some View {
         PageHeading(title)
         if rows.isEmpty { NoteLine("No stops of this kind yet.") }
-        ForEach(rows, id: \.who.carNumber) { row in
+        ForEach(rows, id: \.[list: title]) { row in
             DataRow(position: "\(row.extra.rank)", number: row.who.carNumber, name: row.who.name,
                     chase: row.who.highlight, value: row.extra.average, caption: "avg", stale: stale,
                     spoken: "Position \(row.extra.rank), car \(row.who.carNumber), \(row.who.name), average "

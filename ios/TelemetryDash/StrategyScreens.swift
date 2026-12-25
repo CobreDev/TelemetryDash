@@ -135,7 +135,7 @@ struct StrategyScreen: View {
     @ViewBuilder private func cars(_ title: String, _ rows: [WithWho<CautionsCard.Car>], after: String,
                                    stale: Bool) -> some View {
         if !rows.isEmpty { PageHeading(title) }
-        ForEach(rows, id: \.who.carNumber) { row in
+        ForEach(rows, id: \.[list: title]) { row in
             let car = row.extra
             DataRow(number: row.who.carNumber, name: row.who.name, chase: row.who.highlight,
                     value: car.change, stale: stale,
