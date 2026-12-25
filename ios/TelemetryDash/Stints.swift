@@ -61,7 +61,10 @@ struct ImsaPit: Decodable {
     let missedStints: Int
 
     var stopsText: String { "\(stops) \(stops == 1 ? "stop" : "stops")" }
-    var driverChangesText: String { driverChangesComplete ? "\(driverChanges)" : "at least \(driverChanges)" }
+    var driverChangesText: String {
+        if driverChangesComplete { return "\(driverChanges)" }
+        return driverChanges == 0 ? "Not known" : "at least \(driverChanges)"
+    }
     var summary: String {
         "\(stint.text == "In pit" ? "In pit" : "Stint \(stint.text)") · \(stopsText)"
     }

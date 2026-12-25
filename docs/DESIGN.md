@@ -380,8 +380,8 @@ is unknown. A stint is only dropped when nothing but a since-corrected count or 
   the car kept lapping. It reads "12m+" (at least that long) and the history says "Not seen".
   Stints missed entirely are counted and noted.
 - **Driver changes:** times the named driver differs from the last one named. "At least" when any
-  stint went unseen or is in doubt. A blank name changes nothing; a name must hold 15 seconds. In
-  the first 3 minutes of a stint a new name corrects who got in. Later it starts a new stint, at
+  stint went unseen or is in doubt, or "Not known" if none were seen then. A blank name changes
+  nothing; a name must hold 15 seconds. In the first 3 minutes of a stint a new name corrects who got in. Later it starts a new stint, at
   the last pit exit if that visit took a minute or more, otherwise with its start unseen. With no
   recent pit visit or gap it must hold 3 minutes, and the time in car is left out meanwhile.
 - **Next stop (estimate):** this stint's start plus the median of the car's last five full stints

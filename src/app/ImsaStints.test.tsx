@@ -28,6 +28,14 @@ describe('IMSA car detail', () => {
     expect(old).toContain('running at last update');
   });
 
+  it('does not count driver changes it cannot know', () => {
+    const changes = (driverChanges: number) => renderToStaticMarkup(
+      <Stints car={{ ...car, pit: { ...car.pit!, driverChanges, driverChangesComplete: false } }} stale={false} />,
+    );
+    expect(changes(0)).toContain('<dt>Driver changes seen</dt><dd>Not known</dd>');
+    expect(changes(2)).toContain('<dt>Driver changes seen</dt><dd>At least 2</dd>');
+  });
+
   it('does not say a driver in doubt was not reported', () => {
     expect(page(false)).toContain('<dt>Driver in car</dt><dd>Not confirmed</dd>');
   });
