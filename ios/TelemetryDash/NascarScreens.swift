@@ -17,17 +17,40 @@ struct NascarScheduleScreen: View {
                                            description: Text("Add your server in Settings to see NASCAR."))
                 } else if let problem = weekend?.problem {
                     ContentUnavailableView("No schedule", systemImage: "calendar", description: Text(problem))
+                    chaseRow(mode: mode, select: select)
                 } else {
                     ProgressView("Loading…").frame(maxWidth: .infinity)
                 }
             }
             .refreshable { await store.loadNascar(store.series) }
-        } detail: { _ in
-            if let qualifying = weekend?.qualifying {
+        } detail: { selected in
+            if selected == "chase", let chase = weekend?.chase {
+                ChaseList(chase: chase)
+            } else if let qualifying = weekend?.qualifying {
                 QualifyingList(qualifying: qualifying)
             } else {
                 ContentUnavailableView("Qualifying not posted", systemImage: "stopwatch")
             }
+        }
+    }
+
+    @ViewBuilder private func chaseRow(mode: RacePaneLayout.Mode, select: @escaping (String) -> Void) -> some View {
+        if let chase = weekend?.chase {
+            Button {
+                select("chase")
+            } label: {
+                RaceRow {
+                    Text(chase.title).font(.headline)
+                    if let leader = chase.rows.first {
+                        Text("Leader: #\(leader.carNumber) \(leader.lastName), \(leader.points) pts")
+                            .font(.subheadline)
+                            .foregroundStyle(RacePalette.quiet)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .openRow(store.nascarPath.last == "chase", in: mode)
+            Divider()
         }
     }
 
@@ -63,6 +86,7 @@ struct NascarScheduleScreen: View {
             .openRow(store.nascarPath.last == "qualifying", in: mode)
             Divider()
         }
+        chaseRow(mode: mode, select: select)
         Text("On track").font(.headline).accessibilityAddTraits(.isHeader)
         ForEach(schedule.reminders(for: store.series), id: \.id) { id, session in
             HStack {
@@ -107,9 +131,7 @@ private struct QualifyingList: View {
                                 .font(.subheadline.monospacedDigit())
                                 .foregroundStyle(RacePalette.quiet)
                         }
-                        if row.highlight {
-                            Text("In the Chase").font(.caption.bold()).foregroundStyle(RacePalette.critical)
-                        }
+                        if row.highlight { ChaseBadge() }
                     }
                     Spacer(minLength: 0)
                 }
@@ -123,7 +145,7 @@ private struct QualifyingList: View {
     }
 }
 
-/// Stands in on the tabs NASCAR doesn't have yet.
+/// Stands in on the tab NASCAR doesn't have yet.
 struct NascarPlaceholder: View {
     let title: String
     @Bindable var store: RaceStore
@@ -133,7 +155,7 @@ struct NascarPlaceholder: View {
         RaceBrowser(title: title, series: $store.series, path: .constant([String]()),
                     openSettings: openSettings) { _, _ in
             ContentUnavailableView("\(title) coming soon", systemImage: "hammer",
-                                   description: Text("The NASCAR schedule is ready on the Schedule tab."))
+                                   description: Text("Timing and Schedule are ready for NASCAR."))
         } detail: { _ in
             Color.clear
         }

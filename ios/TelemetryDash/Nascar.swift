@@ -56,7 +56,7 @@ struct NascarSchedule: Decodable {
 }
 
 struct NascarQualifying: Decodable {
-    struct Row: Decodable, Identifiable {
+    struct Row: Decodable, Identifiable, NascarDriver {
         let position: Int
         let carNumber, firstName, lastName: String
         let markers: [String]
@@ -65,7 +65,6 @@ struct NascarQualifying: Decodable {
         let time, speed, gap: String
 
         var id: String { carNumber }
-        var name: String { ([firstName, lastName] + markers).filter { !$0.isEmpty }.joined(separator: " ") }
     }
 
     /// "live", "final" or "rulebook".
@@ -79,10 +78,104 @@ struct NascarQualifying: Decodable {
     let notes: [String]
 }
 
+/// Flag and lap for the session in progress or just finished (the server's pace card).
+struct NascarStatus: Decodable {
+    struct Progress: Decodable {
+        let lap, totalLaps: Int
+        let stage: Int?
+    }
+    struct Line: Decodable { let label, value: String }
+    struct Header: Decodable { let raceName, venue: String }
+
+    let header: Header
+    let progress: Progress?
+    /// Used by practice and qualifying, which have no race length.
+    let statusLines: [Line]
+    let flag: String
+    /// Epoch milliseconds, only while the session is running.
+    let updatedAt: Double?
+    let final: Bool
+
+    var flagTitle: String {
+        switch flag {
+        case "green": "Green flag"
+        case "yellow": "Caution"
+        case "red": "Red flag"
+        case "white": "White flag"
+        case "checkered": "Checkered flag"
+        case "stage-green", "stage-yellow": "Stage complete"
+        default: "No flag"
+        }
+    }
+
+    var lapTitle: String {
+        guard let progress else { return statusLines.map { "\($0.label): \($0.value)" }.joined(separator: " · ") }
+        let stage = progress.stage.map { "Stage \($0) · " } ?? ""
+        return "\(stage)Lap \(progress.lap) of \(progress.totalLaps)"
+    }
+}
+
+/// A driver line, wherever the server lists drivers.
+protocol NascarDriver {
+    var carNumber: String { get }
+    var firstName: String { get }
+    var lastName: String { get }
+    var markers: [String] { get }
+}
+
+extension NascarDriver {
+    var name: String { ([firstName, lastName] + markers).filter { !$0.isEmpty }.joined(separator: " ") }
+}
+
+struct NascarOrder: Decodable {
+    struct Row: Decodable, NascarDriver {
+        let position: Int
+        let carNumber, firstName, lastName: String
+        let markers: [String]
+        let highlight: Bool
+        let lastLap, gapToLeader, interval, lapsSincePit, avgLap: String
+    }
+    /// "practice" covers qualifying too: ranked by best lap.
+    let mode: String?
+    let rows: [Row]
+}
+
+struct NascarResults: Decodable {
+    struct Row: Decodable, NascarDriver {
+        let position: Int
+        let carNumber, firstName, lastName: String
+        let markers: [String]
+        let highlight: Bool
+        let start, led, status, points: String
+    }
+    let raceName, venue, date, summary: String
+    let rows: [Row]
+}
+
+struct NascarChase: Decodable {
+    struct Row: Decodable {
+        let rank: Int
+        let carNumber, firstName, lastName, points, gap, running, earned: String
+    }
+    let title: String
+    let rows: [Row]
+}
+
+/// Either the session in progress or, between sessions, the last race's results.
+struct NascarTiming {
+    var status: NascarStatus?
+    var order: NascarOrder?
+    var results: NascarResults?
+    var problem: String?
+
+    var isLive: Bool { order != nil }
+}
+
 /// What the server last said about one NASCAR series.
 struct NascarWeekend {
     var schedule: NascarSchedule?
     var qualifying: NascarQualifying?
+    var chase: NascarChase?
     /// Why there is no schedule, or why the one on screen may be old.
     var problem: String?
 }

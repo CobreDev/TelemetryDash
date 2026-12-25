@@ -50,6 +50,7 @@ final class RaceStore {
             guard series != oldValue else { return }
             defaults.set(series.rawValue, forKey: Self.seriesKey)
             nascarPath = []
+            nascarTimingPath = []
             reminderProblem = nil
             // The radio's only button is on the IMSA timing tab.
             if series != .imsa { stopRadio() }
@@ -57,6 +58,8 @@ final class RaceStore {
     }
     private(set) var nascar: [Series: NascarWeekend] = [:]
     var nascarPath: [String] = []
+    private(set) var nascarTiming: [Series: NascarTiming] = [:]
+    var nascarTimingPath: [String] = []
     /// The weekend chosen in Schedule; until then Cars follows the next one with an entry list.
     var weekendID: String?
     private(set) var weekends: [RaceWeekend]
@@ -127,6 +130,8 @@ final class RaceStore {
         schedulePath = []
         nascarPath = []
         nascar = [:]
+        nascarTimingPath = []
+        nascarTiming = [:]
         weekendID = nil
         downloadProblem = nil
         serverStatus = nil
@@ -212,6 +217,12 @@ final class RaceStore {
     func loadNascar(_ series: Series) async {
         guard series != .imsa, let server else { return }
         var next = nascar[series] ?? NascarWeekend()
+        // Standings outlast the schedule: in the off-season they are all there is.
+        var chase = next.chase
+        if let (data, status) = try? await server.response("chase/standings", series: series) {
+            if status == 200 { chase = try? JSONDecoder().decode(NascarChase.self, from: data) }
+            if status == 404 { chase = nil }
+        }
         do {
             let (data, status) = try await server.response("schedule", series: series)
             if status == 200 {
@@ -234,10 +245,39 @@ final class RaceStore {
                 ? "The server sent something this app can't read." : RaceServer.problem(error)
         }
         guard server == self.server else { return }
+        next.chase = chase
         nascar[series] = next
         if next.problem == nil, let schedule = next.schedule {
             await updateReminders(series, with: schedule)
         }
+    }
+
+    /// One poll of a NASCAR series: the running order, or the last results between sessions.
+    func loadNascarTiming(_ series: Series) async {
+        guard series != .imsa, let server else { return }
+        var next = nascarTiming[series] ?? NascarTiming()
+        do {
+            let decoder = JSONDecoder()
+            let (data, code) = try await server.response("cards/pace-rankings", series: series)
+            // 409 means nothing is running.
+            guard code == 200 || code == 409 else { throw URLError(.badServerResponse) }
+            let status = code == 200 ? try decoder.decode(NascarStatus.self, from: data) : nil
+            if let status, !status.final {
+                let order = try decoder.decode(NascarOrder.self,
+                                               from: await server.data("overview", series: series))
+                next = NascarTiming(status: status, order: order)
+            } else {
+                let results = try decoder.decode(NascarResults.self,
+                                                 from: await server.data("results", series: series))
+                next = NascarTiming(results: results)
+            }
+        } catch {
+            if Task.isCancelled { return }
+            next.problem = error is DecodingError
+                ? "The server sent something this app can't read." : RaceServer.problem(error)
+        }
+        guard server == self.server else { return }
+        nascarTiming[series] = next
     }
 
     /// Loads the series on screen, plus any other with a reminder that may need moving.
@@ -449,7 +489,7 @@ struct RaceDashboard: View {
                 if store.series == .imsa {
                     RaceTiming(store: store, openSettings: openSettings)
                 } else {
-                    NascarPlaceholder(title: "Timing", store: store, openSettings: openSettings)
+                    NascarTimingScreen(store: store, openSettings: openSettings)
                 }
             }
                 .tabItem { Label("Timing", systemImage: "stopwatch") }
@@ -489,6 +529,13 @@ struct RaceDashboard: View {
             while store.series != .imsa, !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
                 if !Task.isCancelled { await store.loadNascar(store.series) }
+            }
+        }
+        .task(id: "\(scenePhase == .active) \(store.series) \(store.server?.base.absoluteString ?? "")") {
+            while scenePhase == .active, store.series != .imsa, store.server != nil, !Task.isCancelled {
+                await store.loadNascarTiming(store.series)
+                let live = store.nascarTiming[store.series]?.isLive == true
+                try? await Task.sleep(for: .seconds(live ? 10 : 60))
             }
         }
         // Live timing is only fetched while the app is on screen.

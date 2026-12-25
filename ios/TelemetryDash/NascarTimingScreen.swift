@@ -1,0 +1,154 @@
+import SwiftUI
+
+struct NascarTimingScreen: View {
+    @Bindable var store: RaceStore
+    let openSettings: () -> Void
+
+    private var timing: NascarTiming? { store.nascarTiming[store.series] }
+
+    var body: some View {
+        RaceBrowser(title: "Timing", series: $store.series, path: $store.nascarTimingPath,
+                    openSettings: openSettings) { mode, select in
+            RaceScroll {
+                if let status = timing?.status, let order = timing?.order {
+                    live(status, order, mode: mode, select: select)
+                } else if let results = timing?.results {
+                    finished(results, mode: mode, select: select)
+                } else if store.server == nil {
+                    ContentUnavailableView("No server", systemImage: "network.slash",
+                                           description: Text("Add your server in Settings to see NASCAR."))
+                } else if let problem = timing?.problem {
+                    ContentUnavailableView("No timing", systemImage: "stopwatch", description: Text(problem))
+                } else {
+                    ProgressView("Loading…").frame(maxWidth: .infinity)
+                }
+            }
+            .refreshable { await store.loadNascarTiming(store.series) }
+        } detail: { number in
+            if let row = timing?.order?.rows.first(where: { $0.carNumber == number }) {
+                DriverStats(row: row, title: "P\(row.position)", stats: stats(row))
+            } else if let row = timing?.results?.rows.first(where: { $0.carNumber == number }) {
+                DriverStats(row: row, title: "Finished P\(row.position)", stats: [
+                    ("Started", row.start), ("Laps led", row.led), ("Status", row.status), ("Points", row.points)
+                ])
+            } else {
+                ContentUnavailableView("Choose a driver", systemImage: "person")
+            }
+        }
+    }
+
+    private func stats(_ row: NascarOrder.Row) -> [(String, String)] {
+        timing?.order?.mode == "practice"
+            ? [("Best lap", row.lastLap), ("To fastest", row.gapToLeader), ("To next", row.interval),
+               ("Laps", row.lapsSincePit)]
+            : [("Last lap", row.lastLap), ("To leader", row.gapToLeader), ("To next", row.interval),
+               ("Laps since pit", row.lapsSincePit), ("10-lap average", row.avgLap)]
+    }
+
+    @ViewBuilder private func live(_ status: NascarStatus, _ order: NascarOrder, mode: RacePaneLayout.Mode,
+                                   select: @escaping (String) -> Void) -> some View {
+        // Redrawn each second so an old feed is marked old even when nothing new arrives.
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let updated = status.updatedAt.map { Date(timeIntervalSince1970: $0 / 1000) }
+            let stale = timing?.problem != nil || updated.map { context.date.timeIntervalSince($0) > 90 } == true
+            EventHeader(label: stale ? "Last standings" : "Live", title: status.header.raceName) {
+                Label(stale ? "Offline or stale" : status.flagTitle, systemImage: stale ? "wifi.slash" : "flag.fill")
+                    .font(.subheadline.bold())
+                Text(status.lapTitle).font(.headline.monospacedDigit())
+                if let updated {
+                    Text("Updated \(updated.formatted(date: .omitted, time: .standard))")
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(RacePalette.quiet)
+                }
+            }
+        }
+        ForEach(order.rows, id: \.carNumber) { row in
+            driverRow(row, position: row.position, detail: "\(row.gapToLeader) · \(row.lastLap)",
+                      mode: mode, select: select)
+        }
+    }
+
+    @ViewBuilder private func finished(_ results: NascarResults, mode: RacePaneLayout.Mode,
+                                       select: @escaping (String) -> Void) -> some View {
+        EventHeader(label: "Last race · \(results.date)", title: results.raceName) {
+            Text(results.venue).foregroundStyle(RacePalette.quiet)
+            Text(results.summary).font(.subheadline)
+        }
+        if let problem = timing?.problem {
+            Label(problem, systemImage: "wifi.slash").font(.subheadline)
+        }
+        ForEach(results.rows, id: \.carNumber) { row in
+            driverRow(row, position: row.position, detail: "\(row.status) · \(row.points) pts",
+                      mode: mode, select: select)
+        }
+    }
+
+    @ViewBuilder private func driverRow(_ row: some NascarDriver & ChaseMarked, position: Int, detail: String,
+                                        mode: RacePaneLayout.Mode,
+                                        select: @escaping (String) -> Void) -> some View {
+        Button {
+            select(row.carNumber)
+        } label: {
+            RaceRow {
+                Text("\(position). #\(row.carNumber) \(row.name)").font(.headline)
+                Text(detail)
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(RacePalette.quiet)
+                if row.highlight { ChaseBadge() }
+            }
+        }
+        .buttonStyle(.plain)
+        .openRow(store.nascarTimingPath.last == row.carNumber, in: mode)
+        Divider()
+    }
+}
+
+/// Rows the server tints for drivers in the Chase.
+protocol ChaseMarked {
+    var highlight: Bool { get }
+}
+extension NascarOrder.Row: ChaseMarked {}
+extension NascarResults.Row: ChaseMarked {}
+
+struct ChaseBadge: View {
+    var body: some View {
+        Text("In the Chase").font(.caption.bold()).foregroundStyle(RacePalette.critical)
+    }
+}
+
+private struct DriverStats: View {
+    let row: any NascarDriver
+    let title: String
+    let stats: [(String, String)]
+
+    var body: some View {
+        RaceScroll {
+            EventHeader(label: title, title: "#\(row.carNumber) \(row.name)") { EmptyView() }
+            ForEach(stats, id: \.0) { label, value in
+                LabeledContent(label) { Text(value).font(.headline.monospacedDigit()) }
+                    .frame(minHeight: 36)
+                Divider()
+            }
+        }
+    }
+}
+
+struct ChaseList: View {
+    let chase: NascarChase
+
+    var body: some View {
+        RaceScroll {
+            EventHeader(label: "Chase", title: chase.title) { EmptyView() }
+            ForEach(chase.rows, id: \.rank) { row in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(row.rank). #\(row.carNumber) \(row.firstName) \(row.lastName)").font(.headline)
+                    Text("\(row.points) pts · \(row.rank == 1 ? "Leader" : "\(row.gap) to leader") · \(row.earned) last race")
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(RacePalette.quiet)
+                }
+                .accessibilityElement(children: .combine)
+                Divider()
+            }
+        }
+    }
+}

@@ -23,3 +23,13 @@ struct NascarTests {
         #expect(RaceStore(defaults: defaults).series == .truck)
     }
 }
+
+struct NascarTimingTests {
+    @Test func lapAndStageAreShownOnlyForRaces() throws {
+        let race = #"{"header":{"raceName":"R","venue":"V"},"progress":{"lap":12,"totalLaps":200,"stage":1},"statusLines":[],"flag":"yellow","updatedAt":1000,"final":false}"#
+        let practice = #"{"header":{"raceName":"R","venue":"V"},"progress":null,"statusLines":[{"label":"Practice","value":"9 laps"}],"flag":"none","updatedAt":null,"final":false}"#
+        let decoded = try [race, practice].map { try JSONDecoder().decode(NascarStatus.self, from: Data($0.utf8)) }
+        #expect(decoded.map(\.lapTitle) == ["Stage 1 · Lap 12 of 200", "Practice: 9 laps"])
+        #expect(decoded.map(\.flagTitle) == ["Caution", "No flag"])
+    }
+}
