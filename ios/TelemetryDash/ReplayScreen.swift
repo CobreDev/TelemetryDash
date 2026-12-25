@@ -250,7 +250,10 @@ private struct ReplayPlayer: View {
                     .disabled(current == 0)
                     .frame(minWidth: 44, minHeight: 44)
                 if last > 0 {
-                    Slider(value: $step, in: 0...Double(last), step: 1) { Text("Lap") }
+                    // Rounded here: a stepped slider draws a tick for each of hundreds of laps.
+                    Slider(value: Binding(get: { step }, set: { step = $0.rounded() }), in: 0...Double(last)) {
+                        Text("Lap")
+                    }
                         .accessibilityValue("Lap \(frame.lap)")
                 } else {
                     Spacer()
