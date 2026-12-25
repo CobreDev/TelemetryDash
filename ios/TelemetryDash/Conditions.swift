@@ -63,8 +63,17 @@ struct WatchGuide: Codable {
         let name: String
         /// Epoch milliseconds, where a time is published.
         let startsAt: Double?
+        /// "2027-02-13" in Eastern time, sent instead where only the day is known.
+        let date: String?
         /// "NBC, Peacock", "Not announced" or "Not listed".
         let watch: String
+
+        /// Without a time yet, it is still to come until its day is over.
+        func isAhead(of now: Date) -> Bool {
+            if let startsAt { return startsAt / 1000 > now.timeIntervalSince1970 }
+            let eastern = TimeZone(identifier: "America/New_York") ?? .gmt
+            return date.map { $0 >= now.formatted(Date.ISO8601FormatStyle(timeZone: eastern).year().month().day()) } == true
+        }
     }
     struct Broadcast: Codable {
         let title: String
@@ -187,7 +196,7 @@ extension RaceServer {
                 next.watchFailed = false
             } else if status == 404 {
                 let ahead = held.watch?.events.contains { event in
-                    event.sessions.contains { ($0.startsAt ?? 0) / 1000 > Date.now.timeIntervalSince1970 }
+                    event.sessions.contains { $0.isAhead(of: .now) }
                 } == true
                 if betweenWeekends(data), ahead {
                     next.watchFailed = true

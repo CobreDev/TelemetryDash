@@ -122,6 +122,21 @@ struct ConditionsTests {
         #expect(next.weather != nil && next.watch != nil && next.weatherFailed && next.watchFailed)
     }
 
+    @Test func aWeekendWithNoStartTimeYetIsKeptUntilItsDayIsOver() async {
+        func held(date: String) async -> TrackConditions {
+            let timeTBA = watchJSON.replacingOccurrences(of: #""startsAt":4102444800000,"date":null"#,
+                                                         with: #""startsAt":null,"date":"\#(date)""#)
+            return await RaceServer.conditions(.cup, after: TrackConditions()) { _ in (Data(timeTBA.utf8), 200) }.conditions
+        }
+        func lost(_ path: String) async throws -> (Data, Int) {
+            (Data(#"{"error":"no upcoming race on the schedule"}"#.utf8), 404)
+        }
+        let coming = await RaceServer.conditions(.cup, after: held(date: "2100-02-14"), get: lost).conditions
+        #expect(coming.watch != nil && coming.watchFailed)
+        let gone = await RaceServer.conditions(.cup, after: held(date: "2020-02-14"), get: lost).conditions
+        #expect(gone.watch == nil && !gone.watchFailed)
+    }
+
     @Test func pastHoursDropOffAndTheTrackComesFromTheRadarLink() throws {
         let weather = try JSONDecoder().decode(WeatherReport.self, from: Data(weatherJSON.utf8))
         #expect(weather.hours(after: .now).map(\.label) == ["2 AM"])
