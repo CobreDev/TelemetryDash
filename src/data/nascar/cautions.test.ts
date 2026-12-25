@@ -116,6 +116,17 @@ describe('cautions', () => {
     expect(cautions(input)[0]).toMatchObject({ pitted: null, stayedOut: null, cars: [] });
   });
 
+  it("leaves out a car long parked, though its own last lap was slow", () => {
+    // Laps down by its stop on lap 5, then five minutes to limp round lap 6 and into the garage.
+    const parked = { '5': { slow: { 1: 4, 5: 35, 6: 90 }, laps: 6, positions: { 0: 5 } } };
+    const all = [...pits, stop('5', 4)];
+    expect(reasons(race({ ...oval, ...parked }, { pits: all }))).toEqual(reasons(race(oval, { pits })));
+    // The same car back on track for the restart was still in the garage at the caution.
+    const back = { '5': { slow: { 1: 4, 5: 35, 6: 300 }, laps: 12, positions: { 0: 5 } } };
+    expect(reasons(race({ ...oval, ...back }, { pits: all }))['5']).toBeUndefined();
+    expect(reasons(race({ ...oval, ...back }, { pits: all, notes: notes(16, '#5 free pass') }))['5']![0]).toEqual({ kind: 'free-pass' });
+  });
+
   it('shows a caution the moment it is out, with live positions', () => {
     const c = cautions(race(oval, { pits, atLap: 12, currentFlag: 2, liveOrder: new Map([['1', 1], ['2', 2], ['3', 4]]) }))[0]!;
     expect(c).toMatchObject({ lap: 13, open: true, restart: null, through: 12, pitted: 0, stayedOut: 2 });

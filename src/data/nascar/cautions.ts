@@ -1,18 +1,16 @@
 // Who each caution helped and who it caught out, from NASCAR's lap times, pit stops and race
 // notes. Every reason is either in the notes or measured; DESIGN.md says how. Only `fuel` is an
 // estimate.
-import type { FeedDriverLaps, FeedLap, FeedLapNotes, FeedLapTimes, FeedPitStop } from './feed';
+import { NO_TIME, type FeedDriverLaps, type FeedLap, type FeedLapNotes, type FeedLapTimes, type FeedPitStop } from './feed';
 import { fuelModel } from './fuel';
 import { restarts } from './restarts';
 import { normalStops, stopsUpTo, type Stop, type StopKind } from './stops';
 
 const isCaution = (flag: number | undefined) => flag === 2 || flag === 3; // yellow, red
 const UNKNOWN_FLAG = 8;
-/** NASCAR stores 9999.999 for a lap it has no time for (the lap a red flag stopped). */
-const NO_TIME = 9000;
 /** Summed lap times drift by a second or two, so a car this close to a whole lap isn't called. */
 const MARGIN = 0.1;
-/** Laps' worth of time without crossing the line before a car counts as out. */
+/** A car that hasn't crossed the line for this many of the leader's usual laps is out. */
 const OUT_LAPS = 4;
 /** Laps after a green-flag stop by which its cost shows. */
 const PIT_LAPS = 3;
@@ -90,6 +88,9 @@ interface Car {
 function snapshot(cars: Car[], lap: number) {
   const leader = cars.find((c) => c.byLap.get(lap)?.RunningPos === 1 && !c.byLap.get(lap)!.Estimated);
   const now = leader?.elapsed[lap];
+  // Not the car's own last lap, which is often a slow one back to the pits.
+  const usual = [...(leader?.byLap.values() ?? [])].filter((l) => l.Lap >= 1 && l.Lap <= lap && l.LapTime).map((l) => l.LapTime!).sort((a, b) => a - b);
+  const outAfter = OUT_LAPS * (usual[Math.floor(usual.length / 2)] ?? Infinity);
   return (c: Car): { position: number | null; behind: number | null; laps: number; out: boolean } => {
     if (now === undefined) {
       // Same lap number as the leader: right for the lead lap, all that's known for the rest.
@@ -106,7 +107,10 @@ function snapshot(cars: Car[], lap: number) {
     const laps = Math.max(done, lap - Math.floor(behind + MARGIN));
     // The crossing that ends the leader's lap for this car, or its last one if that's still to come.
     const at = c.byLap.get(laps) ?? c.byLap.get(done);
-    return { position: at && !at.Estimated ? at.RunningPos : null, behind, laps, out: lapTime > 0 && since > OUT_LAPS * lapTime };
+    // A car that crosses again later was in the garage if the leader kept lapping; if not, it was
+    // waiting out a red flag like everyone else.
+    const out = since > outAfter && (next === undefined || leader!.elapsed[lap - OUT_LAPS]! > c.elapsed[done]!);
+    return { position: at && !at.Estimated ? at.RunningPos : null, behind, laps, out };
   };
 }
 
@@ -189,7 +193,8 @@ export function cautions({ lapTimes, pits, notes, atLap, totalLaps, currentFlag,
           const stops = under.filter((s) => s.carNumber === number);
           return { c, number, was, is: { ...is, position, out: is.out || (open && !!liveOrder && !liveOrder.has(number)) }, stops, green: greenRun.filter((s) => s.carNumber === number) };
         })
-        .filter((x) => !x.was.out && !x.is.out);
+        // One the notes give a lap to was in the race, however long it had been in the garage.
+        .filter((x) => !x.is.out && (!x.was.out || given.freePass.has(x.number) || given.wave.has(x.number)));
       const leadLap = (x: (typeof field)[number]) => x.was.behind !== null && x.was.behind < 1 - MARGIN;
       const hasStopped = (x: (typeof field)[number]) => x.green.some((s) => service.includes(s));
       const stopped = field.filter(hasStopped);

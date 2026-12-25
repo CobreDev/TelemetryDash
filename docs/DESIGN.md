@@ -370,10 +370,13 @@ applied yet.)
 - **Running order and gaps:** live, they're NASCAR's as given: the feed's running position, its
   gap to the leader (`delta`: seconds, or minus the laps down) and its out status (status 3 and
   up; 2 is seen briefly on pit road). The interval to the car ahead is the difference between two
-  of NASCAR's gaps. A finished race, with no feed, works them out from the official lap times:
-  laps completed, then line-crossing time, gaps at the last line both cars crossed. Summed lap
-  times drift from the race clock by seconds per car, which is why live views don't use them for
-  order. Before the green, the order is the starting lineup.
+  of NASCAR's gaps. A finished race uses NASCAR's official results: finishing position, laps,
+  status and time behind the winner, with a dash where NASCAR gives no time. Until they're posted
+  it's laps completed, then NASCAR's running position on each car's last lap, with no gaps; a car
+  whose last lap ended four laps' time before the finish is out. The race's length is the winner's
+  laps, as the lap file can stop short or include the lap back to the pits. Summed lap times never
+  set the order: they drift from the race clock by seconds per car, and laps can be missing.
+  Before the green, the order is the starting lineup.
 - **Pace score:** each car's mean clean green-flag lap with tire falloff removed (its expected lap
   on fresh tires). Clean means green, not a restart or pit lap, and within 7% of the car's median.
   Cars need max(10, half the typical clean-lap count) clean laps to be ranked.
@@ -416,6 +419,8 @@ Each caution uses only what was known by its restart, so earlier ones never chan
 - **Laps down:** worked out from summed lap times against the car NASCAR has first. They drift by a
   second or two, so a car within a tenth of a lap of the line isn't called either way.
 - **Stops:** the counts are of cars on the lead lap before the caution.
+- **Out:** a car that hasn't crossed the line for four of the leader's usual laps isn't listed or
+  counted, unless the notes give it a lap back.
 
 Helped:
 
@@ -442,8 +447,10 @@ Caught out:
 - **Est. fuel** (estimate): shown when a full tank, as estimated on the Fuel tab, covers the laps left.
 - **Left out:** drive-throughs, repairs and other long stops don't count as stops made. Cars named
   in the caution's own note aren't credited for where they were in the stops.
-- **Red flags:** NASCAR publishes no usable lap time for the lap a red flag stops, so from then on
-  laps down are unknown and only the notes' free passes and wave-arounds are listed.
+- **Red flags:** the lap a red flag stops usually has a time that includes the wait (often around
+  1,000 s), so laps down still work out. In a few races (3 of 98 checked in 2026) NASCAR has
+  9999.999 instead, meaning no time: from then on laps down are unknown and only the notes' free
+  passes and wave-arounds are listed.
 
 ## Restart and pit crew rankings
 
