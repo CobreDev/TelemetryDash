@@ -199,6 +199,16 @@ struct NascarTiming: Codable {
 
     var isLive: Bool { order != nil && status?.final == false && running }
 
+    /// The winner of the last race, and which race. Until NASCAR posts results, the server sends
+    /// the finished race's final running order instead.
+    var lastWinner: (driver: any NascarDriver, race: String)? {
+        if let results {
+            return results.rows.first { $0.position == 1 }.map { ($0, "\(results.raceName) · \(results.date)") }
+        }
+        guard let status, status.final, let order, order.mode != "practice" else { return nil }
+        return order.rows.first { $0.position == 1 }.map { ($0, status.header.raceName) }
+    }
+
     /// When the server last had this.
     var asOf: Date { checked.addingTimeInterval(-feedAge) }
 

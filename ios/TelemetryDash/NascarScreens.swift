@@ -157,17 +157,19 @@ struct NascarScheduleScreen: View {
     }
 }
 
-/// The winner of the last race the server sent results for.
+/// The winner of the last race the server sent results or a final order for.
 struct LastWinner: View {
     let store: RaceStore
 
     var body: some View {
-        let timing = store.nascarTiming[store.series]
-        if let results = timing?.results, let winner = results.rows.first(where: { $0.position == 1 }) {
-            WinnerPanel(winner: winner, race: results.raceName, date: results.date,
-                        old: timing?.problem != nil || timing?.cached == true, store: store)
-        } else {
-            NoteLine("Last winner: Not known")
+        // Nothing while the first read is still under way.
+        if let timing = store.nascarTiming[store.series] {
+            if let last = timing.lastWinner {
+                WinnerPanel(winner: last.driver, race: last.race,
+                            old: timing.problem != nil || timing.cached == true, store: store)
+            } else {
+                NoteLine("Last winner: Not known")
+            }
         }
     }
 }

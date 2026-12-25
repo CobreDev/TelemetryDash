@@ -220,9 +220,9 @@ struct NoteLine: View {
 
 /// The last race's winner, from its results.
 struct WinnerPanel: View {
-    let winner: NascarResults.Row
+    let winner: any NascarDriver
+    /// The race's name, with its date when the results give one.
     let race: String
-    let date: String
     /// The results are a kept copy, so there may have been a race since.
     let old: Bool
     let store: RaceStore
@@ -235,7 +235,7 @@ struct WinnerPanel: View {
                     .font(.tower(.caption, .heavy))
                     .foregroundStyle(RacePalette.quiet)
                 Text(winner.name).font(.tower(.title3, .black))
-                Text("\(race) · \(date)").font(.tower(.footnote, .medium)).foregroundStyle(RacePalette.quiet)
+                Text(race).font(.tower(.footnote, .medium)).foregroundStyle(RacePalette.quiet)
             }
             Spacer(minLength: 0)
         }
@@ -245,7 +245,7 @@ struct WinnerPanel: View {
         .panel(edge: TowerFlag.amber)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(old ? "Last winner seen" : "Last winner"), car \(winner.carNumber), "
-                            + "\(winner.name), \(race), \(date)")
+                            + "\(winner.name), \(race)")
     }
 }
 

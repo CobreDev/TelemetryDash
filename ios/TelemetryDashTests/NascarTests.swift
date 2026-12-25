@@ -27,6 +27,19 @@ struct NascarTests {
 }
 
 struct NascarTimingTests {
+    @Test func theFinalOrderNamesTheWinnerUntilResultsArePosted() throws {
+        let status = #"{"header":{"raceName":"R","venue":"V"},"progress":null,"statusLines":[],"flag":"checkered","updatedAt":null,"final":true}"#
+        let order = #"{"mode":"race","rows":[{"position":1,"carNumber":"12","firstName":"Ryan","lastName":"Blaney","markers":[],"highlight":false,"lastLap":"","gapToLeader":"","interval":"","lapsSincePit":"","avgLap":""}]}"#
+        let decoder = JSONDecoder()
+        var timing = NascarTiming(status: try decoder.decode(NascarStatus.self, from: Data(status.utf8)),
+                                  order: try decoder.decode(NascarOrder.self, from: Data(order.utf8)))
+        #expect(timing.lastWinner?.driver.carNumber == "12")
+        #expect(timing.lastWinner?.race == "R")
+        // A finished practice has a fastest driver, not a winner.
+        timing.order = NascarOrder(mode: "practice", rows: timing.order?.rows ?? [])
+        #expect(timing.lastWinner == nil)
+    }
+
     @Test func lapAndStageAreShownOnlyForRaces() throws {
         let race = #"{"header":{"raceName":"R","venue":"V"},"progress":{"lap":12,"totalLaps":200,"stage":1},"statusLines":[],"flag":"yellow","updatedAt":1000,"final":false}"#
         let practice = #"{"header":{"raceName":"R","venue":"V"},"progress":null,"statusLines":[{"label":"Practice","value":"9 laps"}],"flag":"none","updatedAt":null,"final":false}"#
