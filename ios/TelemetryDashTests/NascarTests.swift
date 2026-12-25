@@ -62,6 +62,7 @@ struct NascarStalenessTests {
         let timing = NascarTiming(feedAge: 30)
         #expect(!timing.isStale(at: timing.checked.addingTimeInterval(20)))
         #expect(timing.isStale(at: timing.checked.addingTimeInterval(90)))
+        #expect(NascarTiming(running: false).isStale(at: .now))
         let json = #"{"live":{"seriesId":"cup","polledAt":1000,"active":false},"now":41000}"#
         let feed = try JSONDecoder().decode(NascarFeed.self, from: Data(json.utf8))
         #expect(feed.age == 40 && !feed.isRunning(.cup))

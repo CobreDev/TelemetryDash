@@ -277,18 +277,20 @@ final class RaceStore {
             var status: NascarStatus?
             var order: NascarOrder?
             var feedAge = 0.0
+            var running = true
             if code == 200 {
                 status = try decoder.decode(NascarStatus.self, from: data)
                 order = try decoder.decode(NascarOrder.self, from: await server.data("overview", series: series))
                 if status?.final == false {
                     let feed = try decoder.decode(NascarFeed.self, from: await server.fetch("live").0)
                     feedAge = feed.age
+                    running = feed.isRunning(series)
                     // A practice or qualifying that has ended gives way to the last results.
-                    if order?.mode == "practice", !feed.isRunning(series) { order = nil }
+                    if order?.mode == "practice", !running { order = nil }
                 }
             }
             if let status, let order {
-                next = NascarTiming(status: status, order: order, feedAge: feedAge)
+                next = NascarTiming(status: status, order: order, feedAge: feedAge, running: running)
             } else {
                 let results = try decoder.decode(NascarResults.self,
                                                  from: await server.data("results", series: series))

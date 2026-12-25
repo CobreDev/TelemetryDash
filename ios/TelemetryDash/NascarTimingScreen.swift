@@ -52,7 +52,9 @@ struct NascarTimingScreen: View {
             let stale = timing?.problem != nil || (!status.final && timing?.isStale(at: context.date) == true)
             EventHeader(label: stale ? "Last standings" : status.final ? "Final" : "Live",
                         title: status.header.raceName) {
-                Label(stale ? "Offline or stale" : status.flagTitle, systemImage: stale ? "wifi.slash" : "flag.fill")
+                // A stopped race is old news but not a lost connection, so its flag still shows.
+                let lost = stale && timing?.running != false
+                Label(lost ? "Offline or stale" : status.flagTitle, systemImage: lost ? "wifi.slash" : "flag.fill")
                     .font(.subheadline.bold())
                 Text(status.lapTitle).font(.headline.monospacedDigit())
                 if !status.final, let checked = timing?.checked {

@@ -190,12 +190,14 @@ struct NascarTiming: Codable {
     /// How old the server's feed was, in seconds, when this was fetched.
     var feedAge: Double = 0
     var checked = Date.now
+    /// False once the server's feed has stopped moving, as in a race suspended overnight.
+    var running = true
 
-    var isLive: Bool { order != nil && status?.final == false }
+    var isLive: Bool { order != nil && status?.final == false && running }
 
     /// Flags and laps can stand still for minutes, so only the server's feed checks count.
     func isStale(at now: Date) -> Bool {
-        problem != nil || feedAge + now.timeIntervalSince(checked) > 90
+        problem != nil || !running || feedAge + now.timeIntervalSince(checked) > 90
     }
 }
 
