@@ -49,14 +49,14 @@ struct NascarTimingScreen: View {
                                    select: @escaping (String) -> Void) -> some View {
         // Redrawn each second so an old feed is marked old even when nothing new arrives.
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            let updated = status.updatedAt.map { Date(timeIntervalSince1970: $0 / 1000) }
-            let stale = timing?.problem != nil || updated.map { context.date.timeIntervalSince($0) > 90 } == true
-            EventHeader(label: stale ? "Last standings" : "Live", title: status.header.raceName) {
+            let stale = timing?.problem != nil || (!status.final && timing?.isStale(at: context.date) == true)
+            EventHeader(label: stale ? "Last standings" : status.final ? "Final" : "Live",
+                        title: status.header.raceName) {
                 Label(stale ? "Offline or stale" : status.flagTitle, systemImage: stale ? "wifi.slash" : "flag.fill")
                     .font(.subheadline.bold())
                 Text(status.lapTitle).font(.headline.monospacedDigit())
-                if let updated {
-                    Text("Updated \(updated.formatted(date: .omitted, time: .standard))")
+                if !status.final, let checked = timing?.checked {
+                    Text("Updated \(checked.formatted(date: .omitted, time: .standard))")
                         .font(.subheadline.monospacedDigit())
                         .foregroundStyle(RacePalette.quiet)
                 }

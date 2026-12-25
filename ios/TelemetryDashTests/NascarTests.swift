@@ -6,12 +6,13 @@ struct NascarTests {
     @Test func scheduleGivesEverySessionItsOwnReminder() throws {
         let json = #"""
         {"title":"Next race","raceName":"Daytona 500","venue":"Daytona","tv":{"name":"FOX"},"radio":null,
-        "sessions":[{"name":"Duel","day":"Thu","time":"7:00 PM ET","startsAt":1000,"done":false,"cancelled":false},
-        {"name":"Duel","day":"Thu","time":"9:00 PM ET","startsAt":2000,"done":false,"cancelled":false}]}
+        "sessions":[{"name":"Duel","kind":"race","day":"Thu","time":"7:00 PM ET","startsAt":1000,"done":false,"cancelled":false},
+        {"name":"Renamed Duel","kind":"race","day":"Thu","time":"12:00 AM ET","startsAt":2000,"done":false,"cancelled":false}]}
         """#
         let schedule = try JSONDecoder().decode(NascarSchedule.self, from: Data(json.utf8))
         #expect(schedule.reminders(for: .cup).map(\.id)
-                == ["nascar:cup:Daytona 500/Duel", "nascar:cup:Daytona 500/Duel 2"])
+                == ["nascar:cup:race/1", "nascar:cup:race/2"])
+        #expect(schedule.sessions.map(\.hasTime) == [true, false])
         #expect(schedule.sessions[1].date == Date(timeIntervalSince1970: 2))
     }
 
@@ -53,5 +54,16 @@ struct NascarSavingTests {
         #expect(kept?.problem == "old")
         let other: NascarWeekend? = server.kept(.oreilly, "weekend.json")
         #expect(other?.problem == nil)
+    }
+}
+
+struct NascarStalenessTests {
+    @Test func aQuietRaceIsNotStaleWhileTheServerKeepsChecking() throws {
+        let timing = NascarTiming(feedAge: 30)
+        #expect(!timing.isStale(at: timing.checked.addingTimeInterval(20)))
+        #expect(timing.isStale(at: timing.checked.addingTimeInterval(90)))
+        let json = #"{"live":{"seriesId":"cup","polledAt":1000,"active":false},"now":41000}"#
+        let feed = try JSONDecoder().decode(NascarFeed.self, from: Data(json.utf8))
+        #expect(feed.age == 40 && !feed.isRunning(.cup))
     }
 }

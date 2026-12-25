@@ -133,9 +133,12 @@ struct NumberArt: View {
               number.allSatisfy({ $0.isLetter || $0.isNumber }) else { return }
         let series = store.series
         let file = server.nascarFile(series, "badges/\(number).png")
-        if let saved = UIImage(contentsOfFile: file.path) {
-            image = saved
-        } else if let data = try? await server.data("car-badges/\(number).png", series: series),
+        let saved = UIImage(contentsOfFile: file.path)
+        image = saved
+        // Teams restyle their numbers, so saved art is fetched again after a week.
+        let written = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+        if saved != nil, let written, written.timeIntervalSinceNow > -7 * 24 * 3600 { return }
+        if let data = try? await server.data("car-badges/\(number).png", series: series),
                   let fetched = UIImage(data: data), !Task.isCancelled {
             server.keep(data, at: file)
             image = fetched

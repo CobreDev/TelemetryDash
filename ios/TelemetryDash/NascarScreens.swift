@@ -92,13 +92,13 @@ struct NascarScheduleScreen: View {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(session.name).font(.headline)
-                    Text("\(session.day) · \(session.time)\(session.cancelled ? " · Cancelled" : session.done ? " · Done" : "")")
+                    Text("\(session.day) · \(session.hasTime ? session.time : "Time TBA")\(session.cancelled ? " · Cancelled" : session.done ? " · Done" : "")")
                         .font(.subheadline.monospacedDigit())
                         .foregroundStyle(RacePalette.quiet)
                 }
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
-                if !session.cancelled, session.date.timeIntervalSinceNow > 15 * 60 {
+                if !session.cancelled, session.hasTime, session.date.timeIntervalSinceNow > 15 * 60 {
                     ReminderButton(name: session.name, on: store.reminders.contains(id)) {
                         Task { await store.toggleReminder(id, session: session, race: schedule.raceName) }
                     }

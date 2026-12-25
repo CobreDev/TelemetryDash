@@ -272,7 +272,11 @@ struct RaceServer: Equatable {
 
     /// The body and status, for answers such as "no race scheduled" that arrive as 404.
     func response(_ path: String, series: Series) async throws -> (Data, Int) {
-        var request = URLRequest(url: base.appending(path: "api/v1/series/\(series.rawValue)/\(path)"))
+        try await fetch("series/\(series.rawValue)/\(path)")
+    }
+
+    func fetch(_ path: String) async throws -> (Data, Int) {
+        var request = URLRequest(url: base.appending(path: "api/v1/" + path))
         request.timeoutInterval = 15
         request.cachePolicy = .reloadIgnoringLocalCacheData
         let (data, response) = try await URLSession.shared.data(for: request)

@@ -23,6 +23,8 @@ enum Series: String, CaseIterable {
 struct NascarSchedule: Codable {
     struct Session: Codable {
         let name: String
+        /// "practice", "qualifying" or "race".
+        let kind: String
         /// "Fri, Oct 9"
         let day: String
         /// "5:00 PM ET"
@@ -33,6 +35,8 @@ struct NascarSchedule: Codable {
         let cancelled: Bool
 
         var date: Date { Date(timeIntervalSince1970: startsAt / 1000) }
+        /// Until NASCAR publishes a time, a race is listed at midnight.
+        var hasTime: Bool { time != "12:00 AM ET" }
     }
     struct Network: Codable { let name: String }
 
@@ -43,14 +47,13 @@ struct NascarSchedule: Codable {
     let tv: Network?
     let radio: String?
 
-    /// Sessions with their reminder ids. Repeated names are counted, as for IMSA.
+    /// Sessions with their reminder ids. NASCAR renames races and sessions once sponsors are
+    /// set, so ids use only the kind and its count; the server sends one weekend at a time.
     func reminders(for series: Series) -> [(id: String, session: Session)] {
-        var names: [String: Int] = [:]
+        var counts: [String: Int] = [:]
         return sessions.map { session in
-            names[session.name, default: 0] += 1
-            let count = names[session.name]!
-            let name = count == 1 ? session.name : "\(session.name) \(count)"
-            return ("\(series.reminderPrefix)\(raceName)/\(name)", session)
+            counts[session.kind, default: 0] += 1
+            return ("\(series.reminderPrefix)\(session.kind)/\(counts[session.kind]!)", session)
         }
     }
 }
@@ -161,14 +164,39 @@ struct NascarChase: Codable {
     let rows: [Row]
 }
 
-/// Either the session in progress or, between sessions, the last race's results.
+/// The server's own view of NASCAR's live feed.
+struct NascarFeed: Codable {
+    struct Status: Codable {
+        let seriesId: String
+        /// Epoch milliseconds of the server's last successful check.
+        let polledAt: Double
+        /// False once the feed has stopped changing.
+        let active: Bool
+    }
+    let live: Status?
+    /// The server's clock, so the phone's doesn't matter.
+    let now: Double
+
+    func isRunning(_ series: Series) -> Bool { live?.seriesId == series.rawValue && live?.active == true }
+    var age: Double { live.map { max(0, (now - $0.polledAt) / 1000) } ?? 0 }
+}
+
+/// Either the session in progress or just finished, or the last race's results.
 struct NascarTiming: Codable {
     var status: NascarStatus?
     var order: NascarOrder?
     var results: NascarResults?
     var problem: String?
+    /// How old the server's feed was, in seconds, when this was fetched.
+    var feedAge: Double = 0
+    var checked = Date.now
 
-    var isLive: Bool { order != nil }
+    var isLive: Bool { order != nil && status?.final == false }
+
+    /// Flags and laps can stand still for minutes, so only the server's feed checks count.
+    func isStale(at now: Date) -> Bool {
+        problem != nil || feedAge + now.timeIntervalSince(checked) > 90
+    }
 }
 
 /// What the server last said about one NASCAR series.

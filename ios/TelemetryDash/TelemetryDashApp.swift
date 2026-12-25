@@ -274,11 +274,21 @@ final class RaceStore {
             let (data, code) = try await server.response("cards/pace-rankings", series: series)
             // 409 means nothing is running.
             guard code == 200 || code == 409 else { throw URLError(.badServerResponse) }
-            let status = code == 200 ? try decoder.decode(NascarStatus.self, from: data) : nil
-            if let status, !status.final {
-                let order = try decoder.decode(NascarOrder.self,
-                                               from: await server.data("overview", series: series))
-                next = NascarTiming(status: status, order: order)
+            var status: NascarStatus?
+            var order: NascarOrder?
+            var feedAge = 0.0
+            if code == 200 {
+                status = try decoder.decode(NascarStatus.self, from: data)
+                order = try decoder.decode(NascarOrder.self, from: await server.data("overview", series: series))
+                if status?.final == false {
+                    let feed = try decoder.decode(NascarFeed.self, from: await server.fetch("live").0)
+                    feedAge = feed.age
+                    // A practice or qualifying that has ended gives way to the last results.
+                    if order?.mode == "practice", !feed.isRunning(series) { order = nil }
+                }
+            }
+            if let status, let order {
+                next = NascarTiming(status: status, order: order, feedAge: feedAge)
             } else {
                 let results = try decoder.decode(NascarResults.self,
                                                  from: await server.data("results", series: series))
@@ -431,10 +441,10 @@ final class RaceStore {
         for request in await center.pendingNotificationRequests()
         where request.identifier.hasPrefix(series.reminderPrefix) {
             let session = sessions[request.identifier]
-            if let session, !session.cancelled,
+            if let session, !session.cancelled, session.hasTime,
                request.content.userInfo["start"] as? Double == session.date.timeIntervalSince1970 { continue }
             center.removePendingNotificationRequests(withIdentifiers: [request.identifier])
-            if let session, !session.cancelled {
+            if let session, !session.cancelled, session.hasTime {
                 await schedule(request.identifier, title: weekend.raceName, name: session.name, date: session.date)
             }
         }
