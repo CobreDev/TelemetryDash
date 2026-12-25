@@ -7,7 +7,7 @@ import { withChaseMarkers } from '../../src/data/nascar/names';
 import { weekendEndsAt } from '../../src/data/nascar/weekend';
 import type { FeedLivePoints } from '../../src/data/nascar/points';
 import { config } from '../config';
-import { BASE, FEED_SERIES, raceById, trackInfo, UA, type RaceBundle } from './nascarReplay';
+import { BASE, FEED_SERIES, raceById, timeLimit, trackInfo, UA, type RaceBundle } from './nascarReplay';
 
 // Polls NASCAR's live feed and keeps the current session's laps on disk (DATA_DIR/live), so a
 // restart mid-race loses nothing. Rates stay at or below what nascar.com itself uses.
@@ -85,7 +85,7 @@ async function load() {
 }
 
 async function fetchJson<T>(url: string): Promise<T | null> {
-  const res = await fetch(url, { headers: UA });
+  const res = await fetch(url, { headers: UA, signal: timeLimit() });
   return res.ok ? ((await res.json()) as T) : null;
 }
 
@@ -114,7 +114,7 @@ async function refreshExtras(s: LiveState) {
 async function poll(): Promise<number> {
   const headers: Record<string, string> = { ...UA };
   if (lastModified) headers['If-Modified-Since'] = lastModified;
-  const res = await fetch(FEED_URL, { headers });
+  const res = await fetch(FEED_URL, { headers, signal: timeLimit() });
   const age = Number(res.headers.get('age'));
   if (res.status === 200 || res.status === 304) lastPolledOk = Date.now();
   if (res.status === 200) {

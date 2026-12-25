@@ -8,7 +8,8 @@ import reports from '../data/imsa/daytona-reports.json';
 import timing from '../data/imsa/daytona-timing.json';
 import weekend from '../data/imsa/daytona-weekend.json';
 import { alkamel, withAlKamel } from '../sources/alkamel';
-import { guideCar, guidePdf, listGuides } from '../sources/guides';
+import { sendFile } from '../sendFile';
+import { guideCar, listGuides, openGuidePdf } from '../sources/guides';
 import { imsaLive } from '../sources/imsaLive';
 import { recordedRaces } from '../sources/imsaRecordings';
 
@@ -76,8 +77,8 @@ export function imsaRoutes(api: Hono) {
   });
   api.get('/series/weathertech/guides', async (c) => c.json(await listGuides()));
   api.get('/series/weathertech/guides/:id/guide.pdf', async (c) => {
-    const pdf = await guidePdf(c.req.param('id'));
-    return pdf ? c.body(new Uint8Array(pdf), 200, { 'Content-Type': 'application/pdf' }) : c.json({ error: 'no guide' }, 404);
+    const pdf = await openGuidePdf(c.req.param('id'));
+    return pdf ? sendFile(c, pdf, 'application/pdf') : c.json({ error: 'no guide' }, 404);
   });
   api.get('/series/weathertech/guides/:id/cars/:file', async (c) => {
     const jpg = await guideCar(c.req.param('id'), c.req.param('file').replace(/\.jpg$/, ''));

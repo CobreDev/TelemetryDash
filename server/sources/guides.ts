@@ -1,7 +1,7 @@
 // Spotter guides kept in DATA_DIR/imsa/guides/<id>/ (guide.json, guide.pdf, cars/<number>.jpg).
 // The artwork isn't ours, so it lives only there: never in git or the image.
 // scripts/cut-spotter-guide.swift makes these folders.
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { open, readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ImsaEntry, ImsaGuide } from '../../src/data/imsa/types';
 import { config } from '../config';
@@ -41,5 +41,7 @@ export async function listGuides(): Promise<ImsaGuide[]> {
 const read = (id: string, ...path: string[]) =>
   GUIDE_ID.test(id) ? readFile(join(root(), id, ...path)).catch(() => null) : Promise.resolve(null);
 
-export const guidePdf = (id: string) => read(id, 'guide.pdf');
+/** Opened rather than read: it can be many megabytes. */
+export const openGuidePdf = (id: string) =>
+  GUIDE_ID.test(id) ? open(join(root(), id, 'guide.pdf')).catch(() => null) : Promise.resolve(null);
 export const guideCar = (id: string, number: string) => (CAR.test(number) ? read(id, 'cars', `${number}.jpg`) : Promise.resolve(null));
