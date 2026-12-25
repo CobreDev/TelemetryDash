@@ -110,7 +110,7 @@ export function buildPenaltiesView(
     title: 'Penalties',
     rows,
     notes: rows.some((r) => !r.punishmentStated)
-      ? ['Read from NASCAR\'s race notes. Where a note doesn\'t say, the punishment is the standard one: pass-through under green, tail of the field under caution.']
+      ? ['From NASCAR\'s race notes. If a note names no punishment, the standard one is shown: pass-through under green, tail of the field under caution.']
       : [],
   };
 }

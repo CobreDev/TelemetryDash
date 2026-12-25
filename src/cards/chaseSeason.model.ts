@@ -108,7 +108,7 @@ export function buildChaseSeasonView(profile: SeriesProfile, races: ChaseRaceInp
       status: 'not-started',
       summary: first ? [{ label: 'Starts', value: shortTrack(first.race.track_name), detail: shortDate(first.race.race_date) }] : [],
       drivers: [],
-      notes: first ? [`The Chase starts at ${first.race.track_name} on ${shortDate(first.race.race_date)}: ${plural(races.length, 'race')}.`] : ['No Chase races on this season’s schedule.'],
+      notes: first ? [`The Chase is ${plural(races.length, 'race')}, starting ${shortDate(first.race.race_date)} at ${first.race.track_name}.`] : ['No Chase races on this season’s schedule.'],
     };
   }
 
@@ -206,6 +206,6 @@ export function buildChaseSeasonView(profile: SeriesProfile, races: ChaseRaceInp
       { label: 'To go', value: plural(left, 'race'), detail: left > 0 ? raceRows.filter((r) => r.state === 'next' || r.state === 'upcoming').map((r) => r.short).join(', ') : undefined },
     ],
     drivers,
-    notes: [live ? 'Standings if the race ended now; ± is the move from where they started it.' : `After the ${latest!.race.race_name}.`],
+    notes: [live ? 'If the race ended now. ± is the move since the start.' : `After the ${latest!.race.race_name}.`],
   };
 }

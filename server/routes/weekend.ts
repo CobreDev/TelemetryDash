@@ -20,11 +20,16 @@ export function weekendRoutes(api: Hono) {
     return c.json(homeSeries({ now: Date.now(), liveSeriesId, nextStarts: starts }));
   });
 
-  /** The series' next race, for the header when nothing is live. */
+  /**
+   * The series' next race, for the web header and countdown when nothing is live. Once this
+   * season is over it's next season's first race, if NASCAR has published it.
+   */
   api.get('/series/:id/upcoming', async (c) => {
     const s = seriesOf(c);
     if (!s) return c.json({ error: 'unknown series' }, 404);
-    const race = await nextRace(s.feedSeries, new Date(), raceIsOver).catch(() => undefined);
+    const now = new Date();
+    const race = await nextRace(s.feedSeries, now, raceIsOver).catch(() => undefined)
+      ?? await nextRace(s.feedSeries, now, raceIsOver, now.getFullYear() + 1).catch(() => undefined);
     if (!race) return c.json({ error: 'no upcoming race on the schedule' }, 404);
     const track = await trackInfo(race.track_id);
     const stageLaps = [race.stage_1_laps, race.stage_2_laps, race.stage_3_laps, race.stage_4_laps].filter((n): n is number => !!n && n > 0);
@@ -65,7 +70,7 @@ export function weekendRoutes(api: Hono) {
     }));
     return c.json({
       seriesId: s.profile.id,
-      source: { label: 'NASCAR schedule feed', url: 'https://www.nascar.com/tv-schedule/' },
+      source: { label: 'NASCAR TV schedule', url: 'https://www.nascar.com/tv-schedule/' },
       events: [{ eventId: String(race.race_id), name: view.raceName, track: view.venue, sessions, broadcasts: [], note: null }],
     });
   });

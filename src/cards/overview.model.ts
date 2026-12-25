@@ -104,7 +104,7 @@ export function buildOverviewView(
       avgLap: '10-lap avg',
     },
     rows,
-    notes: [...markerNotes(shown, profile), 'Est. fuel is modeled; NASCAR publishes no fuel data (see the Fuel tab).'],
+    notes: [...markerNotes(shown, profile), 'Est. fuel is an estimate. See the Fuel tab.'],
   };
 }
 
@@ -158,6 +158,6 @@ export function buildPracticeView(lapTimes: FeedLapTimes, profile: SeriesProfile
     mode: 'practice',
     columns: { pos: 'Pos', car: 'Car', name: 'Driver', lastLap: 'Best lap', gap: 'To fastest', interval: 'To next', pit: 'Laps', fuel: 'Est. fuel', avgLap: '10-lap avg' },
     rows,
-    notes: [...markerNotes(shown, profile), 'Laps run before the dashboard joined the session have no times.'],
+    notes: [...markerNotes(shown, profile), 'Laps run before recording started have no times.'],
   };
 }

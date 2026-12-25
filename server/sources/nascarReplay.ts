@@ -75,10 +75,10 @@ export async function raceById(feedSeries: number, raceId: number, now = new Dat
  * The series' next race that hasn't run yet. A race counts until 6 hours after its start
  * (delays), unless `isOver` says it has finished.
  */
-export async function nextRace(feedSeries: number, now = new Date(), isOver?: (race: FeedRace) => boolean): Promise<FeedRace | undefined> {
+export async function nextRace(feedSeries: number, now = new Date(), isOver?: (race: FeedRace) => boolean, year = now.getFullYear()): Promise<FeedRace | undefined> {
   const list = await cachedJson<Record<string, FeedRace[]>>(
-    `${now.getFullYear()}/race_list_basic.json`,
-    `${BASE}/${now.getFullYear()}/race_list_basic.json`,
+    `${year}/race_list_basic.json`,
+    `${BASE}/${year}/race_list_basic.json`,
     SCHEDULE_TTL_MS,
   );
   return (list[`series_${feedSeries}`] ?? [])

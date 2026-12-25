@@ -108,8 +108,8 @@ export function buildQualifyingView(
   const top = sorted.find((e) => e.best);
   const poleName = top ? parseDriverName(top.fullName) : null;
   const notes = [
-    ...(status === 'live' ? ['Live: best lap so far for each car, refreshed as laps complete.'] : []),
-    ...(status === 'rulebook' ? ['Qualifying didn’t run; NASCAR set the starting lineup by the rulebook.'] : []),
+    ...(status === 'live' ? ['Best lap so far for each car.'] : []),
+    ...(status === 'rulebook' ? ['Qualifying didn’t run.'] : []),
     ...markerNotes(shown, profile),
   ];
   return {
