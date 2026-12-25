@@ -609,8 +609,6 @@ session say so instead.
   and the figures' age). `stopped` (a race whose feed isn't moving) marks header and rows old;
   figures are dated by the feed, not by when the server answered.
 - **Stints and fuel are for races:** in practice and qualifying they say so.
-- **A race is over** at full distance, the checkered flag, or once NASCAR posts its results (checked
-  after the feed has been quiet for 10 minutes), so a rain-shortened one counts.
 
 ## Live data
 

@@ -3,14 +3,12 @@ import { join } from 'node:path';
 import { easternToEpoch, withRaceLength, type FeedLapNotes, type FeedLapTimes, type FeedPitStop } from '../../src/data/nascar/feed';
 import { applySnapshot, backfillFromLapTimes, isRace as isRaceState, needsBackfill, toLapTimes, type FeedLiveSnapshot, type LiveState } from '../../src/data/nascar/live';
 import { makeOf, type CarInfo } from '../../src/data/nascar/cars';
-import { postedResults } from '../../src/data/nascar/overview';
-import type { FeedWeekendRace } from '../../src/data/nascar/feed';
 import { withChaseMarkers } from '../../src/data/nascar/names';
 import { weekendEndsAt } from '../../src/data/nascar/weekend';
 import type { FeedLivePoints } from '../../src/data/nascar/points';
 import { config } from '../config';
 import { writeJson } from '../writeJson';
-import { BASE, cachedJson, FEED_SERIES, raceById, timeLimit, trackInfo, UA, type RaceBundle } from './nascarReplay';
+import { BASE, FEED_SERIES, raceById, timeLimit, trackInfo, UA, type RaceBundle } from './nascarReplay';
 
 // Polls NASCAR's live feed and keeps the current session's laps on disk (DATA_DIR/live), so a
 // restart mid-race loses nothing. Rates stay at or below what nascar.com itself uses.
@@ -50,14 +48,8 @@ let dataAt = 0;
 let started = false;
 const seenStatus = new Set<number>([1]);
 
-const CHECKERED = 9;
-
-/**
- * A race that's over: full distance, the checkered flag, or NASCAR's posted results. A
- * rain-shortened one never reaches the scheduled laps.
- */
-const isFinished = (s: LiveState) =>
-  isRaceState(s) && (s.lap >= s.lapsInRace || s.flag === CHECKERED || !!s.resultsPosted);
+/** A race that has run its full distance. */
+const isFinished = (s: LiveState) => isRaceState(s) && s.lap >= s.lapsInRace;
 
 const stateFile = () => join(config.dataDir, 'live', 'current.json');
 
@@ -77,20 +69,6 @@ async function clearIfFinished() {
   points = undefined;
   notes = undefined;
   await rm(stateFile(), { force: true });
-}
-
-/** A race can be called with no checkered flag in the feed: once it's quiet, look for results. */
-async function checkResults(s: LiveState) {
-  if (!isRaceState(s) || isFinished(s) || Date.now() - lastFeedChange < IDLE_AFTER_MS) return;
-  const race = await raceById(s.seriesId, s.raceId).catch(() => undefined);
-  if (!race || Date.now() < easternToEpoch(race.race_date)) return;
-  const dir = `${race.race_season}/${s.seriesId}/${s.raceId}`;
-  const weekend = await cachedJson<{ weekend_race: FeedWeekendRace[] }>(`${dir}/weekend-feed.json`, `${BASE}/${dir}/weekend-feed.json`, 2 * 60_000)
-    .catch(() => undefined);
-  if (!postedResults(weekend?.weekend_race.find((r) => r.race_id === s.raceId), s.lap) || state?.key !== s.key) return;
-  state = { ...state, resultsPosted: true };
-  dataAt = Date.now();
-  await save();
 }
 
 async function load() {
@@ -144,7 +122,7 @@ async function poll(): Promise<number> {
     const snap = (await res.json()) as FeedLiveSnapshot;
     // Don't start recording a race that has already finished (e.g. the saved copy was cleared,
     // or the server came up after the checkered): the replay files cover it.
-    if (!state && snap.run_type === 3 && (snap.lap_number >= snap.laps_in_race || snap.flag_state === CHECKERED)) return IDLE_MS;
+    if (!state && snap.run_type === 3 && snap.lap_number >= snap.laps_in_race) return IDLE_MS;
     // The feed's car status codes aren't documented; log new ones so they can be mapped.
     for (const v of snap.vehicles) {
       if (!seenStatus.has(v.status)) {
@@ -153,11 +131,7 @@ async function poll(): Promise<number> {
       }
     }
     const next = applySnapshot(state, snap, Date.now());
-    if (next !== state && next.updatedAt !== state?.updatedAt) {
-      lastFeedChange = dataAt = Date.now();
-      // Running again, so whatever was posted wasn't the end.
-      next.resultsPosted = false;
-    }
+    if (next !== state && next.updatedAt !== state?.updatedAt) lastFeedChange = dataAt = Date.now();
     state = next;
     if (Date.now() - extrasAt > EXTRAS_MS) {
       extrasAt = Date.now();
@@ -167,7 +141,6 @@ async function poll(): Promise<number> {
   } else if (res.status !== 304) {
     throw new Error(`live feed ${res.status}`);
   }
-  if (state) await checkResults(state);
   await clearIfFinished();
   if (state && isRaceState(state) && scheduled?.raceId !== state.raceId) {
     const race = await raceById(state.seriesId, state.raceId).catch(() => undefined);
@@ -281,7 +254,7 @@ export interface LiveBundle extends RaceBundle {
   /** Feed run type: 1 practice, 2 qualifying, 3 race. */
   runType: number;
   isRace: boolean;
-  /** The session has finished: see isFinished; a practice, its checkered flag. */
+  /** The race has run its full distance. Never set for practice or qualifying. */
   over: boolean;
   updatedAt: number;
   /** NASCAR's laps to go (races). */
@@ -297,7 +270,7 @@ export async function liveBundle(seriesId: string): Promise<LiveBundle | null> {
   const race = await raceById(s.seriesId, s.raceId);
   if (!race) return null;
   const isRace = s.runType === 3;
-  const over = isRace ? isFinished(s) : s.flag === CHECKERED;
+  const over = isFinished(s);
   return {
     live: true,
     currentFlag: s.flag,
@@ -307,8 +280,7 @@ export async function liveBundle(seriesId: string): Promise<LiveBundle | null> {
     over,
     updatedAt: s.updatedAt,
     // Practice/qualifying have no lap count or stages; the race uses the schedule's.
-    // A race that's over ran the laps it ran, as its official files will say.
-    race: isRace ? { ...withRaceLength(race, over ? s.lap : s.lapsInRace), actual_laps: over ? s.lap : null } : { ...race, actual_laps: null, scheduled_laps: 0, stage_1_laps: null, stage_2_laps: null, stage_3_laps: null, stage_4_laps: null },
+    race: isRace ? { ...withRaceLength(race, s.lapsInRace), actual_laps: null } : { ...race, actual_laps: null, scheduled_laps: 0, stage_1_laps: null, stage_2_laps: null, stage_3_laps: null, stage_4_laps: null },
     // The points file is the Chase authority in a race; practice has only the snapshot's flag.
     lapTimes: withChaseMarkers(
       toLapTimes(s),
