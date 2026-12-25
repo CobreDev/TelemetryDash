@@ -270,19 +270,25 @@ function NextEvent({ event, now }: { event: ImsaEvent; now: number }) {
   </div>;
 }
 
+type LastRace = { race?: ImsaLive & { id: string; name: string }; none?: boolean };
+
+/** Empty if the server can't be read: that is not the same as having no recording. */
+export async function lastRecordedRace(): Promise<LastRace> {
+  try {
+    const last = [...await api.imsaRecordings()].sort((a, b) => b.updatedAt - a.updatedAt)[0];
+    const board = last && await api.imsaRecording(last.id);
+    return board && /check/i.test(board.flag ?? '') ? { race: { ...board, id: last.id, name: last.name } } : { none: true };
+  } catch {
+    return {};
+  }
+}
+
 /** Class winners of the most recent race this server recorded, if it saw the finish. */
 function LastRecordedRace() {
-  const [state, setState] = useState<{ race?: ImsaLive & { id: string; name: string }; none?: boolean }>({});
+  const [state, setState] = useState<LastRace>({});
   useEffect(() => {
     let active = true;
-    api.imsaRecordings()
-      .then(async (list) => {
-        const last = [...list].sort((a, b) => b.updatedAt - a.updatedAt)[0];
-        const board = last && await api.imsaRecording(last.id);
-        if (!active) return;
-        setState(board && /check/i.test(board.flag ?? '') ? { race: { ...board, id: last.id, name: last.name } } : { none: true });
-      })
-      .catch(() => { if (active) setState({ none: true }); });
+    void lastRecordedRace().then((next) => { if (active) setState(next); });
     return () => { active = false; };
   }, []);
   const { race, none } = state;
