@@ -274,7 +274,38 @@ export async function finishedRaceBundle(seriesId: string, isFinished: (race: Fe
   return bundle;
 }
 
-/** The soonest race start per series that hasn't started yet (for choosing the home series). */
+/** A series' latest finished races (last year's early in a season), newest first. */
+export async function finishedRaces(feedSeries: number, shown: number, now = new Date(), isOver: (race: FeedRace) => boolean = () => true): Promise<FeedRace[]> {
+  const out: FeedRace[] = [];
+  for (const year of [now.getFullYear(), now.getFullYear() - 1]) {
+    const list = await cachedJson<Record<string, FeedRace[]>>(
+      `${year}/race_list_basic.json`,
+      `${BASE}/${year}/race_list_basic.json`,
+      SCHEDULE_TTL_MS,
+    ).catch((e: Error) => {
+      // This year's list is needed; an older one only adds to it.
+      if (year === now.getFullYear()) throw e;
+      return {} as Record<string, FeedRace[]>;
+    });
+    out.push(...(list[`series_${feedSeries}`] ?? [])
+      // A race counts as done 5 hours after its start (actual_laps is pre-filled, so no help).
+      .filter((r) => (r.actual_laps ?? 0) > 0 && easternToEpoch(r.race_date) + 5 * 3600_000 < now.getTime() && isOver(r))
+      .sort((a, b) => b.race_date.localeCompare(a.race_date)));
+    if (out.length >= shown) break;
+  }
+  return out.slice(0, shown);
+}
+
+/** A finished race's posted official results; undefined until NASCAR has them. */
+export async function officialResults(feedSeries: number, race: FeedRace): Promise<FeedRaceResult[] | undefined> {
+  const feed = await raceFile<{ weekend_race: FeedWeekendRace[] }>(feedSeries, race, 'weekend-feed.json').catch(() => undefined);
+  return postedResults(feed?.weekend_race.find((r) => r.race_id === race.race_id) ?? feed?.weekend_race[0], 0);
+}
+
+/** A finished race's points file; undefined without one. */
+export const racePoints = (feedSeries: number, race: FeedRace) =>
+  raceFile<FeedLivePoints[]>(feedSeries, race, 'live_points.json', livePointsUrl(feedSeries, race.race_id)).catch(() => undefined);
+
 /**
  * Each series' next race start. A race whose start has passed still counts until `isOver`
  * says it's done (a late or long-delayed green), within 6 hours of its scheduled start.

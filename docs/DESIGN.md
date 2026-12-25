@@ -311,6 +311,30 @@ and hidden when there's none.
   for 2 minutes, or IMSA's timing or flag is over 60 s old. The web card disappears if the server
   can't be reached.
 
+## My drivers
+
+Drivers followed across the three NASCAR series and IMSA: a **My drivers** tab on NASCAR and view
+on IMSA, the same list in both, kept in the browser. `GET /drivers` lists who can be followed
+(`id`, `name`, series and car numbers); `GET /drivers/follow?ids=a,b` (up to 30) gives each one's
+figures per series. The server keeps no list, so the iPhone can keep its own.
+
+- **Who's one driver:** the name with markers, accents and full stops removed, so "A.J." and "AJ"
+  join. Two people with one name would join too.
+- **Who's listed:** NASCAR drivers in a series' last six finished races or with points in its file;
+  IMSA drivers on a published entry list or in the 2026 Rolex 24 results.
+- **Standing:** NASCAR's points position and points from the series' last points race, named and
+  dated (before the opener, last season's final standings). Only for eligible drivers with points
+  (NASCAR's file also numbers ineligible ones, at zero). None for IMSA: no source here.
+- **Last finish:** NASCAR: the newest official result with the driver in it, up to six races back.
+  IMSA: class position in the newest race known, from a recording that saw the finish
+  (**Unofficial**) or the imported 2026 Rolex 24 results. It's the car the driver was entered in;
+  without a lineup, the car they were driving at the finish.
+- **Next race:** NASCAR: the series' next race, not a promise the driver is in it (no entry list is
+  published ahead). IMSA: the next race (not the Roar), saying whether the driver is on its entry
+  list, or nothing about that when there's no list.
+- **Refreshing:** NASCAR's figures are re-read at most every 5 minutes. A series that can't be read
+  is named as unavailable.
+
 ## Race preview and recap
 
 **Next race** and **Recap** tabs on NASCAR, **Preview** and **Recap** on IMSA; one screen each

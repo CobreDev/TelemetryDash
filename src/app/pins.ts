@@ -3,6 +3,8 @@ import { useSyncExternalStore } from 'react';
 import { load, store } from './storage';
 
 export const IMSA_PINS = 'td.imsa.favorites';
+/** Followed drivers, across series (ids from the drivers API). */
+export const DRIVER_PINS = 'td.drivers';
 /** Car numbers are per series: Cup's 5 isn't the Trucks' 5. */
 export const nascarPins = (seriesId: string) => `td.nascar.pins.${seriesId}`;
 

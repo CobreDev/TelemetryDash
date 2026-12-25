@@ -18,6 +18,7 @@ import { RacePreviewView, RaceRecapView } from './RaceDay';
 import { RaceHeader } from './RaceHeader';
 import { RankingsTab } from './RankingsTab';
 import { SeriesStripes } from './SeriesStripes';
+import { MyDriversTab } from './MyDriversTab';
 import { load, store } from './storage';
 import { StrategyTab } from './StrategyTab';
 import { bodyFromUrl, useBigScreen } from './useBigScreen';
@@ -44,6 +45,7 @@ const TABS = [
   { id: 'preview', label: 'Next race' },
   { id: 'recap', label: 'Recap' },
   { id: 'calendar', label: 'Calendar' },
+  { id: 'drivers', label: 'My drivers' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
@@ -175,6 +177,7 @@ function Dashboard({ status, bodySwitch, exitBig }: { status: LiveState; bodySwi
         {tab === 'preview' && <RacePreviewView seriesId={seriesId} />}
         {tab === 'recap' && <RaceRecapView seriesId={seriesId} />}
         {tab === 'calendar' && <CalendarTab seriesId={seriesId} key={seriesId} />}
+        {tab === 'drivers' && <MyDriversTab />}
       </main>
       <footer className="dash-credit">Timing data from public NASCAR feeds; unofficial.</footer>
     </div>

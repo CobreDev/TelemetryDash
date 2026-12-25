@@ -7,6 +7,7 @@ import { getProfile } from './bundle';
 import { config } from './config';
 import { alertRoutes } from './routes/alerts';
 import { calendarRoutes } from './routes/calendar';
+import { driverRoutes } from './routes/drivers';
 import { imsaRoutes } from './routes/imsa';
 import { imsaCatchUpRoutes } from './routes/imsaCatchUp';
 import { raceRoutes } from './routes/race';
@@ -40,6 +41,7 @@ imsaRoutes(api); // before the NASCAR routes: it claims every /series/weathertec
 raceRoutes(api);
 weekendRoutes(api);
 calendarRoutes(api);
+driverRoutes(api);
 alertRoutes(api);
 
 api.notFound((c) => c.json({ error: 'not found' }, 404));

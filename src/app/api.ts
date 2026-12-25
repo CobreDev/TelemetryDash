@@ -1,6 +1,7 @@
 import type { BattlesView } from '../data/battles';
 import type { RacePreview, RaceRecap } from '../cards/raceDay.model';
 import type { CalendarView } from '../data/calendar';
+import type { DriverList, FollowedDrivers } from '../data/drivers';
 import type { FlagHistory } from '../data/catchUp';
 import type { CautionsView } from '../cards/cautions.model';
 import type { RankingsView } from '../cards/rankings.model';
@@ -88,6 +89,9 @@ export const api = {
   imsaCarReport: (number: string) => get<ImsaCarReport>(`/series/weathertech/race-report/${encodeURIComponent(number)}`),
   battles: () => get<BattlesView>('/battles'),
   series: () => get<SeriesProfile[]>('/series'),
+  drivers: () => get<DriverList>('/drivers'),
+  /** `ids` comma-separated. */
+  followedDrivers: (ids: string) => get<FollowedDrivers>(`/drivers/follow?ids=${encodeURIComponent(ids)}`),
   /** One series' season, or every series' for 'all'. */
   calendar: (series: string) => get<CalendarView>(`/calendar${series === 'all' ? '' : `?series=${series}`}`),
   racePreview: seriesGet<RacePreview>('/preview'),

@@ -555,3 +555,22 @@ span.legend-chip { background: transparent; color: var(--text-muted); }
   .dash-table th, .dash-table td, .dash-table.tower tbody th { padding-left: 4px; padding-right: 4px; }
   .dash-table.chase-table .gap-bar { min-width: 40px; }
 }
+
+/* My drivers. */
+.driver-search { display: grid; gap: 4px; max-width: 320px; font-size: 13px; color: var(--text-muted); }
+.driver-search input, .replay-controls select { min-height: 36px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-1); color: var(--text-primary); font: inherit; }
+.driver-matches { margin: 8px 0 0; padding: 0; list-style: none; }
+.driver-matches li { border-bottom: 1px solid var(--grid); }
+.driver-matches li.muted { padding: 6px 0; font-size: 13px; }
+.driver-matches button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 4px 0; border: 0; background: transparent; text-align: left; cursor: pointer; }
+.driver-matches small, .driver-series small { display: block; font-size: 13px; color: var(--text-muted); }
+.driver-remove { border: 0; padding: 0; background: transparent; color: inherit; text-decoration: underline; cursor: pointer; }
+.driver-card { margin-top: 20px; padding-top: 8px; border-top: 1px solid var(--border); }
+.driver-card header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.driver-card h2 { margin: 0; font-family: var(--font-tower); font-size: 20px; font-weight: 900; }
+.driver-series h3 { margin: 12px 0 2px; font-size: 13px; font-weight: 700; }
+.driver-series dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 0 24px; margin: 0; }
+.driver-series dl div { padding: 4px 0; border-bottom: 1px solid var(--grid); }
+.driver-series dt { font-size: 12px; color: var(--text-muted); }
+.driver-series dd { margin: 0; font-weight: 600; }
+.driver-series dd small, .driver-series dd .muted { font-weight: 400; }
