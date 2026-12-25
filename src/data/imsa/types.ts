@@ -157,5 +157,15 @@ export interface ImsaGuide {
   sourceUrl?: string;
 }
 
+/** PDFs of one venue's maps, kept in DATA_DIR. */
+export interface VenueMap {
+  /** `<track>-<year>`, e.g. "daytona-2026". The year is the map's, not the race's. */
+  id: string;
+  track: string;
+  year: number;
+  /** PDF names without ".pdf", e.g. "facility". */
+  files: string[];
+}
+
 /** Longer than any race: updates further apart under one name are different sessions. */
 export const SAME_SESSION = 36 * 3600_000;
