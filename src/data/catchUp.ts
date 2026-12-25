@@ -64,6 +64,49 @@ export function track({ seen, since }: Tracked, now: Look): Tracked {
   return { seen: now, since };
 }
 
+/** `GET /series/weathertech/flags`: the flag periods the server saw, times by its own clock. */
+export interface FlagHistory {
+  live: {
+    event: string;
+    session: string;
+    periods: { flag: string; from: number; to: number | null; gapBefore: boolean }[];
+  } | null;
+  now: number;
+}
+
+export interface FlagNews {
+  history: FlagHistory;
+  /** When this browser got the answer, by its own clock: the two clocks can differ. */
+  received: number;
+  /** A time by this browser's clock as shown. */
+  time: (at: number) => string;
+}
+
+const FLAG_NAME: Record<string, string> = { green: 'Green flag', yellow: 'Caution', red: 'Red flag', white: 'White flag', checkered: 'Checkered flag' };
+
+/**
+ * The flag periods running or begun since the last look, oldest first. Null when the server has
+ * none for this session.
+ */
+export function imsaFlagLines(since: Look, { history, received, time }: FlagNews): string[] | null {
+  const session = history.live;
+  if (!session?.periods.length || `${session.event}|${session.session}` !== since.session) return null;
+  const local = (server: number) => received - (history.now - server);
+  const lines = session.periods.flatMap((period) => {
+    const from = local(period.from);
+    const to = period.to === null ? null : local(period.to);
+    if (to !== null && to <= since.at) return [];
+    const when = to === null ? `since ${time(from)}` : `${time(from)} to ${time(to)}, ${Math.max(1, Math.floor((to - from) / 60_000))} min`;
+    const notes = [from <= since.at && 'was already out', period.gapBefore && 'may have begun earlier'].filter(Boolean);
+    return [`${FLAG_NAME[period.flag] ?? capital(period.flag)}: ${[when, ...notes].join(' · ')}`];
+  });
+  const first = local(session.periods[0]!.from);
+  const shown = lines.slice(-FLAGS_SHOWN);
+  if (lines.length > FLAGS_SHOWN) shown.unshift(`${lines.length - FLAGS_SHOWN} earlier flag periods aren’t listed.`);
+  if (first > since.at) shown.unshift(`Flags weren’t seen before ${time(first)}.`);
+  return shown;
+}
+
 export interface Summary {
   /** A different session: there's nothing to compare. */
   newSession: boolean;
@@ -116,7 +159,14 @@ function carLines(was: SeenCar | undefined, is: SeenCar | undefined, since: Look
 /** How many flag entries the summary lists; older ones are counted. */
 const FLAGS_SHOWN = 8;
 
-export function catchUp(since: Look, now: Look, pins: string[], className: (id: string) => string = (id) => id): Summary {
+export function catchUp(
+  since: Look,
+  now: Look,
+  pins: string[],
+  className: (id: string) => string = (id) => id,
+  /** IMSA: the server's flag periods. Without them only the flag then and now is known. */
+  news?: FlagNews,
+): Summary {
   const summary: Summary = { newSession: false, pinned: [], flags: [], leaders: [], field: [] };
   const stale = since.dataAt !== undefined && now.dataAt !== undefined && Math.abs(now.dataAt - since.dataAt) > SAME_SESSION;
   if (since.session !== now.session || stale) return { ...summary, newSession: true };
@@ -135,6 +185,8 @@ export function catchUp(since: Look, now: Look, pins: string[], className: (id: 
     const fresh = now.flags.filter((flag) => !known.has(flag.key) && flag.lap >= (since.lap ?? 0)).sort((a, b) => a.lap - b.lap);
     summary.flags = fresh.slice(-FLAGS_SHOWN).map((flag) => `${flag.label}: ${flag.text}`);
     if (fresh.length > FLAGS_SHOWN) summary.flags.unshift(`${fresh.length - FLAGS_SHOWN} earlier entries are in Race control.`);
+  } else if (news && (summary.flags = imsaFlagLines(since, news) ?? []).length) {
+    // The server's periods say it all.
   } else {
     const [was, is] = [imsaFlag(since.flag), imsaFlag(now.flag)];
     if (was && is) summary.flags = [was === is ? `${capital(is)} flag then and now.` : `${capital(was)} flag when you last looked, ${is} now.`];

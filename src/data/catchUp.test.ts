@@ -74,3 +74,34 @@ describe('catch me up', () => {
     expect(summary.pinned[0]!.lines).toEqual(['P1, as before.', '2 pit stops, on lap 52 and 80.']);
   });
 });
+
+describe('IMSA flag history', () => {
+  const MIN = 60_000;
+  // The server's clock is an hour ahead of this browser's.
+  const SKEW = 60 * MIN;
+  const period = (flag: string, from: number, to: number | null, gapBefore = false) =>
+    ({ flag, from: from * MIN + SKEW, to: to === null ? null : to * MIN + SKEW, gapBefore });
+  const news = (periods: ReturnType<typeof period>[], session = 'Race') =>
+    ({ history: { live: { event: 'Rolex', session, periods }, now: 100 * MIN + SKEW }, received: 100 * MIN, time: (at: number) => `${at / MIN}` });
+  const since = look(20 * MIN, []);
+  const now = look(100 * MIN, []);
+  const flags = (n: Parameters<typeof catchUp>[4]) => catchUp(since, now, [], undefined, n).flags;
+
+  it('lists the periods running or begun since the look, on this browser’s clock', () => {
+    expect(flags(news([period('green', 0, 10), period('yellow', 10, 30), period('red', 30, 45), period('green', 45, null, true)]))).toEqual([
+      'Caution: 10 to 30, 20 min · was already out',
+      'Red flag: 30 to 45, 15 min',
+      'Green flag: since 45 · may have begun earlier',
+    ]);
+  });
+
+  it('says when the history starts after the look', () => {
+    expect(flags(news([period('green', 50, null, true)]))).toEqual(['Flags weren’t seen before 50.', 'Green flag: since 50 · may have begun earlier']);
+  });
+
+  it('falls back to then and now without a history for this session', () => {
+    expect(flags(undefined)).toEqual(['Green flag then and now.']);
+    expect(flags(news([period('red', 30, null)], 'Qualifying'))).toEqual(['Green flag then and now.']);
+    expect(flags(news([]))).toEqual(['Green flag then and now.']);
+  });
+});

@@ -1,4 +1,5 @@
 import type { CalendarView } from '../data/calendar';
+import type { FlagHistory } from '../data/catchUp';
 import type { CautionsView } from '../cards/cautions.model';
 import type { RankingsView } from '../cards/rankings.model';
 import type { ChaseView } from '../cards/chase.model';
@@ -78,6 +79,7 @@ export const api = {
   imsaCarHistory: (number: string) => get<ImsaCarHistory>(`/series/weathertech/live/cars/${encodeURIComponent(number)}`),
   imsaRecordings: () => get<ImsaRecordedRace[]>('/series/weathertech/recordings'),
   imsaRecording: (id: string) => get<ImsaLive>(`/series/weathertech/recordings/${encodeURIComponent(id)}`),
+  imsaFlags: () => get<FlagHistory>('/series/weathertech/flags'),
   imsaGuides: () => get<ImsaGuide[]>('/series/weathertech/guides'),
   imsaWeekend: () => get<ImsaWeekend>('/series/weathertech/weekend'),
   imsaSnapshot: (id: string) => get<ImsaSnapshot>(`/series/weathertech/timing/${encodeURIComponent(id)}`),

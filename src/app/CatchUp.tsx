@@ -1,11 +1,11 @@
 // The "Catch me up" card, and the bookkeeping of what this browser last saw.
 import { useEffect, useMemo, useState } from 'react';
-import { catchUp, imsaLook, nascarLook, track, type Look, type Tracked } from '../data/catchUp';
+import { catchUp, imsaFlagLines, imsaLook, nascarLook, track, type FlagNews, type Look, type Tracked } from '../data/catchUp';
 import { api, isNoLive } from './api';
 import { classNameOf, type useImsaLive } from './ImsaLive';
 import { IMSA_PINS, nascarPins, usePins } from './pins';
 import { load, store } from './storage';
-import { ago } from './time';
+import { ago, clockET } from './time';
 import { useSeriesApi } from './useApi';
 
 const key = (scope: string) => `td.look.${scope}`;
@@ -49,10 +49,10 @@ function useLooks(scope: string, current: Omit<Look, 'at'> | undefined) {
   return { since, now: current, dismiss };
 }
 
-function Card({ since, now, pins, dismiss, footnote }: ReturnType<typeof useLooks> & { pins: string[]; footnote: string }) {
+function Card({ since, now, pins, dismiss, footnote, news }: ReturnType<typeof useLooks> & { pins: string[]; footnote: string; news?: FlagNews }) {
   if (!since || !now) return null;
   const at = Date.now();
-  const summary = catchUp(since, { ...now, at }, pins, classNameOf);
+  const summary = catchUp(since, { ...now, at }, pins, classNameOf, news);
   const nothing = !summary.pinned.length && !summary.flags.length && !summary.leaders.length && !summary.field.length;
   const list = (title: string, lines: string[]) => !!lines.length && <>
     <h3>{title}</h3>
@@ -104,10 +104,32 @@ export function NascarCatchUp({ seriesId, card, quiet }: {
     : 'Positions compare then and now. Flags and pit stops come from the race so far.'} />;
 }
 
+const dayET = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' });
+/** A clock time, with its day when that isn't today at the track. */
+const flagTime = (at: number) => (dayET.format(at) === dayET.format(Date.now()) ? clockET(at) : `${dayET.format(at)} ${clockET(at)}`);
+
+/** The server's flag periods, asked for only while there's something to catch up on. */
+function useFlagNews(wanted: boolean, flag: string | null | undefined, updatedAt: number | undefined) {
+  const [news, setNews] = useState<FlagNews>();
+  // Again on a new flag, and each minute in case one came and went.
+  const minute = Math.floor((updatedAt ?? 0) / 60_000);
+  useEffect(() => {
+    if (!wanted) return;
+    let active = true;
+    // A failure keeps the last answer; without one the card says it compares then and now.
+    api.imsaFlags().then((history) => { if (active) setNews({ history, received: Date.now(), time: flagTime }); }, () => {});
+    return () => { active = false; };
+  }, [wanted, flag, minute]);
+  return wanted ? news : undefined;
+}
+
 export function useImsaCatchUp(data: ReturnType<typeof useImsaLive>['data']) {
   const [pins] = usePins(IMSA_PINS);
   const current = useMemo(() => (data?.cars.length ? imsaLook(data) : undefined), [data]);
   const looks = useLooks('weathertech', current);
-  return <Card {...looks} pins={pins}
-    footnote="Compares then and now. IMSA keeps no flag history, so cautions that came and went in between aren’t listed." />;
+  const news = useFlagNews(!!looks.since, data?.flag, data?.updatedAt);
+  const listed = !!looks.since && !!news && !!imsaFlagLines(looks.since, news);
+  return <Card {...looks} pins={pins} news={news} footnote={listed
+    ? 'Positions compare then and now. Flags are what this server saw; “may have begun earlier” means flags before it may have been missed. IMSA publishes no race control or penalties.'
+    : 'Compares then and now. No flag history to show, so cautions that came and went in between aren’t listed.'} />;
 }

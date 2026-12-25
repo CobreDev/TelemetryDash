@@ -277,7 +277,11 @@ is how long ago the older of the two was seen.
 - **Pinned cars** first, by position now: position (in class for IMSA) and the change, pit stops,
   in the pits or out, and driver changes.
 - **Flags:** NASCAR lists the race control flag and stage entries added since (the last 8). IMSA
-  keeps no flag history, so only the flag then and now.
+  lists the server's flag periods (`/series/weathertech/flags`) running or begun since the last look
+  (the last 8), with their ET times, on the browser's clock. **Was already out:** it began before
+  the look. **May have begun earlier:** the server saw nothing for 5 minutes or more before it, so
+  flags may have been missed. **Flags weren't seen before…:** the history starts after the look.
+  Without a history for this session, only the flag then and now.
 - **Lead:** each class leader (NASCAR: the leader) that differs from then. Changes that reverted
   aren't known.
 - **Field:** pit stops and IMSA driver changes by the unpinned cars.
