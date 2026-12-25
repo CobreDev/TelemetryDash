@@ -20,6 +20,8 @@ import { useLiveStatus, type LiveState } from './useLiveStatus';
 import { useTheme } from './useTheme';
 
 const KEYS = { body: 'td.body', series: 'td.series', tab: 'td.tab' };
+/** How often the server is asked which NASCAR series to show. */
+const HOME_EVERY_MS = 60_000;
 const nascarSeries = seriesList.filter((series) => series.body === 'nascar');
 /** Longest the first paint waits for the server's choice of series. */
 const HOME_WAIT_MS = 1_000;
@@ -71,30 +73,28 @@ function NascarApp({ bodySwitch }: { bodySwitch: React.ReactNode }) {
 }
 
 /**
- * On page load, the series the server picks (the live race's; Friday-Sunday the next
- * race's; else Cup), once. The page waits for it (up to HOME_WAIT_MS) rather than drawing one
- * series and jumping to another.
+ * The NASCAR series the server picks: the live race's; Friday-Sunday the next race's; else
+ * Cup. The first paint waits for it (up to HOME_WAIT_MS) rather than drawing one series and
+ * jumping to another, then the page follows it.
  */
-// Outlives the NASCAR view, which unmounts while IMSA is shown.
-let homeChosen = false;
-
 function useHomeSeries(setSeriesId: (id: string) => void) {
-  const [ready, setReady] = useState(homeChosen);
+  const [ready, setReady] = useState(false);
   useEffect(() => {
-    if (ready) return;
-    let done = false;
-    const finish = (id?: string) => {
-      if (done) return;
-      done = true;
-      homeChosen = true;
-      if (id && nascarSeries.some((s) => s.id === id)) setSeriesId(id);
+    let gone = false;
+    const ask = () => api.home().then((r) => {
+      if (gone) return;
+      if (nascarSeries.some((s) => s.id === r.seriesId)) setSeriesId(r.seriesId);
       setReady(true);
+    }, () => { if (!gone) setReady(true); });
+    void ask();
+    const wait = setTimeout(() => setReady(true), HOME_WAIT_MS);
+    const again = setInterval(ask, HOME_EVERY_MS);
+    return () => {
+      gone = true;
+      clearTimeout(wait);
+      clearInterval(again);
     };
-    api.home().then((r) => finish(r.seriesId), () => finish());
-    const t = setTimeout(() => finish(), HOME_WAIT_MS);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [setSeriesId]);
   return ready;
 }
 
@@ -122,13 +122,7 @@ function Dashboard({ status, bodySwitch }: { status: LiveState; bodySwitch: Reac
     <div className="dash" style={theme}>
       <header className="topbar" style={barColors}>
         <div className="topbar-row">
-          <nav className="series-switch" aria-label="Series">
-            {nascarSeries.map((s) => (
-                <button key={s.id} className={s.id === seriesId ? 'active' : undefined} onClick={() => setSeriesId(s.id)}>
-                  {s.displayName}
-                </button>
-              ))}
-          </nav>
+          <span className="series-name">{profile?.displayName}</span>
           <div className="topbar-right">{bodySwitch}</div>
         </div>
         <RaceHeader seriesId={seriesId} card={card} cardError={cardError} live={status.live} stale={status.stale} age={status.age} />

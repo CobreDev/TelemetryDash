@@ -7,7 +7,7 @@ struct NascarTimingScreen: View {
     private var timing: NascarTiming? { store.nascarTiming[store.series] }
 
     var body: some View {
-        RaceBrowser(title: "Timing", series: $store.series, path: $store.nascarTimingPath,
+        RaceBrowser(title: "Timing", store: store, path: $store.nascarTimingPath,
                     openSettings: openSettings) { mode, select in
             // Redrawn each second so an old feed is marked old even when nothing new arrives.
             TimelineView(.periodic(from: .now, by: 1)) { context in

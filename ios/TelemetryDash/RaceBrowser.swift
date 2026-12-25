@@ -42,7 +42,7 @@ struct RacePaneLayout: Equatable {
 
 struct RaceBrowser<Item: Hashable, Primary: View, Detail: View>: View {
     let title: String
-    @Binding var series: Series
+    @Bindable var store: RaceStore
     @Binding var path: [Item]
     let openSettings: () -> Void
     @ViewBuilder let primary: (RacePaneLayout.Mode, @escaping (Item) -> Void) -> Primary
@@ -135,6 +135,11 @@ struct RaceBrowser<Item: Hashable, Primary: View, Detail: View>: View {
         }
     }
 
+    /// NASCAR also names the series on screen, which the server picked.
+    private var chosen: String {
+        store.sport == .imsa ? Sport.imsa.title : "\(Sport.nascar.title) · \(store.series.title)"
+    }
+
     private func paneLayout(in geometry: GeometryProxy) -> RacePaneLayout {
         RacePaneLayout(
             size: geometry.size,
@@ -151,16 +156,16 @@ struct RaceBrowser<Item: Hashable, Primary: View, Detail: View>: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
-                        Picker("Series", selection: $series) {
-                            ForEach(Series.allCases, id: \.self) { Text($0.title).tag($0) }
+                        Picker("Sport", selection: $store.sport) {
+                            ForEach(Sport.allCases, id: \.self) { Text($0.title).tag($0) }
                         }
                     } label: {
                         HStack(spacing: 4) {
-                            Text(series.title).font(.headline).fixedSize()
+                            Text(chosen).font(.headline).fixedSize()
                             Image(systemName: "chevron.up.chevron.down").font(.caption2.bold())
                         }
                     }
-                    .accessibilityLabel("Series, \(series.title)")
+                    .accessibilityLabel("Sport, \(chosen)")
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button("Settings", systemImage: "slider.horizontal.3", action: openSettings)

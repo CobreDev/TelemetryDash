@@ -134,8 +134,11 @@ Series profiles ship in the bundle, so the bar has its colors on the first paint
 
 ### Top bar
 
+The only choice is the sport (NASCAR or IMSA). Which NASCAR series shows is the server's pick: the
+live race's; Friday to Sunday the next race's; else Cup.
+
 ```
-CUP SERIES  O'REILLY…  CRAFTSMAN…                                [ NASCAR ▾ ]
+CUP SERIES                                                       [ NASCAR ▾ ]
 [track logo]  BANK OF AMERICA 400   [ Green flag      Stage 2 · 54|85 ]  [usa]
               Concord, NC             133 laps to go      Lap 134|267    (● Live)
                                                                         Updated 4s ago

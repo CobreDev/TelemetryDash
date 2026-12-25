@@ -6,7 +6,7 @@ struct RaceSchedule: View {
     let openSettings: () -> Void
 
     var body: some View {
-        RaceBrowser(title: "Schedule", series: $store.series, path: $store.schedulePath, openSettings: openSettings) { mode, select in
+        RaceBrowser(title: "Schedule", store: store, path: $store.schedulePath, openSettings: openSettings) { mode, select in
             RaceScroll(spacing: 10, margin: 10, remember: store.scrollMemory("schedule")) {
                 let next = store.upcoming()
                 if let next {
@@ -328,7 +328,7 @@ struct RaceCars: View {
     @FocusState private var searching: Bool
 
     var body: some View {
-        RaceBrowser(title: "Cars", series: $store.series, path: $store.carsPath, openSettings: openSettings) { mode, select in
+        RaceBrowser(title: "Cars", store: store, path: $store.carsPath, openSettings: openSettings) { mode, select in
             if weekend.entries.isEmpty {
                 RaceScroll(spacing: 8, margin: 10) {
                     WeekendHeader(weekend: weekend)
@@ -524,7 +524,7 @@ struct RaceTiming: View {
     }
 
     var body: some View {
-        RaceBrowser(title: "Timing", series: $store.series, path: $store.timingPath, openSettings: openSettings) { mode, select in
+        RaceBrowser(title: "Timing", store: store, path: $store.timingPath, openSettings: openSettings) { mode, select in
             // Redrawn each second so an old feed is marked old even when nothing new arrives.
             TimelineView(.periodic(from: .now, by: 1)) { context in
             RaceScroll(spacing: 0, margin: 10, remember: store.scrollMemory("timing")) {

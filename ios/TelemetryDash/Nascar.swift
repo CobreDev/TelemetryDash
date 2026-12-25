@@ -1,5 +1,12 @@
 import Foundation
 
+/// The choice at the top of each screen. NASCAR's series is the server's pick.
+enum Sport: CaseIterable {
+    case imsa, nascar
+
+    var title: String { self == .imsa ? "IMSA" : "NASCAR" }
+}
+
 /// The series the app can show. The raw value is the server's id.
 enum Series: String, CaseIterable {
     case imsa = "weathertech"

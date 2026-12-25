@@ -50,6 +50,7 @@ final class RaceStore {
         didSet {
             guard series != oldValue else { return }
             defaults.set(series.rawValue, forKey: Self.seriesKey)
+            if series != .imsa { defaults.set(series.rawValue, forKey: Self.nascarKey) }
             nascarPath = []
             nascarTimingPath = []
             nascarDriversPath = []
@@ -59,6 +60,17 @@ final class RaceStore {
             // The radio's only button is on the IMSA timing tab.
             if series != .imsa { radio.stop() }
         }
+    }
+    var sport: Sport {
+        get { series == .imsa ? .imsa : .nascar }
+        set {
+            guard newValue != sport else { return }
+            series = newValue == .imsa ? .imsa : nascarSeries
+        }
+    }
+    /// The NASCAR series last shown, for going back to it before the server answers.
+    private var nascarSeries: Series {
+        defaults.string(forKey: Self.nascarKey).flatMap(Series.init) ?? .cup
     }
     private(set) var nascar: [Series: NascarWeekend] = [:]
     var nascarPath: [String] = []
@@ -120,6 +132,7 @@ final class RaceStore {
 
     private static let favoritesKey = "favoriteCars"
     private static let seriesKey = "series"
+    private static let nascarKey = "nascarSeries"
     private static let overallKey = "timingOverall"
     private static let serverKey = "serverAddress"
     private let defaults: UserDefaults
@@ -451,6 +464,20 @@ final class RaceStore {
         defaults.set(pins.sorted(), forKey: "pins.\(series.rawValue)")
     }
 
+    /// Moves to the NASCAR series the server picks. A failure keeps the one on screen.
+    func followHome() async {
+        struct Home: Decodable { let seriesId: String }
+        guard let server, let (data, status) = try? await server.fetch("home"), status == 200,
+              let home = try? JSONDecoder().decode(Home.self, from: data),
+              server == self.server else { return }
+        showHome(home.seriesId)
+    }
+
+    func showHome(_ id: String) {
+        guard sport == .nascar, let next = Series(rawValue: id), next != .imsa else { return }
+        series = next
+    }
+
     /// Loads the series on screen, plus any other with a reminder that may need moving.
     func refreshNascar() async {
         await loadReminders()
@@ -689,6 +716,12 @@ struct RaceDashboard: View {
         }
         .task { await store.loadReminders() }
         .onChange(of: scenePhase) { if scenePhase == .active { store.radio.retryNow() } }
+        .task(id: "\(scenePhase == .active) \(store.sport) \(store.server?.base.absoluteString ?? "")") {
+            while scenePhase == .active, store.sport == .nascar, store.server != nil, !Task.isCancelled {
+                await store.followHome()
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
         // NASCAR is re-read each minute while shown, so live qualifying and time changes appear.
         .task(id: "\(scenePhase == .active) \(store.series) \(store.server?.base.absoluteString ?? "")") {
             guard scenePhase == .active else { return }

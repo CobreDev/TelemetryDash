@@ -54,16 +54,13 @@ button { font: inherit; color: inherit; }
 .topbar-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px 16px; }
 .topbar-right { margin-left: auto; flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 
-.series-switch { display: flex; gap: 0 20px; flex: 1 1 auto; min-width: 0; overflow-x: auto; }
-.series-switch button,
+.series-name { flex: 1 1 auto; min-width: 0; font-size: 15px; font-weight: 650; color: var(--bar-fg, var(--text-primary)); }
 .tabs button {
   /* The active underline matches the stripes' 4px. */
   background: none; border: 0; border-bottom: 4px solid transparent; cursor: pointer; white-space: nowrap;
   color: var(--bar-muted, var(--text-secondary));
 }
-.series-switch button { padding: 4px 0 3px; font-size: 15px; font-weight: 500; }
-.series-switch button:hover, .tabs button:hover { color: var(--bar-fg, var(--text-primary)); }
-.series-switch button.active,
+.tabs button:hover { color: var(--bar-fg, var(--text-primary)); }
 .tabs button.active { color: var(--bar-fg, var(--text-primary)); font-weight: 650; border-bottom-color: var(--bar-highlight, var(--accent)); }
 
 .body-switch { flex: none; margin-left: auto; }

@@ -67,16 +67,22 @@ Next likely driver stop is an estimate and is labelled as one.
 
 ## Phase 2: before the Rolex 24 (Sonnet 5.6 Medium)
 
-| Feature | Where | Done when |
-| --- | --- | --- |
-| Lock Screen and Home Screen widgets | iPhone | Flag, time left and pinned cars, with data age |
-| Smart alerts: pit, penalty, lead, restart, red flag | Server, iPhone | Each alert fires once from a replayed session, with radio playing and the phone locked |
-| Overnight mode: dim screen, wake-me alerts | iPhone | A replayed red flag raises the alert |
-| Catch me up | Web, iPhone | Changes since last look, pinned cars first |
-| Big-screen mode | Web | Fills a TV or iPad with no scrolling |
-| Venue map with "where I parked" | iPhone | Works offline |
-| Day planner with "leave now" reminders | iPhone | Reminder fires at the set lead time |
-| Spot the car and scanner sheet | iPhone | Number search shows livery and any verified frequency, offline |
+Approved 2026-12-25. Dropped: "where I parked" and the day planner (session reminders exist).
+Series switching within NASCAR comes later.
+
+| Step | Feature | Where | Done when |
+| --- | --- | --- | --- |
+| 1 | One IMSA / NASCAR switcher | Web, iPhone | NASCAR opens to the live or next race's series |
+| 2 | Alerts through ntfy: red flag and green flag for everyone, pit and class lead for pinned cars | Server, iPhone | A made-up race sends each alert once to the locked phone |
+| 3 | Overnight mode: dim screen, wake-me alert for a red flag | iPhone | A test red flag wakes it |
+| 4 | Lock Screen and Home Screen widgets | iPhone | Flag, time left and pinned cars, with data age |
+| 5 | Catch me up (adds car pinning to the dashboard) | Web, iPhone | Changes since last look, pinned cars first |
+| 6 | Spot the car and scanner sheet (race control and track radio only) | iPhone | Number search shows livery, offline |
+| 7 | Venue map | iPhone | Works offline; says which year's map it is |
+| 8 | Big-screen mode | Web | Fills a TV or iPad with no scrolling |
+
+Steps 1 to 4 are meant to be tried at the Roar. Penalty alerts wait on finding an IMSA source; the
+timing feed has none.
 
 ## Phase 3: before NASCAR opens (Sonnet 5.6 Medium)
 

@@ -17,6 +17,19 @@ struct NascarTests {
         #expect(schedule.sessions[1].date == Date(timeIntervalSince1970: 2))
     }
 
+    @Test @MainActor func nascarShowsTheSeriesTheServerPicks() throws {
+        let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        let store = RaceStore(defaults: defaults)
+        store.showHome("craftsman")
+        #expect(store.series == .imsa)
+        store.sport = .nascar
+        #expect(store.series == .cup)
+        store.showHome("craftsman")
+        store.sport = .imsa
+        store.sport = .nascar
+        #expect(store.series == .truck)
+    }
+
     @Test @MainActor func theChosenSeriesSurvivesARelaunch() throws {
         let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
         let store = RaceStore(defaults: defaults)

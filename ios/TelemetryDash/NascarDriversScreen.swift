@@ -12,7 +12,7 @@ struct NascarDriversScreen: View {
     }
 
     var body: some View {
-        RaceBrowser(title: "Drivers", series: $store.series, path: $store.nascarDriversPath,
+        RaceBrowser(title: "Drivers", store: store, path: $store.nascarDriversPath,
                     openSettings: openSettings) { mode, select in
             RaceScroll(spacing: 8, margin: 10, remember: store.scrollMemory("drivers")) {
                 let all = drivers

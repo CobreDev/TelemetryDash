@@ -7,7 +7,7 @@ struct NascarScheduleScreen: View {
     private var weekend: NascarWeekend? { store.nascar[store.series] }
 
     var body: some View {
-        RaceBrowser(title: "Schedule", series: $store.series, path: $store.nascarPath,
+        RaceBrowser(title: "Schedule", store: store, path: $store.nascarPath,
                     openSettings: openSettings) { mode, select in
             RaceScroll(spacing: 8, margin: 10, remember: store.scrollMemory("schedule")) {
                 if let schedule = weekend?.schedule {
