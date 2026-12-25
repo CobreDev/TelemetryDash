@@ -318,6 +318,10 @@ If Open-Meteo stops answering, the last forecast stays up with its age, marked o
 - **Radar:** a link to RainViewer's map centred on the track. No track temperature: there's no
   source for it.
 
+On iPhone the radar is in the app (MapKit with RainViewer tiles). RainViewer's free tiles stop at
+zoom 7, so closer views are those tiles scaled up. The map zooms but doesn't pan with one finger, so
+the page still scrolls. A forecast is marked out of date after 30 minutes or a failed fetch.
+
 ## Where to watch
 
 - **IMSA:** from the 2027 coverage announcement of December 3, 2026, using NBC Sports' copy.
