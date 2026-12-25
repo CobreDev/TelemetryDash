@@ -9,7 +9,11 @@ import { SAME_SESSION, type ImsaLive, ImsaRecordedRace } from '../../src/data/im
 import { config } from '../config';
 import { flagTracker, type FlagTracker } from './imsaFlags';
 
-type Recording = ImsaRecordedRace & { board: ImsaLive };
+type Recording = ImsaRecordedRace & {
+  board: ImsaLive;
+  /** Where its updates are: the files, and the first one's time (the last is `updatedAt`). */
+  source: { paths: string[]; from: number };
+};
 
 /** `at` is the newest file change; `boardAt` the leaderboard's, absent from older recordings. */
 export type Frame = { at: number; boardAt?: number; results: FeedResults; session: FeedSession | null };
@@ -102,7 +106,7 @@ function raceFrame(frame: Frame) {
 
 interface Run { first: number; last: Frame; stints: StintTracker }
 
-function recordingOf({ first, last, stints }: Run): Recording | undefined {
+function recordingOf({ first, last, stints }: Run, paths: string[]): Recording | undefined {
   const live = toLive(last.results, last.session, last.boardAt ?? last.at);
   if (!live.cars.length || !live.event.trim()) return undefined;
   // A recording is over, so there's no next stop to estimate.
@@ -110,7 +114,7 @@ function recordingOf({ first, last, stints }: Run): Recording | undefined {
   const event = matchImsaEvent(board.event, first) ?? matchImsaEvent(board.event, last.at);
   const year = new Date(first).getUTCFullYear();
   const key = board.event.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  return { id: event?.id ?? `recorded-${year}-${last.results.R ?? 0}-${key}`, name: event?.name ?? board.event, updatedAt: last.at, board };
+  return { id: event?.id ?? `recorded-${year}-${last.results.R ?? 0}-${key}`, name: event?.name ?? board.event, updatedAt: last.at, board, source: { paths, from: first } };
 }
 
 /** One name's files; usually one race, but a later year can reuse the name. */
@@ -125,7 +129,7 @@ async function readRaces(paths: string[]): Promise<Recording[]> {
       observeFrame(run.stints, frame);
     });
   }
-  return runs.map(recordingOf).filter((race): race is Recording => !!race);
+  return runs.map((run) => recordingOf(run, paths)).filter((race): race is Recording => !!race);
 }
 
 const cache = new Map<string, { stamp: string; races: Promise<Recording[]> }>();
@@ -150,4 +154,14 @@ export async function recordedRaces() {
     }
   }
   return [...races.values()].sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+/** A recorded race's updates, oldest first, read as a stream. */
+export async function recordingUpdates({ updatedAt, source }: Recording, onFrame: (frame: Frame) => void) {
+  for (const path of source.paths) {
+    await readFrames(path, (frame) => {
+      // The same files can also hold another year's race under this name.
+      if (raceFrame(frame) && frame.at >= source.from && frame.at <= updatedAt) onFrame(frame);
+    });
+  }
 }

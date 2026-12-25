@@ -225,7 +225,7 @@ const livePointsUrl = (feedSeries: number, raceId: number) => `https://cf.nascar
 const lapsIn = (lapTimes: FeedLapTimes) => Math.max(0, ...lapTimes.laps.map((c) => c.Laps.at(-1)?.Lap ?? 0));
 
 /** One race's files (lap times, pits, points, results, notes). */
-async function loadRaceFiles(feedSeries: number, race: FeedRace): Promise<Omit<RaceBundle, 'atLap'>> {
+export async function loadRaceFiles(feedSeries: number, race: FeedRace): Promise<Omit<RaceBundle, 'atLap'>> {
   const lapTimes = await raceFile<FeedLapTimes>(feedSeries, race, 'lap-times.json');
   const pits = await raceFile<FeedPitStop[]>(feedSeries, race, 'live-pit-data.json');
   const track = await trackInfo(race.track_id);

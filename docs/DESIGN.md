@@ -335,6 +335,28 @@ figures per series. The server keeps no list, so the iPhone can keep its own.
 - **Refreshing:** NASCAR's figures are re-read at most every 5 minutes. A series that can't be read
   is named as unavailable.
 
+## Race replay
+
+A finished race, lap by lap: a **Replay** tab on NASCAR and view on IMSA, with a race list, a lap
+slider and the order on that lap. `GET /series/{id}/replays` lists the races;
+`/replays/{raceId}` gives one whole (`cars`, then a `frame` per lap), so scrubbing asks the server
+nothing more. `weathertech` too.
+
+- **NASCAR:** this season's finished races (and last season's early in the year, up to 45), from
+  NASCAR's lap, pit and results files. Each car's **position**, lap time and stops are as it
+  completed that lap (for a lapped car that's a little later than the leader). A car with no such
+  lap (laps down at the end, or out) is listed below, dimmed, with its laps. **Pit:** it pitted on
+  that lap. Stops at the finish aren't counted. No gaps: lap times drift, so none are worked out.
+- **The last lap** is the official result once posted, with the status of cars not running; until
+  then it's what the lap file says, and labelled so.
+- **IMSA:** only races this server recorded to the checkered flag. Each lap is the board as first
+  seen when the leader started counting it, the last as last seen: overall and class position,
+  class gap, driver, last lap, laps, stops and pit road, as the feed gave them. Laps never
+  recorded have no step, and the note says how many. Always unofficial.
+- **Flag:** the one the lap ran under (NASCAR), or showing at that moment (IMSA).
+- **Server load:** a replay is built once, one at a time, and the last four are kept gzipped in
+  memory (NASCAR's for 10 minutes, as its files can change).
+
 ## Race preview and recap
 
 **Next race** and **Recap** tabs on NASCAR, **Preview** and **Recap** on IMSA; one screen each

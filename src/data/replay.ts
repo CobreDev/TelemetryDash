@@ -1,0 +1,207 @@
+// A finished race, lap by lap: the order as each lap was completed. NASCAR's comes from its lap
+// files, IMSA's from this server's recordings. Every figure is one the source gave; no gaps are
+// worked out from lap times (they drift), and a lap nobody recorded has no frame.
+import { lapTime } from '../format/format';
+import { isRaceSession, imsaFlag, toLive, type FeedResults, type FeedSession } from './imsa/live';
+import type { ImsaEntry } from './imsa/types';
+import { flagFromFeed, NO_TIME, type FeedLapTimes, type FeedPitStop, type FeedRaceResult } from './nascar/feed';
+import { parseDriverName } from './nascar/names';
+import type { TrackFlag } from './types';
+
+export interface ReplayListing {
+  id: string;
+  name: string;
+  venue: string | null;
+  date: string;
+}
+
+export interface ReplayCar {
+  number: string;
+  /** NASCAR: the driver. IMSA: the team, or the car's make. */
+  name: string;
+  classId: string | null;
+  badge: string | null;
+}
+
+export interface ReplayRow {
+  /** Index into `cars`. */
+  car: number;
+  /** Null for a NASCAR car that didn't complete this lap. */
+  pos: number | null;
+  classPos?: number;
+  /** Laps completed. */
+  laps: number;
+  /** That lap's time. */
+  time?: string;
+  /** IMSA: the feed's gap to the class leader, and who was in the car. */
+  gap?: string;
+  driver?: string;
+  /** On pit road (NASCAR: pitted on this lap). */
+  pit?: true;
+  /** Pit stops so far. */
+  stops?: number;
+  /** NASCAR's finishing status, on the last lap, for a car not running. */
+  status?: string;
+}
+
+export interface ReplayFrame {
+  lap: number;
+  flag: TrackFlag;
+  /** IMSA: the race clock. */
+  elapsed?: string;
+  /** In running order. */
+  rows: ReplayRow[];
+}
+
+export interface Replay {
+  seriesId: string;
+  id: string;
+  name: string;
+  venue: string | null;
+  date: string;
+  source: 'nascar-laps' | 'imsa-recording';
+  /** NASCAR's official results are posted, and are the last frame. */
+  official: boolean;
+  cars: ReplayCar[];
+  frames: ReplayFrame[];
+  notes: string[];
+}
+
+type Head = Pick<Replay, 'seriesId' | 'id' | 'name' | 'venue' | 'date'>;
+
+export function nascarReplay(head: Head, lapTimes: FeedLapTimes, pits: FeedPitStop[], results?: FeedRaceResult[]): Replay {
+  const recorded = Math.max(0, ...lapTimes.laps.map((c) => c.Laps.at(-1)?.Lap ?? 0));
+  // The file can run on to the lap back to the pits; the winner's laps are the race's.
+  const total = results?.find((r) => r.finishing_position === 1)?.laps_completed ?? recorded;
+  const cars = lapTimes.laps.map((c) => {
+    const { firstName, lastName } = parseDriverName(c.FullName);
+    return { number: c.Number, name: `${firstName} ${lastName}`.trim(), classId: null, badge: `/api/v1/series/${head.seriesId}/car-badges/${c.Number}.png` };
+  });
+  const laps = lapTimes.laps.map((c) => new Map(c.Laps.map((l) => [l.Lap, l])));
+  // Pit road after the finish isn't a stop.
+  const stops = cars.map(({ number }) => pits.filter((p) => p.vehicle_number === number && p.lap_count > 0 && (p.leader_lap ?? p.lap_count) < total).map((p) => p.lap_count));
+  const flags = new Map(lapTimes.flags.map((f) => [f.LapsCompleted, f.FlagState]));
+  /** Each car's last lap on file so far. */
+  const last: ({ Lap: number; RunningPos: number } | undefined)[] = [];
+
+  const frames: ReplayFrame[] = [];
+  for (let lap = 0; lap <= total; lap++) {
+    const rows = cars.map((_, car): ReplayRow => {
+      const own = laps[car]!.get(lap);
+      if (own) last[car] = own;
+      const made = stops[car]!.filter((n) => n <= lap).length;
+      return {
+        car,
+        pos: own?.RunningPos || null,
+        laps: last[car]?.Lap ?? 0,
+        ...(own?.LapTime && own.LapTime < NO_TIME && { time: lapTime(own.LapTime) }),
+        ...(stops[car]!.includes(lap) && { pit: true as const }),
+        ...(made && { stops: made }),
+      };
+    });
+    if (!rows.some((r) => r.pos !== null)) continue;
+    rows.sort((a, b) => (a.pos ?? Infinity) - (b.pos ?? Infinity) || b.laps - a.laps || (last[a.car]?.RunningPos ?? Infinity) - (last[b.car]?.RunningPos ?? Infinity));
+    frames.push({ lap, flag: flagFromFeed(flags.get(lap)), rows });
+  }
+
+  const end = frames.at(-1);
+  if (results && end) {
+    const official = new Map(results.filter((r) => r.finishing_position > 0).map((r) => [r.car_number, r]));
+    end.rows = end.rows
+      .map((row) => {
+        const r = official.get(cars[row.car]!.number);
+        if (!r) return { ...row, pos: null };
+        return { ...row, pos: r.finishing_position, laps: r.laps_completed, ...(r.finishing_status !== 'Running' && { status: r.finishing_status }) };
+      })
+      .sort((a, b) => (a.pos ?? Infinity) - (b.pos ?? Infinity));
+  }
+
+  return {
+    ...head,
+    source: 'nascar-laps',
+    official: !!results,
+    cars,
+    frames,
+    notes: [
+      'Positions are NASCAR’s as each car completed that lap. A car without one (laps down, or out) is listed below.',
+      results ? 'The last lap is the official result.' : 'NASCAR hasn’t posted official results.',
+    ],
+  };
+}
+
+/** One recorded update of an IMSA race. */
+export interface ReplayUpdate { at: number; results: FeedResults; session: FeedSession | null }
+
+/** A 24-hour race runs about 800 laps; this only stops a broken feed filling memory. */
+const MAX_LAPS = 2000;
+
+/**
+ * Builds an IMSA replay from a race's recorded updates, oldest first: the board as first seen on
+ * each of the leader's laps, and as last seen for the final one. Only those are kept.
+ */
+export function imsaReplayBuilder() {
+  const cars: ReplayCar[] = [];
+  const index = new Map<string, number>();
+  const byLap = new Map<number, ReplayFrame>();
+  let last: { lap: number; update: ReplayUpdate } | undefined;
+
+  function frame(lap: number, { results, session, at }: ReplayUpdate): ReplayFrame {
+    const live = toLive(results, session, at);
+    return {
+      lap,
+      flag: imsaFlag(live.flag) ?? 'none',
+      ...(live.elapsed && { elapsed: live.elapsed }),
+      rows: live.cars.map((c): ReplayRow => {
+        let car = index.get(c.number);
+        if (car === undefined) {
+          index.set(c.number, (car = cars.push({ number: c.number, name: c.vehicle ?? `Car ${c.number}`, classId: c.classId, badge: null }) - 1));
+        }
+        return {
+          car,
+          pos: c.position,
+          ...(c.classPosition !== null && { classPos: c.classPosition }),
+          laps: c.laps,
+          ...(c.lastLap && { time: c.lastLap }),
+          ...(c.classGap && { gap: c.classGap }),
+          ...(c.driver && { driver: c.driver }),
+          ...(c.inPit && { pit: true as const }),
+          ...(c.pitStops && { stops: c.pitStops }),
+        };
+      }),
+    };
+  }
+
+  return {
+    add(update: ReplayUpdate) {
+      if (!isRaceSession(update.results.S ?? '')) return;
+      const classed = (update.results.B ?? []).filter((c) => c.N && c.C);
+      if (!classed.length) return;
+      const leader = classed.find((c) => c.A === 1);
+      const lap = leader?.L ?? Math.max(...classed.map((c) => c.L ?? 0));
+      last = { lap, update };
+      if (!byLap.has(lap) && byLap.size < MAX_LAPS) byLap.set(lap, frame(lap, update));
+    },
+    build(head: Head, entries: ImsaEntry[] = []): Replay {
+      if (last) {
+        // A lap count above where the race ended was a feed fault.
+        for (const lap of byLap.keys()) if (lap > last.lap) byLap.delete(lap);
+        byLap.set(last.lap, frame(last.lap, last.update));
+      }
+      const frames = [...byLap.values()].sort((a, b) => a.lap - b.lap);
+      const first = frames[0]?.lap ?? 0;
+      const missed = frames.length ? frames.at(-1)!.lap - first + 1 - frames.length : 0;
+      return {
+        ...head,
+        source: 'imsa-recording',
+        official: false,
+        cars: cars.map((car) => ({ ...car, name: entries.find((e) => e.number === car.number && e.classId === car.classId)?.team ?? car.name })),
+        frames,
+        notes: [
+          'From this server’s own recording of IMSA’s live timing, as the leader began each lap. Unofficial.',
+          ...(first > 1 ? [`The recording starts at lap ${first}.`] : []),
+          ...(missed ? [`${missed} ${missed === 1 ? 'lap wasn’t' : 'laps weren’t'} recorded.`] : []),
+        ],
+      };
+    },
+  };
+}

@@ -57,7 +57,9 @@
   white-space: nowrap;
 }
 .imsa-brand img { display: block; width: clamp(65px, 20vw, 110px); height: auto; aspect-ratio: 150 / 31; }
-.imsa-view-switch { display: flex; gap: 22px; }
+/* Seven views: on a phone the row scrolls, and never the page. */
+.imsa-view-switch { display: flex; gap: 22px; overflow-x: auto; }
+.imsa-view-switch button { flex: none; white-space: nowrap; }
 .imsa-view-switch button {
   padding: 6px 2px 7px;
   border: 0;
@@ -107,7 +109,7 @@
 }
 .imsa-filters { margin: 1px 0 12px; }
 .imsa-filters label { display: grid; gap: 4px; min-width: 0; font-size: 13px; }
-.imsa-filters select, .imsa-filters input, .imsa-main button:not(.imsa-entry-button, .imsa-star) {
+.imsa-filters select, .imsa-filters input, .imsa-main button:not(.imsa-entry-button, .imsa-star, :where(.pin-star, .driver-matches button, .driver-remove)) {
   min-height: 36px;
   padding: 5px 10px;
   border: 1px solid var(--border);

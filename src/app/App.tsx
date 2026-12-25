@@ -17,6 +17,7 @@ import { PitRoadTab } from './PitRoadTab';
 import { RacePreviewView, RaceRecapView } from './RaceDay';
 import { RaceHeader } from './RaceHeader';
 import { RankingsTab } from './RankingsTab';
+import { ReplayTab } from './ReplayTab';
 import { SeriesStripes } from './SeriesStripes';
 import { MyDriversTab } from './MyDriversTab';
 import { load, store } from './storage';
@@ -44,6 +45,7 @@ const TABS = [
   { id: 'chase', label: 'Chase' },
   { id: 'preview', label: 'Next race' },
   { id: 'recap', label: 'Recap' },
+  { id: 'replay', label: 'Replay' },
   { id: 'calendar', label: 'Calendar' },
   { id: 'drivers', label: 'My drivers' },
 ] as const;
@@ -176,6 +178,7 @@ function Dashboard({ status, bodySwitch, exitBig }: { status: LiveState; bodySwi
         {tab === 'chase' && <ChaseTab seriesId={seriesId} key={seriesId} />}
         {tab === 'preview' && <RacePreviewView seriesId={seriesId} />}
         {tab === 'recap' && <RaceRecapView seriesId={seriesId} />}
+        {tab === 'replay' && <ReplayTab seriesId={seriesId} key={seriesId} />}
         {tab === 'calendar' && <CalendarTab seriesId={seriesId} key={seriesId} />}
         {tab === 'drivers' && <MyDriversTab />}
       </main>

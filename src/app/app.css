@@ -574,3 +574,14 @@ span.legend-chip { background: transparent; color: var(--text-muted); }
 .driver-series dt { font-size: 12px; color: var(--text-muted); }
 .driver-series dd { margin: 0; font-weight: 600; }
 .driver-series dd small, .driver-series dd .muted { font-weight: 400; }
+
+/* Race replay. */
+.replay-controls { min-width: 0; max-width: 100%; }
+.replay-controls select { max-width: 100%; }
+.replay-scrub { position: sticky; top: 0; z-index: 2; padding: 4px 0 8px; background: var(--bg); }
+.replay-lap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 0 0 4px; font-family: var(--font-tower); font-variant-numeric: tabular-nums; }
+.replay-lap b { font-size: 30px; font-weight: 900; }
+.replay-slider { display: flex; align-items: center; gap: 10px; }
+.replay-slider input { flex: 1; min-width: 0; min-height: 36px; accent-color: var(--accent); }
+.replay-slider button { flex: none; width: 40px; height: 36px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-1); font-size: 22px; line-height: 1; cursor: pointer; }
+.replay-slider button:disabled { opacity: 0.4; cursor: default; }
