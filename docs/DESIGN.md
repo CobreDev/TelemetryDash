@@ -311,6 +311,10 @@ and hidden when there's none.
   for 2 minutes, or IMSA's timing or flag is over 60 s old. The web card disappears if the server
   can't be reached.
 
+**iPhone:** a panel above the running order (NASCAR, races only) and above IMSA's timing,
+following its class filter. It shows the closest fight, with the rest on a tap. Asked every 10 s
+while Timing is on screen; an answer over 25 s old is dropped, and none is kept on the phone.
+
 ## My drivers
 
 Drivers followed across the three NASCAR series and IMSA: a **My drivers** tab on NASCAR and view
@@ -335,6 +339,10 @@ figures per series. The server keeps no list, so the iPhone can keep its own.
 - **Refreshing:** NASCAR's figures are re-read at most every 5 minutes. A series that can't be read
   is named as unavailable.
 
+**iPhone:** **My drivers** is a row on NASCAR's Drivers and IMSA's Cars. The list is kept on the
+phone, as are the last figures, each card with its age. A series the server can't read keeps its
+earlier block and that block's date.
+
 ## Race replay
 
 A finished race, lap by lap: a **Replay** tab on NASCAR and view on IMSA, with a race list, a lap
@@ -357,6 +365,9 @@ nothing more. `weathertech` too.
 - **Server load:** a replay is built once, one at a time, and the last four are kept gzipped in
   memory (NASCAR's for 10 minutes, as its files can change).
 
+**iPhone:** **Replay** on either sport's Schedule. The slider stays above the scrolling order. The
+last four replays opened per series stay on the phone and play with no signal, with their date.
+
 ## Race preview and recap
 
 **Next race** and **Recap** tabs on NASCAR, **Preview** and **Recap** on IMSA; one screen each
@@ -378,6 +389,9 @@ facts, lists of rows, and notes. A fact with no source is left out.
   Until then it's **Unofficial**: each car's running position on its last lap and nothing else.
 - **Recap, IMSA:** the newest recorded race, only if the recording saw the checkered flag: laps,
   cars, and each class's top three. Always **Unofficial**.
+
+**iPhone:** **Preview** and **Recap** share one line with Replay on either sport's Schedule. A
+saved copy, a failed read or one over 10 minutes old is headed **Out of date**.
 
 ## Big-screen mode (web)
 
