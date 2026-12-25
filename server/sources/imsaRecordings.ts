@@ -64,6 +64,20 @@ export async function replaySession(name: string, onFrame: (frame: Frame) => voi
   for (const path of (await recordingFiles(join(config.dataDir, 'imsa'))).get(name) ?? []) await readFrames(path, onFrame);
 }
 
+/** The last update in the most recently written recording, with its session's name. */
+export async function latestFrame(): Promise<{ name: string; frame: Frame } | undefined> {
+  const sessions = await recordingFiles(join(config.dataDir, 'imsa'));
+  const files = await Promise.all([...sessions].flatMap(([name, paths]) => paths.map(async (path) =>
+    ({ name, path, written: (await stat(path).catch(() => undefined))?.mtimeMs ?? 0 }))));
+  // A restart can leave the newest file without one complete line.
+  for (const { name, path } of files.sort((a, b) => b.written - a.written)) {
+    let last: Frame | undefined;
+    await readFrames(path, (frame) => { last = frame; });
+    if (last) return { name, frame: last };
+  }
+  return undefined;
+}
+
 function raceFrame(frame: Frame) {
   const title = frame.results.S ?? '';
   return isWeatherTechSession(title) && isRaceSession(title) && frame.results.B!.length > 0;

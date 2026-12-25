@@ -361,7 +361,8 @@ caution.
   as final if it was saved after Thursday 00:00 ET following the race weekend; an earlier copy is
   re-checked every 10 minutes.
 - **NASCAR unreachable:** cached files fall back to the last copy on disk, and a failed fetch is
-  remembered for 2 minutes rather than retried every request.
+  remembered for 2 minutes rather than retried every request. Requests give up after 15 seconds,
+  and a car number with no badge is asked for again after a day.
 - **Finished races** stay on screen (Final) until Monday 00:00 ET, built from the official files,
   then the series shows Upcoming.
 - **Opening series** (once per load, US Eastern days): the live race's; Friday–Sunday the next
@@ -383,6 +384,12 @@ session clock file, so a stalled leaderboard counts as a gap.
 `/live` leaves stint history out (its `history` is an empty list), as it grows all race and is
 polled every few seconds. A car's details ask `/live/cars/{number}` for it, again every 30 s, and
 keep the last answer on the device for when the server can't be reached. API replies are gzipped.
+
+- **Flag and clock:** if their file can't be fetched for 60 seconds while the leaderboard still
+  updates, both are reported as unknown. A chequered flag is kept.
+- **Restart:** the last recorded update is shown (if under 3 hours old), at its real age, before
+  IMSA answers. While the session isn't finished, failed polls retry every 10 seconds.
+- **Empty leaderboard:** it doesn't replace the same session's cars; they stay, marked by their age.
 
 The feed is unofficial and any field can be wrong for a while. A time is only given as certain
 when the pit flag was seen going on or off; where the stop count, flag and name disagree, the time

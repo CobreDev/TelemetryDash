@@ -113,6 +113,74 @@ describe('IMSA live timing', () => {
     expect(collector.current()).toMatchObject({ flag: 'Yellow', updatedAt: START });
   });
 
+  it('drops the flag and clock once their request has failed for a minute, but keeps a chequered flag', async () => {
+    const { feed, fetcher } = fakeFeed();
+    let failClock = false;
+    const flaky = ((url: string, init: RequestInit) =>
+      failClock && url.includes('SessionInfo') ? Promise.reject(new Error('timeout')) : fetcher(url, init)) as typeof fetch;
+    let clock = START + 1_000;
+    const collector = imsaCollector(flaky, () => clock);
+    const update = async (laps: number) => {
+      feed.results = board([car(1, '023', { L: laps })]);
+      feed.modified = clock;
+      await collector.poll();
+    };
+    await collector.poll();
+    failClock = true;
+    clock += 30_000;
+    await update(11);
+    expect(collector.current()).toMatchObject({ flag: 'Green', remaining: '01:00:00' });
+    clock += 40_000;
+    await update(12);
+    expect(collector.current()).toMatchObject({ flag: null, remaining: null, elapsed: null, updatedAt: clock });
+    expect((await recorded()).at(-1).session).toBeNull();
+
+    failClock = false;
+    feed.session = { R: 1, F: 'Checker', TR: '00:00:00' };
+    await update(13);
+    failClock = true;
+    clock += 120_000;
+    await update(13);
+    expect(collector.current()?.flag).toBe('Checker');
+  });
+
+  it('shows the recording after a restart while the feed is down, at its real age, and retries quickly', async () => {
+    const { feed, fetcher } = fakeFeed();
+    await imsaCollector(fetcher, () => START + 1_000).poll();
+    feed.down = true;
+
+    let clock = START + 30 * 60_000;
+    const restarted = imsaCollector(fetcher, () => clock);
+    expect(await restarted.poll()).toBe(10_000);
+    expect(restarted.current()).toMatchObject({ updatedAt: START, flag: 'Green' });
+    expect(restarted.current()?.cars[0]).toMatchObject({ number: '023', pit: { stops: 1 } });
+
+    clock = START + GONE_AFTER + 1;
+    const muchLater = imsaCollector(fetcher, () => clock);
+    expect(await muchLater.poll()).toBe(60_000);
+    expect(muchLater.current()).toBeNull();
+  });
+
+  it('keeps a running session\'s cars when the leaderboard comes back empty', async () => {
+    const { feed, fetcher } = fakeFeed();
+    let clock = START + 1_000;
+    const collector = imsaCollector(fetcher, () => clock);
+    await collector.poll();
+    feed.results = board([]);
+    feed.session = { R: 1, F: 'Red', TR: '00:59:00' };
+    feed.modified = clock = START + 20_000;
+    await collector.poll();
+    await collector.poll();
+    expect(collector.current()).toMatchObject({ flag: 'Red', updatedAt: START });
+    expect(collector.current()?.cars.map((c) => c.number)).toEqual(['023']);
+    expect((await recorded()).every((r) => r.results.B.length)).toBe(true);
+
+    // The next session's empty table is not this one's.
+    feed.results = board([], 2);
+    await collector.poll();
+    expect(collector.current()?.cars).toEqual([]);
+  });
+
   it('calls a session with the chequered flag finished, not stale', () => {
     expect(liveState('Checker', 3_600_000)).toBe('finished');
     expect(liveState('Green', 5_000)).toBe('live');
