@@ -1,0 +1,308 @@
+import SwiftUI
+
+// NASCAR's race data screens: the server's card views, each kept on the phone with its age.
+
+/// One server view as last read, kept per server for no signal.
+struct RaceCard<Value: Codable>: Codable {
+    var value: Value?
+    /// When the server last answered.
+    var checked: Date?
+    /// The race the value was read for, so a kept copy can't pass for another race.
+    var race: String?
+    /// Why the server had nothing to give, when that was its answer rather than a failure.
+    var none: String?
+    var problem: String?
+    /// Read back from the phone and not yet replaced by the server.
+    var cached: Bool?
+
+    /// A finished race doesn't age; a running one does after 90 seconds without an answer.
+    func isOld(at now: Date, running: Bool) -> Bool {
+        problem != nil || cached == true || (running && now.timeIntervalSince(checked ?? .distantPast) > 90)
+    }
+}
+
+/// The server's "nothing on track" answer.
+private struct NoSession: Decodable {
+    struct Next: Decodable { let raceName, track, startsET: String }
+    let error: String
+    let next: Next?
+
+    var text: String {
+        guard let next else { return "Nothing on track." }
+        let day = (try? Date(String(next.startsET.prefix(10)), strategy: .iso8601.year().month().day()))
+            .map { $0.formatted(Date.FormatStyle(timeZone: .gmt).month(.abbreviated).day().year()) }
+        return "Nothing on track. Next: \(next.raceName) at \(next.track)\(day.map { ", \($0)" } ?? "")."
+    }
+}
+
+extension RaceServer {
+    /// Reads one view over what is held. "Nothing to show" replaces the copy; a failure keeps it.
+    static func card<Value: Codable>(_ path: String, after held: RaceCard<Value>, race: String?,
+                                     get: RaceGet) async -> RaceCard<Value> {
+        var next = held
+        do {
+            let (data, status) = try await get(path)
+            let refusal = refusal(data)
+            if status == 200 {
+                next = RaceCard(value: try JSONDecoder().decode(Value.self, from: data), checked: .now, race: race)
+            } else if status == 409, refusal?.error == "no-live-session" {
+                next = RaceCard(checked: .now, none: try JSONDecoder().decode(NoSession.self, from: data).text)
+            } else if status == 404, refusal?.error == "not a race" {
+                next = RaceCard(checked: .now, race: race, none: "For races only.")
+            } else {
+                throw URLError(.badServerResponse)
+            }
+        } catch {
+            next.problem = problem(reading: error)
+        }
+        return next
+    }
+
+    func cardFile(_ path: String, in root: URL = URL.applicationSupportDirectory) -> URL {
+        folder(in: root).appending(path: "cards/\(path).json")
+    }
+}
+
+extension RaceStore {
+    private func cardKey(_ path: String) -> String { "\(server?.base.absoluteString ?? "")|\(path)" }
+
+    /// What is held for a view: from this run, else the copy on the phone.
+    func card<Value: Codable>(_ path: String, as type: Value.Type = Value.self) -> RaceCard<Value> {
+        if let held = raceCards[cardKey(path)] as? RaceCard<Value> { return held }
+        guard let file = server?.cardFile(path), let data = try? Data(contentsOf: file),
+              var kept = try? JSONDecoder().decode(RaceCard<Value>.self, from: data) else { return RaceCard() }
+        kept.cached = true
+        kept.problem = nil
+        return kept
+    }
+
+    /// False when the server couldn't be read.
+    @discardableResult
+    func loadCard<Value: Codable>(_ path: String, as type: Value.Type, race: String?) async -> Bool {
+        guard let server else { return false }
+        let next = await RaceServer.card(path, after: card(path, as: type), race: race) {
+            try await server.fetch($0)
+        }
+        // A screen that was left cancels its read; that isn't a lost signal.
+        guard server == self.server, !Task.isCancelled else { return false }
+        raceCards[cardKey(path)] = next
+        if next.problem == nil, let data = try? JSONEncoder().encode(next) {
+            server.keep(data, at: server.cardFile(path))
+        }
+        return next.problem == nil
+    }
+}
+
+/// The screens reached from NASCAR's Timing tab.
+enum RaceData: String, CaseIterable {
+    case raceControl, penalties
+
+    var title: String {
+        switch self {
+        case .raceControl: "Race control"
+        case .penalties: "Penalties"
+        }
+    }
+
+    /// The name it goes by in the Timing tab's navigation path, apart from car numbers.
+    var path: String { "data:\(rawValue)" }
+
+    init?(path: String) {
+        guard path.hasPrefix("data:") else { return nil }
+        self.init(rawValue: String(path.dropFirst(5)))
+    }
+}
+
+/// One scrolling line of buttons, so the data screens take no tabs of their own.
+struct RaceDataStrip: View {
+    let open: String?
+    let select: (String) -> Void
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 6) {
+                ForEach(RaceData.allCases, id: \.self) { screen in
+                    let chosen = open == screen.path
+                    Button { select(screen.path) } label: {
+                        Text(screen.title)
+                            .font(.tower(.subheadline, .bold))
+                            .fixedSize()
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 44)
+                            .background(RacePalette.panel, in: .rect(cornerRadius: 6))
+                            .overlay(alignment: .bottom) {
+                                if chosen { Rectangle().fill(RacePalette.critical).frame(height: 3) }
+                            }
+                            .clipShape(.rect(cornerRadius: 6))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(chosen ? .isSelected : [])
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Race data")
+    }
+}
+
+/// The frame every data screen shares: the race and its flag, how old the figures are, and the
+/// view itself. It reads the view while on screen.
+struct RaceCardScreen<Value: Codable, Top: View, Content: View>: View {
+    let store: RaceStore
+    let title: String
+    /// Under `series/{id}/`.
+    let endpoint: String
+    var every: TimeInterval = 15
+    @ViewBuilder var top: Top
+    @ViewBuilder let content: (Value, _ stale: Bool) -> Content
+
+    @Environment(\.scenePhase) private var scenePhase
+
+    private var path: String { "series/\(store.series.rawValue)/\(endpoint)" }
+    private var timing: NascarTiming? { store.nascarTiming[store.series] }
+    private var running: Bool { timing?.status?.final == false && timing?.running == true }
+
+    var body: some View {
+        RaceScroll(spacing: 8, margin: 10) {
+            PageHeading(title)
+            top
+            if store.server == nil {
+                EmptyPanel(title: "No server", symbol: "network.slash",
+                           message: "Add your server in Settings to see NASCAR.")
+            } else {
+                // Redrawn each second so an old copy is marked old even when nothing new arrives.
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    header(store.card(path, as: Value.self), at: context.date)
+                }
+                let card = store.card(path, as: Value.self)
+                if let value = card.value {
+                    content(value, card.isOld(at: .now, running: running) || isAnotherRace(card))
+                } else if let none = card.none {
+                    EmptyPanel(title: "Nothing to show", symbol: "flag.slash", message: none)
+                } else if let problem = card.problem {
+                    EmptyPanel(title: "Not read yet", symbol: "wifi.slash", message: problem)
+                } else {
+                    ProgressView("Loading…").frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .refreshable { await load() }
+        .task(id: "\(scenePhase == .active) \(path) \(running)") {
+            while scenePhase == .active, store.server != nil, !Task.isCancelled {
+                let read = await load()
+                try? await Task.sleep(for: .seconds(!read || running ? every : 60))
+            }
+        }
+    }
+
+    @discardableResult
+    private func load() async -> Bool {
+        await store.loadCard(path, as: Value.self, race: timing?.status?.header.raceName)
+    }
+
+    private func isAnotherRace(_ card: RaceCard<Value>) -> Bool {
+        guard let race = card.race, let current = timing?.status?.header.raceName else { return false }
+        return race != current
+    }
+
+    @ViewBuilder private func header(_ card: RaceCard<Value>, at now: Date) -> some View {
+        if card.value != nil {
+            let status = isAnotherRace(card) ? nil : timing?.status
+            let stale = card.isOld(at: now, running: running) || isAnotherRace(card)
+                || (status != nil && status?.final == false && timing?.isStale(at: now) == true)
+            let band = stale ? "Out of date" : status?.flagTitle ?? "Last race"
+            ScoreHeader(label: stale ? "" : status?.final == false ? "Live" : "Final",
+                        title: card.race ?? status?.header.raceName ?? store.series.title,
+                        flag: status.map { TowerFlag($0.flag) } ?? .none, band: band, stale: stale,
+                        details: [status?.lapTitle].compactMap { $0 })
+            AgeNote(what: title, date: card.checked, failed: stale, reason: card.problem, marked: true)
+        }
+    }
+}
+
+/// One car in a data list: position, number art, name, what else there is to say, and a figure.
+struct DataRow<Below: View>: View {
+    var position: String?
+    let number: String
+    let name: String
+    var chase = false
+    var value = ""
+    var caption = ""
+    var stale = false
+    /// The whole row in words.
+    let spoken: String
+    let store: RaceStore
+    @ViewBuilder var below: Below
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .title3) private var positionWidth: CGFloat = 30
+    @ScaledMetric(relativeTo: .headline) private var plateWidth: CGFloat = 46
+
+    var body: some View {
+        let large = dynamicTypeSize.isAccessibilitySize
+        let layout = large
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 8))
+        layout {
+            if let position {
+                Text(position)
+                    .font(.tower(.title3, .black))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .frame(width: large ? nil : positionWidth)
+            }
+            ArtPlate(number: number, store: store).frame(width: large ? nil : plateWidth)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(name).font(.tower(.headline, .bold)).fixedSize(horizontal: false, vertical: true)
+                below
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !value.isEmpty {
+                VStack(alignment: large ? .leading : .trailing, spacing: 0) {
+                    Text(value).font(.tower(.title3, .black)).monospacedDigit().lineLimit(1)
+                        .foregroundStyle(stale ? RacePalette.quiet : .primary)
+                    if !caption.isEmpty {
+                        Text(caption).font(.tower(.footnote, .medium)).monospacedDigit()
+                            .foregroundStyle(RacePalette.quiet)
+                    }
+                }
+                .fixedSize()
+            }
+        }
+        .padding(.leading, 13)
+        .padding(.trailing, 10)
+        .padding(.vertical, 8)
+        .panel(edge: chase ? TowerFlag.amber : RacePalette.line)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(stale ? "Last seen, \(spoken)" : spoken)
+    }
+}
+
+/// A figure or a few words under a row's name.
+struct RowDetail: View {
+    let text: String
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .font(.tower(.footnote, .medium))
+            .monospacedDigit()
+            .foregroundStyle(RacePalette.quiet)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// The server's footnotes on modeled numbers.
+struct CardNotes: View {
+    let notes: [String]
+
+    var body: some View {
+        ForEach(notes, id: \.self) { note in
+            Text(note).font(.caption).foregroundStyle(RacePalette.quiet)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
