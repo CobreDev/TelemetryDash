@@ -562,6 +562,7 @@ struct RaceTiming: View {
                         }
                     }
                 }
+                if !idle, store.server != nil { BattlesPanel(store: store, raceClass: raceClass) }
                 let standings = ordered(all.filter { raceClass == nil || $0.car.classId == raceClass },
                                         overall: overall)
                 // Pinned cars stay listed even when there is no timing for them.

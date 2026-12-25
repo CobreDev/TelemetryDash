@@ -77,6 +77,8 @@ final class RaceStore {
     var nascarPath: [String] = []
     private(set) var nascarTiming: [Series: NascarTiming] = [:]
     var nascarTimingPath: [String] = []
+    /// The closest fights, as last read.
+    var battles: BattlesFeed?
     /// The race data views read so far, each a `RaceCard`.
     var raceCards: [String: Any] = [:]
     /// Track weather and where to watch, for every series.
@@ -237,6 +239,7 @@ final class RaceStore {
         nascarTimingPath = []
         nascarDriversPath = []
         raceCards = [:]
+        battles = nil
         // What this server last sent for NASCAR, never as live until it answers again.
         for series in Series.allCases where series != .imsa {
             nascar[series] = server?.kept(series, "weekend.json")
@@ -939,6 +942,13 @@ struct RaceDashboard: View {
             while scenePhase == .active, store.server != nil, !Task.isCancelled {
                 let read = await store.loadConditions(store.series)
                 try? await Task.sleep(for: .seconds(read ? 300 : 60))
+            }
+        }
+        // Only Timing shows the battles.
+        .task(id: "\(scenePhase == .active) \(store.tab == .timing) \(store.sport) \(store.server?.base.absoluteString ?? "")") {
+            while scenePhase == .active, store.tab == .timing, store.server != nil, !Task.isCancelled {
+                let soon = await store.loadBattles()
+                try? await Task.sleep(for: .seconds(soon ? 10 : 60))
             }
         }
         // Live timing is only fetched while the app is on screen.
