@@ -20,11 +20,14 @@ function dayText(e: CalendarEvent) {
   return `${monthDay(e.date)}–${e.date.slice(5, 7) === e.endDate.slice(5, 7) ? dayOfMonth(e.endDate) : monthDay(e.endDate)}`;
 }
 
+/** A series the server couldn't read is asked for again. */
+const missingSeries = (data: { unavailable: unknown[] }) => data.unavailable.length > 0;
+
 /** Every published race of the season, with a calendar file for one or all of them. */
 export function CalendarTab({ seriesId }: { seriesId: string }) {
   const [choice, setChoice] = useState<string>();
   const series = choice ?? seriesId;
-  const { data, failed } = useOnce(api.calendar, series);
+  const { data, failed } = useOnce(api.calendar, series, missingSeries);
   const now = useNow();
   const year = new Date(now).getFullYear();
   const events = data?.events ?? [];

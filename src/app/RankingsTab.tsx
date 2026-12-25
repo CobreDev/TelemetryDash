@@ -1,5 +1,5 @@
 import type { CrewRow, RankingsView, RestartRow } from '../cards/rankings.model';
-import { api } from './api';
+import { api, ApiError } from './api';
 import { CarCell, NameCell, rowClass } from './DriverCell';
 import { DataError } from './NoLive';
 import { useSeriesApi } from './useApi';
@@ -105,6 +105,8 @@ function Crews({ view }: { view: RankingsView['crews'] }) {
 
 export function RankingsTab({ seriesId }: { seriesId: string }) {
   const { data, error } = useSeriesApi(api.rankings, seriesId);
+  // Practice and qualifying have no restarts or stops to rank; timing is fine.
+  if (error instanceof ApiError && (error.body as { error?: string } | null)?.error === 'not a race') return <p className="muted">Rankings are for races only.</p>;
   if (error) return <DataError error={error} seriesId={seriesId} />;
   if (!data) return null;
   return (

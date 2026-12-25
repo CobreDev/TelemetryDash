@@ -89,6 +89,8 @@ extension RaceServer {
             return answer.0
         }
         let decoder = JSONDecoder()
+        // Dated from here: an answer can arrive long before the slowest one, and must not look newer for it.
+        let asked = Date.now
         // Asked together, so a slow link costs one wait. Between sessions the last two aren't read.
         async let card = get(path + "cards/pace-rankings")
         async let overview = get(path + "overview")
@@ -108,9 +110,9 @@ extension RaceServer {
                 // A practice or qualifying that has ended gives way to the last results.
                 if order?.mode == "practice", !running { order = nil }
             }
-            if let order { return NascarTiming(status: status, order: order, feedAge: feedAge, running: running) }
+            if let order { return NascarTiming(status: status, order: order, feedAge: feedAge, checked: asked, running: running) }
         }
-        return NascarTiming(results: try decoder.decode(NascarResults.self, from: body(await get(path + "results"))))
+        return NascarTiming(results: try decoder.decode(NascarResults.self, from: body(await get(path + "results"))), checked: asked)
     }
 
     static func problem(reading error: Error) -> String {
