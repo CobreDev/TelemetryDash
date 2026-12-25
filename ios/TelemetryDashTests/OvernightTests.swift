@@ -52,6 +52,17 @@ struct OvernightTests {
         #expect(store.redFlag(at: start) == nil)
     }
 
+    @Test func lockingThePhoneOvernightKeepsTheLookFromWhenItWasOpened() throws {
+        try store.showLive(answer(flag: "Green"), at: start)
+        store.showsOvernight = true
+        store.leftTiming(at: start)
+        let opened = store.looks.left
+        #expect(opened != nil)
+        try store.showLive(answer(flag: "Red"), at: start.addingTimeInterval(3 * 3600))
+        store.enteredBackground(at: start.addingTimeInterval(3 * 3600))
+        #expect(store.looks.left == opened)
+    }
+
     @Test func aStillLeaderboardAfterARedIsNotUnknownWhileTheClockRuns() throws {
         try store.showLive(answer(flag: "Green", age: 1200, heard: 5, changed: 5), at: start)
         #expect(store.redFlag(at: start) == false)

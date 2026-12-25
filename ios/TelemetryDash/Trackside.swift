@@ -135,8 +135,6 @@ struct ScannerFrequency: Identifiable {
 
     var id: String { name }
 
-    static let checked = "Dec 25, 2026"
-
     private static let rules = URL(string: "https://www.imsa.com/wp-content/uploads/sites/32/2026/06/17/2026-IMSA-SPORTING-REGULATIONS-and-SSR-IWSC-Blackline-061726.pdf")!
     private static let fanGuide = URL(string: "https://www.daytonainternationalspeedway.com/dis-fanguide/")!
 
@@ -169,7 +167,7 @@ struct ScannerScreen: View {
                 .padding(.top, 10)
                 .panel(edge: RacePalette.line)
             }
-            NoteLine("Checked \(ScannerFrequency.checked). The 2027 rules weren't published then, so confirm at the track. Team radios aren't listed.")
+            NoteLine("Not yet confirmed: taken from search results on Dec 25, 2026. Open the sources and confirm at the track, as 2027 rules may differ. Team radios aren't listed.")
         }
     }
 }

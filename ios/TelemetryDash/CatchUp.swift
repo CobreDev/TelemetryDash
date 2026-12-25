@@ -258,6 +258,12 @@ extension RaceStore {
     func leftTiming(at date: Date = .now) { looks.leaving(currentLook, at: date) }
 
     func backToTiming(at date: Date = .now) { looks.returning(at: date) }
+
+    /// Overnight mode keeps reading while locked: the look to compare with stays the one from
+    /// when it was opened.
+    func enteredBackground(at date: Date = .now) {
+        if !showsOvernight { leftTiming(at: date) }
+    }
 }
 
 // MARK: - Screen

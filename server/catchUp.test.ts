@@ -33,6 +33,13 @@ describe('IMSA flag periods', () => {
     expect(flags.periods().map((p) => [p.flag, p.gapBefore])).toEqual([['green', true], ['yellow', true]]);
   });
 
+  it('does not show an outage as one unbroken flag', () => {
+    const flags = flagTracker();
+    flags.observe(results, flag('Green'), 0);
+    flags.observe(results, flag('Green'), 3 * FLAG_GAP);
+    expect(flags.periods().map((p) => [p.flag, p.gapBefore])).toEqual([['green', true], ['green', true]]);
+  });
+
   it('is served before the IMSA catch-all', async () => {
     const res = await app.request('/api/v1/series/weathertech/flags');
     expect(res.status).toBe(200);

@@ -26,7 +26,8 @@ export function flagTracker() {
       const gap = heard - heardAt > FLAG_GAP;
       heardAt = heard;
       const last = periods.at(-1);
-      if (last?.flag === flag) return;
+      // After a gap the same flag is a new period: another may have come and gone.
+      if (last?.flag === flag && !gap) return;
       const from = last ? Math.max(at, last.from) : at;
       if (last) last.to = from;
       periods.push({ flag, from, to: null, gapBefore: gap });

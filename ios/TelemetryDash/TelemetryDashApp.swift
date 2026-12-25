@@ -883,8 +883,8 @@ struct RaceDashboard: View {
         .task { if !store.showsOvernight { ScreenDim.restore() } }
         .task { await surfaces.run(store) }
         // What "Catch me up" compares with.
-        .task(id: scenePhase == .active) { if scenePhase == .active { store.backToTiming() } }
-        .onChange(of: scenePhase) { if scenePhase == .background { store.leftTiming() } }
+        .task(id: scenePhase == .active) { if scenePhase == .active, !store.showsOvernight { store.backToTiming() } }
+        .onChange(of: scenePhase) { if scenePhase == .background { store.enteredBackground() } }
         .onChange(of: store.showsOvernight) {
             if store.showsOvernight { store.leftTiming() } else { store.backToTiming() }
         }
