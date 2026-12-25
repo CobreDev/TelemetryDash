@@ -271,10 +271,12 @@ private struct ReplayPlayer: View {
         let name = imsa ? row.driver ?? car.name : car.name
         let pit = row.pit == true ? (imsa ? "In pit" : "Pit") : nil
         let detail = [pit, row.status, imsa && row.driver != nil ? car.name : nil,
-                      row.gap.map { "Class gap \($0)" }, "\(row.stops ?? 0) stops"]
+                      row.gap.map { $0 == "Leader" ? "Class leader" : "Class gap \($0)" },
+                      row.stops == 1 ? "1 stop" : "\(row.stops ?? 0) stops"]
             .compactMap { $0 }.joined(separator: " · ")
+        let laps = row.laps == 1 ? "1 lap" : "\(row.laps) laps"
         let spoken = [position.map { "Position \($0)" } ?? "Not running on this lap", "car \(car.number)", name,
-                      detail, row.time.map { "lap time \($0)" }, "\(row.laps) laps"]
+                      detail, row.time.map { "lap time \($0)" }, laps]
             .compactMap { $0 }.joined(separator: ", ")
         return HStack(spacing: 8) {
             Text(position.map(String.init) ?? "—")
@@ -296,7 +298,7 @@ private struct ReplayPlayer: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .trailing, spacing: 0) {
                 Text(row.time ?? "—").font(.tower(.headline, .black)).monospacedDigit()
-                Text("\(row.laps) laps").font(.tower(.footnote, .medium)).monospacedDigit()
+                Text(laps).font(.tower(.footnote, .medium)).monospacedDigit()
                     .foregroundStyle(RacePalette.quiet)
             }
             .fixedSize()
