@@ -62,6 +62,8 @@ export function raceRoutes(api: Hono) {
         ...buildPaceRankings(data, p, config.attributionHandle, opts),
         updatedAt: isLive(b) ? b.updatedAt : null,
         final: !!b.finished,
+        // The day a final result is from.
+        raceDate: b.race.race_date.slice(0, 10),
         showNextRace,
       });
     })(c);

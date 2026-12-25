@@ -58,8 +58,11 @@ struct RaceWidgetView: View {
             let old = snapshot.isOld(at: entry.date)
             switch family {
             case .accessoryInline:
-                Text([old ? "Old" : snapshot.flagText, snapshot.cars.first.map { "#\($0.number) \($0.place)" },
-                      snapshot.time(at: entry.date)].compactMap { $0 }.joined(separator: " · "))
+                // A clock time beside a final result would pass for the current one.
+                Text([snapshot.finished ? snapshot.age(at: entry.date, old: old) : old ? "Old" : snapshot.flagText,
+                      snapshot.cars.first.map { "#\($0.number) \($0.place)" },
+                      snapshot.finished ? nil : snapshot.time(at: entry.date)]
+                    .compactMap { $0 }.joined(separator: " · "))
             case .accessoryRectangular:
                 VStack(alignment: .leading, spacing: 0) {
                     Text([old ? "Old: \(snapshot.flagText)" : snapshot.flagText, snapshot.left]
@@ -131,7 +134,7 @@ struct RaceCard: View {
             Text("\(snapshot.series) · \(snapshot.age(at: now, old: old))")
                 .font(.caption2.weight(old ? .bold : .regular))
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
+                .lineLimit(snapshot.finished ? 2 : 1)
                 .minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

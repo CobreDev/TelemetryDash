@@ -144,6 +144,23 @@ describe('IMSA live timing', () => {
     expect(collector.current()?.flag).toBe('Checker');
   });
 
+  it('says when the flag was last heard, which stops when IMSA stops answering', async () => {
+    const { feed, fetcher } = fakeFeed();
+    let clock = START + 1_000;
+    const collector = imsaCollector(fetcher, () => clock);
+    await collector.poll();
+    expect(collector.current()?.flagHeardAt).toBe(clock);
+    // Unchanged files are still an answer.
+    clock += 900_000;
+    await collector.poll();
+    expect(collector.current()).toMatchObject({ updatedAt: START, flagHeardAt: clock });
+    const heard = clock;
+    feed.down = true;
+    clock += 60_000;
+    await collector.poll();
+    expect(collector.current()?.flagHeardAt).toBe(heard);
+  });
+
   it('shows the recording after a restart while the feed is down, at its real age, and retries quickly', async () => {
     const { feed, fetcher } = fakeFeed();
     await imsaCollector(fetcher, () => START + 1_000).poll();

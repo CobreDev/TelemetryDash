@@ -222,18 +222,30 @@ extension RaceServer {
     }
 }
 
+/// The screen stays on while anything holds it, so one holder letting go can't cancel another.
+@MainActor
+enum StayAwake {
+    private static var holders: Set<String> = []
+
+    static func set(_ held: Bool, for holder: String) {
+        if held { holders.insert(holder) } else { holders.remove(holder) }
+        UIApplication.shared.isIdleTimerDisabled = !holders.isEmpty
+    }
+}
+
 /// Holds the screen on, and asks for a little time if the app is left, while a save runs.
 @MainActor
 final class SaveAwake {
     private let background = BackgroundTime()
+    private let holder = UUID().uuidString
 
     init() {
-        UIApplication.shared.isIdleTimerDisabled = true
+        StayAwake.set(true, for: holder)
         background.begin("save")
     }
 
     func end() {
-        UIApplication.shared.isIdleTimerDisabled = false
+        StayAwake.set(false, for: holder)
         background.end()
     }
 }
