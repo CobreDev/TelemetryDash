@@ -317,6 +317,41 @@ time or laps left, up to three pinned cars, and the clock time of the data.
 - The app and widgets share an app group read from the signing profile, so a re-signed copy works
   with whatever group its signer allows (`Shared/AppGroup.swift`).
 
+## Trackside (iPhone)
+
+The binoculars menu. NASCAR has Catch me up only.
+
+### Catch me up
+
+What changed since the last look: pinned cars first, then the flags, then the class leaders.
+
+- **Last look:** the standings as they were when the app was left (or overnight mode opened). An
+  absence under 5 minutes doesn't replace it, so a glance doesn't lose the night. **Start over
+  from now** replaces it. A new session is said, not compared. NASCAR: races only.
+- **Pinned cars:** position then and now (in class for IMSA), pit stops made, "In the pits now",
+  and an IMSA driver change ("at least" when stints were missed). IMSA stops are the difference of
+  the two stop counts; a count that fell says nothing. NASCAR gives only laps since the last stop.
+- **Leaders:** compares the two moments only; the lead may also have changed in between.
+- **IMSA flags:** built by the server from each look at the feed and, after a restart, its
+  recordings (`/series/weathertech/flags`). "May have begun earlier" means nothing was seen for 5
+  minutes before. No penalties or race control: IMSA publishes neither.
+- **NASCAR flags:** race control's flag changes, labelled by lap.
+
+### Spot the car and scanner
+
+- **Spot the car:** type a number for the guide's picture of it, from the saved weekend. An exact
+  number wins over the ones it begins.
+- **Scanner:** only frequencies that are officially published, each with its source and the date
+  checked (`Trackside.swift`): IMSA race control primary and backup (2026 Sporting Regulations)
+  and Daytona's public address FM. No team radios.
+
+### Venue map
+
+The venue's own PDFs, never in git or the image. Put them in
+`DATA_DIR/imsa/maps/<track>-<year>/<name>.pdf` (e.g. `daytona-2026/facility.pdf`), where the year
+is the map's. Save weekend keeps the newest one for that weekend's track, and the screen says which
+year's map it is.
+
 ## IMSA car pages
 
 Live, entry-list, archive and recorded cars share one layout. From 1060 px it is two columns: the

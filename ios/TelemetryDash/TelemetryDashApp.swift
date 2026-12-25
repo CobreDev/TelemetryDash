@@ -154,6 +154,10 @@ final class RaceStore {
     /// When the server last answered a live timing poll.
     private(set) var liveChecked: Date?
     var showsOvernight = false
+    /// The trackside screen that is open.
+    var trackside: Trackside?
+    /// Bumped when the copy "Catch me up" compares with changes.
+    var looksRevision = 0
     /// The Lock Screen activity, when there is timing to put on it.
     var activityOn: Bool {
         didSet {
@@ -177,7 +181,7 @@ final class RaceStore {
     private static let alertTopicKey = "alertTopic"
     private static let alertTopicChangedKey = "alertTopicChanged"
     private static let activityKey = "lockScreenActivity"
-    private let defaults: UserDefaults
+    let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard, bundled: [RaceWeekend] = [], radioStream: URL? = nil) {
         self.defaults = defaults
@@ -653,6 +657,18 @@ final class RaceStore {
         } catch {
             if server == self.server { downloadProblem = stopped(earlier: saved(weekend) != nil) }
         }
+        do {
+            var folder = server.folder()
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try folder.setResourceValues(values)
+            try await VenueMap.save(for: weekend, into: folder,
+                                    get: { try await server.persistentFetch($0) },
+                                    download: { try await server.persistentDownload($0, to: $1, unless: $2, progress: $3) })
+        } catch {
+            if server == self.server, downloadProblem == nil { downloadProblem = "Venue map not saved. Try again." }
+        }
         downloading = nil
         GuideAssets.clearCache()
         fillRosters()
@@ -690,8 +706,17 @@ final class RaceStore {
                 try? FileManager.default.removeItem(at: folder.appending(path: "guides/\(id)"))
             }
             GuideAssets.clearCache()
+            // The venue map goes once no saved weekend is at its track.
+            for map in VenueMap.saved(in: folder) where map.covers(weekend) && !kept.contains(where: map.covers) {
+                try? FileManager.default.removeItem(at: VenueMap.folder(in: folder).appending(path: map.id))
+            }
         }
         savedRevision += 1
+    }
+
+    var savedMaps: [VenueMap] {
+        _ = savedRevision
+        return server.map { VenueMap.saved(in: $0.folder()) } ?? []
     }
 
     private func savedKey(_ weekend: RaceWeekend) -> String {
@@ -857,6 +882,13 @@ struct RaceDashboard: View {
         // A copy closed while dimmed puts the brightness back here.
         .task { if !store.showsOvernight { ScreenDim.restore() } }
         .task { await surfaces.run(store) }
+        // What "Catch me up" compares with.
+        .task(id: scenePhase == .active) { if scenePhase == .active { store.backToTiming() } }
+        .onChange(of: scenePhase) { if scenePhase == .background { store.leftTiming() } }
+        .onChange(of: store.showsOvernight) {
+            if store.showsOvernight { store.leftTiming() } else { store.backToTiming() }
+        }
+        .sheet(item: $store.trackside) { TracksideSheet(screen: $0, store: store) }
         // The last word to the widgets before iOS may suspend the app.
         .onChange(of: scenePhase) { surfaces.update(store) }
         .onChange(of: store.activityOn) { surfaces.update(store) }
