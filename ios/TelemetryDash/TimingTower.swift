@@ -29,13 +29,14 @@ enum TowerFlag {
 
     static let amber = Color(red: 1, green: 0.82, blue: 0)
 
-    /// IMSA's flag words and the server's NASCAR ones.
+    /// IMSA's flag words, read as the server's imsaFlag does, and the server's NASCAR ones.
+    /// "Checkered" contains "red", so it is tested first.
     init(_ text: String?) {
         let text = text?.lowercased() ?? ""
         if text.contains("check") { self = .checkered }
+        else if text.contains("red") { self = .red }
         else if text.contains("stage") || text.contains("yellow") || text.contains("caution")
                     || text.contains("fcy") { self = .yellow }
-        else if text.contains("red") { self = .red }
         else if text.contains("white") { self = .white }
         else if text.contains("green") { self = .green }
         else { self = .none }

@@ -251,7 +251,7 @@ struct LiveFeed: Decodable {
         var seen: Date?
 
         var updated: Date { seen ?? Date(timeIntervalSince1970: updatedAt / 1000) }
-        var isFinished: Bool { flag?.localizedCaseInsensitiveContains("check") == true }
+        var isFinished: Bool { TowerFlag(flag) == .checkered }
     }
     var live: Session?
     var eventId: String?
