@@ -1,0 +1,96 @@
+// Made-up sessions, and a stand-in for ntfy: nothing is sent.
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { alertDetector, LEAD_HOLD, LOOK_GAP, type AlertCar, type AlertState } from '../src/data/alerts';
+import { alertSettings, alertWatcher, saveAlertSettings } from './alerts';
+import { app } from './app';
+import { config } from './config';
+
+const car = (number: string, classPosition: number, inPit = false): AlertCar => ({ number, classId: 'GTP', classPosition, inPit });
+const race = (patch: Partial<AlertState> = {}): AlertState => ({
+  seriesId: 'weathertech', session: 'Daytona/Race', isRace: true, flag: 'green', cars: [car('10', 1), car('31', 2)], ...patch,
+});
+
+/** Looks at each state five seconds apart and returns what each look raised. */
+function run(states: AlertState[], pins = ['10', '31'], step = 5_000) {
+  const look = alertDetector();
+  return states.map((state, i) => look(state, new Set(pins), i * step).map((alert) => alert.text));
+}
+
+describe('what raises an alert', () => {
+  it('reports a red flag and the green after it once, and no start', () => {
+    const flags = ['yellow', 'green', 'red', 'red', null, 'yellow', 'green', 'green'] as const;
+    expect(run(flags.map((flag) => race({ flag })), [], 30_000).flat()).toEqual(['Green flag', 'Red flag', 'Green flag']);
+    expect(run([race({ flag: null }), race()]).flat()).toEqual([]);
+  });
+
+  it('reports a pinned car going into the pits, only in a race and not for a flicker', () => {
+    const inPits = race({ cars: [car('10', 1, true), car('31', 2)] });
+    expect(run([race(), inPits, inPits, race(), inPits]).flat()).toEqual(['#10 is in the pits']);
+    expect(run([race(), inPits], ['31']).flat()).toEqual([]);
+    expect(run([race({ isRace: false }), { ...inPits, isRace: false }]).flat()).toEqual([]);
+    expect(run([race({ flag: 'red' }), { ...inPits, flag: 'red' }]).flat()).toEqual([]);
+  });
+
+  it('reports a class lead once it has held', () => {
+    const swapped = race({ cars: [car('31', 1), car('10', 2)] });
+    const holding = Array.from({ length: LEAD_HOLD / 5_000 + 3 }, () => swapped);
+    expect(run([race(), ...holding]).flat()).toEqual(['#31 took the GTP lead']);
+    expect(run([race(), ...holding], ['10']).flat()).toEqual(['#10 lost the GTP lead']);
+    expect(run([race(), swapped, race(), race()]).flat()).toEqual([]);
+  });
+
+  it('starts over after a new session or a long gap', () => {
+    const look = alertDetector();
+    const pins = new Set<string>();
+    look(race(), pins, 0);
+    expect(look(race({ flag: 'red' }), pins, LOOK_GAP + 1)).toEqual([]);
+    expect(look(race({ session: 'Daytona/Practice', flag: 'green' }), pins, LOOK_GAP + 2)).toEqual([]);
+  });
+});
+
+describe('sending alerts', () => {
+  let dir: string;
+  const realDir = config.dataDir;
+  beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'td-alerts-')); config.dataDir = dir; });
+  afterEach(async () => { config.dataDir = realDir; await rm(dir, { recursive: true, force: true }); });
+
+  const ntfy = () => {
+    const sent: { topic: string; title: string; message: string }[] = [];
+    const fetcher = (async (_: string, init: { body: string }) => {
+      sent.push(JSON.parse(init.body));
+      return new Response('{}');
+    }) as unknown as typeof fetch;
+    return { sent, fetcher };
+  };
+
+  it('sends only what was asked for, to the saved topic', async () => {
+    const { sent, fetcher } = ntfy();
+    let state = race();
+    const tick = alertWatcher(() => [state], fetcher);
+    await tick(0);
+    state = race({ flag: 'red' });
+    await tick(5_000);
+    expect(sent).toEqual([]);
+
+    const { topic } = await saveAlertSettings({ enabled: true, kinds: ['green'] });
+    state = race({ flag: 'green' });
+    await tick(10_000);
+    state = race({ flag: 'red' });
+    await tick(200_000);
+    expect(sent).toMatchObject([{ topic, title: 'IMSA', message: 'Green flag' }]);
+  });
+
+  it('keeps its settings, ignores junk and keeps the topic', async () => {
+    const before = await alertSettings();
+    const res = await app.request('/api/v1/alerts', {
+      method: 'PUT',
+      body: JSON.stringify({ enabled: true, kinds: ['pit', 'nonsense'], topic: 'mine', pins: { weathertech: ['023', 'x'], other: ['1'] } }),
+    });
+    expect(await res.json()).toMatchObject({ enabled: true, kinds: ['pit'], topic: before.topic, pins: { weathertech: ['023'], cup: [] } });
+    expect(res.headers.get('access-control-allow-origin')).toBeNull();
+    expect((await app.request('/api/v1/alerts', { method: 'PUT', body: 'no' })).status).toBe(400);
+  });
+});

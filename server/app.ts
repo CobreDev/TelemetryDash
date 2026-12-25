@@ -5,6 +5,7 @@ import { cors } from 'hono/cors';
 import { seriesList } from '../src/series/profiles';
 import { getProfile } from './bundle';
 import { config } from './config';
+import { alertRoutes } from './routes/alerts';
 import { imsaRoutes } from './routes/imsa';
 import { raceRoutes } from './routes/race';
 import { weatherRoutes } from './routes/weather';
@@ -12,7 +13,9 @@ import { weekendRoutes } from './routes/weekend';
 import { liveStatus } from './sources/nascarLive';
 
 export const api = new Hono();
-api.use('*', cors());
+// Other web pages may read the race, but not the alert settings: the topic is private.
+const openToAll = cors();
+api.use('*', (c, next) => (/\/alerts(\/|$)/.test(c.req.path) ? next() : openToAll(c, next)));
 api.use('*', compress());
 
 api.get('/health', (c) => c.json({ ok: true }));
@@ -29,6 +32,7 @@ weatherRoutes(api); // first: it has a weathertech path of its own
 imsaRoutes(api); // before the NASCAR routes: it claims every /series/weathertech/* path
 raceRoutes(api);
 weekendRoutes(api);
+alertRoutes(api);
 
 api.notFound((c) => c.json({ error: 'not found' }, 404));
 

@@ -227,6 +227,22 @@ export function liveStatus(): LiveStatus | null {
   };
 }
 
+/** Who is where right now, from memory, for alerts. */
+export function nascarOnTrack() {
+  const s = state;
+  const seriesId = s && SERIES_BY_FEED[s.seriesId];
+  if (!s || !seriesId) return null;
+  return {
+    seriesId,
+    session: s.key,
+    isRace: isRaceState(s),
+    flag: s.flag,
+    cars: Object.entries(s.cars).map(([number, car]) => ({
+      number, classId: '', classPosition: car.pos ?? null, inPit: car.onTrack === false && (car.status ?? 1) < 3,
+    })),
+  };
+}
+
 export interface LiveBundle extends RaceBundle {
   live: true;
   /** Feed flag code right now (the lap in progress), not the last completed lap's. */
