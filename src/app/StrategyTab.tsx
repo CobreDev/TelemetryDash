@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { Stint } from '../data/nascar/stops';
 import { strategy } from '../tokens/tokens';
 import { api } from './api';
+import { CautionCard } from './CautionCard';
 import { CarCell, NameCell, rowClass } from './DriverCell';
 import { DataError } from './NoLive';
 import { useSeriesApi } from './useApi';
@@ -72,56 +73,59 @@ export function StrategyTab({ seriesId }: { seriesId: string }) {
   if (!data) return null;
   return (
     <div className="overview-view">
-      <section className="panel">
-        <div className="panel-head">
-          <h2>Strategy</h2>
-          <div className="legend" aria-label="Stint colors">
-            {(Object.keys(STINT_LABEL) as Stint['start'][]).map((k) => (
-              <span key={k}>
-                <i style={{ background: STINT_COLOR[k] }} />
-                {STINT_LABEL[k]}
-              </span>
-            ))}
-          </div>
-        </div>
-        <div className="table-scroll strategy-scroll">
-          {now && <div className="stint-now" style={{ left: now.left, top: now.top, height: now.height }} title={`Lap ${data.atLap}: now`} />}
-          <table ref={tableRef} className="dash-table tower strategy-table">
-            <thead>
-              <tr>
-                <th className="shrink tower-pos">Pos</th>
-                <th className="shrink">Car</th>
-                <th className="left fit">Driver</th>
-                <th className="left stint-head">
-                  Stints · lap {data.atLap} of {data.totalLaps}
-                </th>
-                <th className="shrink">Stops</th>
-                <th className="shrink" title="Total time on pit road">Lane</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.rows.map((r) => (
-                <tr key={r.carNumber} className={rowClass(r)}>
-                  <td className="num tower-pos">{r.position}</td>
-                  <CarCell who={r} />
-                  <NameCell who={r} />
-                  <td className="stint-cell">
-                    <StintBar stints={r.stints} totalLaps={data.totalLaps} stageEnds={data.stageEnds} />
-                  </td>
-                  <td className="num">{r.stops}</td>
-                  <td className="num">{r.laneTotal}</td>
-                </tr>
+      <div className="overview-main">
+        <CautionCard seriesId={seriesId} />
+        <section className="panel">
+          <div className="panel-head">
+            <h2>Strategy</h2>
+            <div className="legend" aria-label="Stint colors">
+              {(Object.keys(STINT_LABEL) as Stint['start'][]).map((k) => (
+                <span key={k}>
+                  <i style={{ background: STINT_COLOR[k] }} />
+                  {STINT_LABEL[k]}
+                </span>
               ))}
-            </tbody>
-          </table>
-        </div>
-        <ul className="dash-notes">
-          <li>Numbers on the bars are laps in the stint.</li>
-          {data.notes.map((n) => (
-            <li key={n}>{n}</li>
-          ))}
-        </ul>
-      </section>
+            </div>
+          </div>
+          <div className="table-scroll strategy-scroll">
+            {now && <div className="stint-now" style={{ left: now.left, top: now.top, height: now.height }} title={`Lap ${data.atLap}: now`} />}
+            <table ref={tableRef} className="dash-table tower strategy-table">
+              <thead>
+                <tr>
+                  <th className="shrink tower-pos">Pos</th>
+                  <th className="shrink">Car</th>
+                  <th className="left fit">Driver</th>
+                  <th className="left stint-head">
+                    Stints · lap {data.atLap} of {data.totalLaps}
+                  </th>
+                  <th className="shrink">Stops</th>
+                  <th className="shrink" title="Total time on pit road">Lane</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.rows.map((r) => (
+                  <tr key={r.carNumber} className={rowClass(r)}>
+                    <td className="num tower-pos">{r.position}</td>
+                    <CarCell who={r} />
+                    <NameCell who={r} />
+                    <td className="stint-cell">
+                      <StintBar stints={r.stints} totalLaps={data.totalLaps} stageEnds={data.stageEnds} />
+                    </td>
+                    <td className="num">{r.stops}</td>
+                    <td className="num">{r.laneTotal}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ul className="dash-notes">
+            <li>Numbers on the bars are laps in the stint.</li>
+            {data.notes.map((n) => (
+              <li key={n}>{n}</li>
+            ))}
+          </ul>
+        </section>
+      </div>
     </div>
   );
 }

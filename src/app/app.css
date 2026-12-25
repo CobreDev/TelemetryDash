@@ -271,6 +271,10 @@ button { font: inherit; color: inherit; }
 .scroll-y { max-height: 440px; overflow-y: auto; }
 .scroll-y.is-short { max-height: 260px; }
 .scroll-y.is-tall { max-height: 520px; }
+.caution-cars { display: grid; gap: 18px 32px; }
+.caution-cars > div { min-width: 0; }
+.dash-table td.caution-why { min-width: 170px; white-space: normal; }
+.caution-cars h3 { margin: 0 0 6px; font-size: 15px; font-weight: 700; }
 .scroll-y thead th { position: sticky; top: 0; z-index: 1; background: var(--bg); }
 .table-scroll { overflow-x: auto; }
 
@@ -447,7 +451,7 @@ button { font: inherit; color: inherit; }
 
 /* Hairline ToggleChips above a chart, doubling as its legend. */
 .compare-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 14px; }
-.compare-picker select { height: 30px; padding: 0 9px; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border); border-radius: 6px; font-size: 13px; }
+.compare-picker select, .caution-picker select { height: 30px; padding: 0 9px; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border); border-radius: 6px; font-size: 13px; }
 .compare-table { margin-top: 14px; }
 .chip-driver, .legend-chip {
   display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px; border: 1px solid var(--border);

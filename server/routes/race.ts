@@ -1,6 +1,7 @@
 // Views of a race (live or finished): header and pace, running order, Chase,
 // the data tabs, race control and penalties, and the season's Chase.
 import type { Hono } from 'hono';
+import { buildCautionsView } from '../../src/cards/cautions.model';
 import { buildChaseView } from '../../src/cards/chase.model';
 import { buildChaseSeasonView } from '../../src/cards/chaseSeason.model';
 import { buildOverviewView, buildPracticeView } from '../../src/cards/overview.model';
@@ -119,6 +120,28 @@ export function raceRoutes(api: Hono) {
           totalLaps: raceLength(b),
           stageEnds: stageEndsOf(b),
           order: orderOf(b),
+        }),
+      );
+    }),
+  );
+
+  /** Who each caution helped and caught out, newest first. Races only. */
+  api.get(
+    '/series/:id/cautions',
+    withBundle((c, profile, b) => {
+      if (isLive(b) && !b.isRace) return c.json({ error: 'not a race' }, 404);
+      return c.json(
+        buildCautionsView({
+          profile,
+          lapTimes: b.lapTimes,
+          pits: b.pits,
+          atLap: b.atLap,
+          totalLaps: raceLength(b),
+          stageEnds: stageEndsOf(b),
+          order: orderOf(b),
+          live: isLive(b),
+          notes: b.lapNotes,
+          currentFlag: isLive(b) ? b.currentFlag : undefined,
         }),
       );
     }),

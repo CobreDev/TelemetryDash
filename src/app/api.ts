@@ -1,4 +1,5 @@
 import type { CalendarView } from '../data/calendar';
+import type { CautionsView } from '../cards/cautions.model';
 import type { RankingsView } from '../cards/rankings.model';
 import type { ChaseView } from '../cards/chase.model';
 import type { OverviewView } from '../cards/overview.model';
@@ -101,6 +102,7 @@ export const api = {
   penalties: seriesGet<PenaltiesView>('/penalties'),
   chaseSeason: seriesGet<ChaseSeasonView>('/chase/season'),
   pitRoad: seriesGet<PitRoadView>('/pit-road'),
+  cautions: seriesGet<CautionsView>('/cautions'),
   strategy: seriesGet<StrategyView>('/strategy'),
   fuel: seriesGet<FuelView>('/fuel'),
   topSpeed: seriesGet<TopSpeedView>('/top-speed'),

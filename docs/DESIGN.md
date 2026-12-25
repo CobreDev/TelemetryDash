@@ -225,7 +225,7 @@ contents line up with the centered page under it.
 | --- | --- |
 | **Pace** | Pace rankings for the full field (excluded cars unranked at the bottom), and **Fastest driver**: each car's best lap, its average mph and the lap it ran it. |
 | **Pit road** | **Latest stops** (every stop, newest first: lap with green/caution dot, service with its stint color, box, lane, ±) beside **Live pit stops** (cars on pit road now: position now, on entry, ±, most gained first), then four-tire and two-tire crew averages. |
-| **Strategy** | One stint bar per car in running order, colored by the stop that started it, with stage notches and one red line down the column at the current lap, and the laps in each stint on its bar. Stops and total lane time. |
+| **Strategy** | **Who benefits from this caution** once there's been one (the latest, with earlier ones to pick; see [Cautions](#cautions)), then one stint bar per car in running order, colored by the stop that started it, with stage notches and one red line down the column at the current lap, and the laps in each stint on its bar. Stops and total lane time. |
 | **Fuel** | Est. fuel gauge, laps left, and whether each car reaches the finish or stage end, or is short. |
 | **Compare** | Lap times for up to six drivers (top three by default), last 20, last 50 or all laps, and a summary table. Green-flag laps only; cautions shaded; faster plots lower. |
 | **Rankings** | **Restart rankings** (average positions gained per restart) and **Pit crew rankings** (every car on four-tire box time), for the race on screen. See [Restart and pit crew rankings](#restart-and-pit-crew-rankings). |
@@ -368,6 +368,48 @@ and safety violations. Every car named before the infraction counts ("#42, #66 a
 speeding"); mentions of one already served are skipped. The punishment is the note's when it
 gives one; otherwise it's the standard: pass-through under green, tail of the field under
 caution.
+
+## Cautions
+
+"Who benefits from this caution": the cars each caution helped and caught out, live or finished.
+A car is listed only for a reason below; with none, the card says no car clearly gained or lost.
+Each caution uses only what was known by its restart, so earlier ones never change.
+
+- **Before / Restart:** running position at the end of the last lap before the caution, and at the
+  end of the last pace lap. While the caution is out it's **Now**, NASCAR's live position. **±** is
+  the difference.
+- **Tires:** what was changed under this caution, else laps since any tire was last changed.
+- **Laps down:** worked out from summed lap times against the car NASCAR has first. They drift by a
+  second or two, so a car within a tenth of a lap of the line isn't called either way.
+- **Stops:** the counts are of cars on the lead lap before the caution.
+
+Helped:
+
+- **Free pass, wave-around:** only as NASCAR's race notes name them. One the notes say won't be
+  awarded isn't listed. The notes don't always list every car.
+- **Back on the lead lap:** a lap or more down before the caution, on the lead lap at the restart,
+  and not in the notes. How it got the lap back isn't known, so it isn't called a wave-around.
+- **Stopped under green, so no need to pit:** green-flag stops were under way (at least a quarter of
+  the running cars had stopped since the last restart, and a quarter hadn't), this one had stopped,
+  was still on the lead lap, didn't pit again and lost no positions.
+- **Hadn't made its green-flag stop yet:** stops were under way and had put at least half of those
+  who stopped a lap down, while this lead-lap car could stop under caution instead.
+- **Stayed out, passing N that pitted:** a lead-lap car that didn't pit and gained positions. N is
+  the cars that were ahead before, pitted under the caution, and are now behind.
+
+Caught out:
+
+- **Put N laps down by its stop:** on the lead lap before its green-flag stop, a lap or more down
+  within three laps of it, and the leader hadn't stopped yet. If it then gets the lap back it's
+  listed under Helped, with both reasons.
+- **Still had to pit:** it hadn't stopped under green, pitted under the caution, and N cars that had
+  already stopped got by. This is the usual result on a road course, where a stop costs no lap.
+
+- **Est. fuel** (estimate): shown when a full tank, as estimated on the Fuel tab, covers the laps left.
+- **Left out:** drive-throughs, repairs and other long stops don't count as stops made. Cars named
+  in the caution's own note aren't credited for where they were in the stops.
+- **Red flags:** NASCAR publishes no usable lap time for the lap a red flag stops, so from then on
+  laps down are unknown and only the notes' free passes and wave-arounds are listed.
 
 ## Restart and pit crew rankings
 
