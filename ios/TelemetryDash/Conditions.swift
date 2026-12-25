@@ -163,10 +163,9 @@ extension RaceServer {
         var next = held
         var failure: Error?
         let path = "series/\(series.rawValue)/"
-        // The server also says this when it can't reach NASCAR, so a copy still to come is kept.
-        func betweenWeekends(_ data: Data) -> Bool {
-            String(decoding: data, as: UTF8.self).contains("no upcoming")
-        }
+        // An older server's 404 has no code and may only mean it lost NASCAR, so a copy still
+        // to come is kept. A server that says why is believed.
+        func unsure(_ data: Data) -> Bool { refusal(data)?.code == nil }
         do {
             let (data, status) = try await get(path + "weather")
             if status == 200, let report = try? JSONDecoder().decode(WeatherReport.self, from: data) {
@@ -174,7 +173,7 @@ extension RaceServer {
                 next.weatherChecked = .now
                 next.weatherFailed = false
             } else if status == 404 {
-                if betweenWeekends(data), let asOf = held.weatherAsOf, asOf.timeIntervalSinceNow > -2 * 86_400 {
+                if unsure(data), let asOf = held.weatherAsOf, asOf.timeIntervalSinceNow > -2 * 86_400 {
                     next.weatherFailed = true
                 } else {
                     next.weather = nil
@@ -198,7 +197,7 @@ extension RaceServer {
                 let ahead = held.watch?.events.contains { event in
                     event.sessions.contains { $0.isAhead(of: .now) }
                 } == true
-                if betweenWeekends(data), ahead {
+                if unsure(data), ahead {
                     next.watchFailed = true
                 } else {
                     next.watch = nil

@@ -122,6 +122,14 @@ struct ConditionsTests {
         #expect(next.weather != nil && next.watch != nil && next.weatherFailed && next.watchFailed)
     }
 
+    @Test func aServerThatSaysThereIsNoRaceIsBelieved() async {
+        let held = await RaceServer.conditions(.cup, after: TrackConditions(), get: answers).conditions
+        let next = await RaceServer.conditions(.cup, after: held) { _ in
+            (Data(#"{"error":"no upcoming race on the schedule","code":"no-race"}"#.utf8), 404)
+        }.conditions
+        #expect(next.weather == nil && next.watch == nil && !next.weatherFailed && !next.watchFailed)
+    }
+
     @Test func aWeekendWithNoStartTimeYetIsKeptUntilItsDayIsOver() async {
         func held(date: String) async -> TrackConditions {
             let timeTBA = watchJSON.replacingOccurrences(of: #""startsAt":4102444800000,"date":null"#,

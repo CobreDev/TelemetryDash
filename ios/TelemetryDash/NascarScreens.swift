@@ -48,7 +48,7 @@ struct NascarScheduleScreen: View {
     /// No schedule: between seasons, or the server couldn't be read.
     @ViewBuilder private func empty(_ problem: String, mode: RacePaneLayout.Mode,
                                     select: @escaping (String) -> Void) -> some View {
-        let offSeason = problem.hasPrefix("No upcoming race")
+        let offSeason = problem == RaceServer.noRace
         EmptyPanel(title: offSeason ? "No upcoming race" : "No schedule", symbol: "calendar",
                    message: offSeason ? nil : problem)
         if offSeason {

@@ -236,8 +236,10 @@ struct NascarWeekend: Codable {
     var checked: Date?
     var chaseChecked: Date?
 
-    /// The last read failed. Between seasons "no upcoming race" is an answer, not a failure.
-    var unreachable: Bool { problem.map { !$0.hasPrefix("No upcoming race") } ?? false }
+    /// Between seasons "no upcoming race" is an answer, not a failure.
+    var answeredNoRace: Bool { problem == RaceServer.noRace || problem == RaceServer.noRaceListed }
+    /// The last read failed.
+    var unreachable: Bool { problem != nil && !answeredNoRace }
 
     /// A kept copy of a live session is no longer live.
     func qualifyingLabel(at now: Date = .now) -> String? {

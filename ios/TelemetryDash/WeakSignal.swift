@@ -9,6 +9,17 @@ typealias RaceGet = (String) async throws -> (Data, Int)
 extension RaceServer {
     /// Why there is no schedule between seasons; screens say this once, as their title.
     static let noRace = "No upcoming race."
+    /// The same answer from an older server while a kept race is still to come.
+    static let noRaceListed = "No upcoming race listed."
+
+    /// An error the server itself worded. Older servers send no code, and then a 404 about a
+    /// race may only mean they couldn't reach NASCAR.
+    struct Refusal: Decodable {
+        let error: String
+        let code: String?
+    }
+
+    static func refusal(_ data: Data) -> Refusal? { try? JSONDecoder().decode(Refusal.self, from: data) }
 
     /// Reads one NASCAR weekend over what is already held. Whatever fails keeps its earlier
     /// value and age, and is returned so Save weekend can refuse a partial copy.
@@ -46,10 +57,11 @@ extension RaceServer {
                 next.schedule = schedule
                 next.checked = .now
                 next.problem = nil
-            } else if status == 404, String(decoding: data, as: UTF8.self).contains("no upcoming race") {
-                // The server also answers this when it can't reach NASCAR, so a race still to come is kept.
-                if next.schedule?.sessions.contains(where: { !$0.done && !$0.cancelled && $0.date > .now }) == true {
-                    next.problem = "No upcoming race listed."
+            } else if status == 404, let refusal = refusal(data), refusal.code == nil || refusal.code == "no-race" {
+                // Without a code the server may only have lost NASCAR, so a race still to come is kept.
+                if refusal.code == nil,
+                   next.schedule?.sessions.contains(where: { !$0.done && !$0.cancelled && $0.date > .now }) == true {
+                    next.problem = noRaceListed
                 } else {
                     next.schedule = nil
                     next.qualifying = nil

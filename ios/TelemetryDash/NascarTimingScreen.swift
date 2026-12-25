@@ -83,7 +83,7 @@ struct NascarTimingScreen: View {
         let weekend = store.nascar[store.series]
         if let schedule = weekend?.schedule, let start = schedule.nextStart() {
             NextRacePanel(race: schedule.raceName, start: start)
-        } else if weekend?.schedule == nil, weekend?.problem?.hasPrefix("No upcoming race") == true {
+        } else if weekend?.schedule == nil, weekend?.answeredNoRace == true {
             NoteLine("No upcoming race")
         }
     }
