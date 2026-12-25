@@ -8,6 +8,7 @@ import type { ImsaEntry, ImsaGuide, ImsaLive, ImsaLiveCar, ImsaRecordedRace, Ims
 import { weathertech } from '../series/profiles';
 import { themeVars } from '../tokens/tokens';
 import { api, calendarFile } from './api';
+import { BattlesCard } from './BattlesCard';
 import { useImsaCatchUp } from './CatchUp';
 import { CarPicture, guideFor, guideLink, pictureGuide, useImsaGuides } from './ImsaGuides';
 import { CarStatus, ClassBattle, Stints, trackClock, type HistorySession } from './ImsaStints';
@@ -186,6 +187,7 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
               <ImsaTimingStatus data={liveBoard} age={live.age} state={live.state}
                 title={liveEvent?.name ?? (liveBoard.event || 'WeatherTech timing')} track={liveEvent?.track} />
               <ClassFilters value={classFilter} onChange={setClassFilter} />
+              <BattlesCard seriesId="weathertech" classId={classFilter} />
               <ImsaLiveBoard data={liveBoard} classFilter={classFilter}
                 onOpen={(number) => openCar({ number, source: 'live', eventId: liveEvent?.id })} />
             </> : <>

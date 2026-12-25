@@ -1,3 +1,4 @@
+import type { BattlesView } from '../data/battles';
 import type { CalendarView } from '../data/calendar';
 import type { FlagHistory } from '../data/catchUp';
 import type { CautionsView } from '../cards/cautions.model';
@@ -84,6 +85,7 @@ export const api = {
   imsaWeekend: () => get<ImsaWeekend>('/series/weathertech/weekend'),
   imsaSnapshot: (id: string) => get<ImsaSnapshot>(`/series/weathertech/timing/${encodeURIComponent(id)}`),
   imsaCarReport: (number: string) => get<ImsaCarReport>(`/series/weathertech/race-report/${encodeURIComponent(number)}`),
+  battles: () => get<BattlesView>('/battles'),
   series: () => get<SeriesProfile[]>('/series'),
   /** One series' season, or every series' for 'all'. */
   calendar: (series: string) => get<CalendarView>(`/calendar${series === 'all' ? '' : `?series=${series}`}`),

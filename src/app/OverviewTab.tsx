@@ -1,4 +1,5 @@
 import { api, isNoLive } from './api';
+import { BattlesCard } from './BattlesCard';
 import { CarNumber } from './CarNumber';
 import { ChaseCard, ChaseStandingsCard } from './ChaseCard';
 import { PenaltiesCard } from './PenaltiesCard';
@@ -158,6 +159,7 @@ export function OverviewTab({ seriesId, showNextRace, final }: { seriesId: strin
       </div>
       {/* Right column, the same 420px as off-week: race control above the Chase standings. */}
       <div className="overview-side">
+        {!practice && <BattlesCard seriesId={seriesId} />}
         {!practice && <RaceControlCard seriesId={seriesId} />}
         {!practice && <PenaltiesCard seriesId={seriesId} />}
         <ChaseCard seriesId={seriesId} />

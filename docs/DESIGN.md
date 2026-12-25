@@ -293,6 +293,22 @@ is how long ago the older of the two was seen.
   With no timing there's no card.
 - **Practice and qualifying:** positions in the best-lap order only.
 
+## Battle finder
+
+The closest fights on track now, on the NASCAR Overview (above Race control) and IMSA's Timing view
+(above the table, following the class filter). `GET /battles` gives both sports' boards. Races only,
+and hidden when there's none.
+
+- **Gap:** seconds between two cars running one place apart. NASCAR: the difference of NASCAR's two
+  gaps to the leader, both cars on the lead lap. IMSA: the feed's gap to the car ahead in class.
+  Never worked out from lap times.
+- **Listed:** 1.0 s or less, closest first: up to 5 in NASCAR, 2 per class in IMSA. Cars in the
+  pits, out or laps apart are left out.
+- **Under green (and white) only:** a caution's bunched field isn't a fight.
+- **Out of date:** nothing is listed if NASCAR hasn't answered for 30 s or its feed hasn't changed
+  for 2 minutes, or IMSA's timing or flag is over 60 s old. The web card disappears if the server
+  can't be reached.
+
 ## Big-screen mode (web)
 
 One screen for a TV or iPad across the room: no scrolling and no tabs, dark in both themes like
