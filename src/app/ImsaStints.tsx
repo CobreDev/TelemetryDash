@@ -112,7 +112,6 @@ export function Stints({ car, stale = false, session, zone = 'America/New_York' 
   return <section aria-label="Pit stops and stints">
     <h2>Stints</h2>
     <dl className="imsa-figures">
-      <div><dt>Pit stops</dt><dd>{pit.stops}</dd></div>
       <div><dt>This stint</dt><dd>{pit.stint.text}</dd></div>
       <div><dt>In car</dt><dd>{pit.inCar ? `${pit.inCar.text}${pit.inCar.driver ? ` · ${pit.inCar.driver}` : ''}` : 'Not confirmed'}</dd></div>
       <div><dt>Driver changes seen</dt><dd>{pit.driverChangesComplete ? pit.driverChanges : pit.driverChanges ? `At least ${pit.driverChanges}` : 'Not known'}</dd></div>

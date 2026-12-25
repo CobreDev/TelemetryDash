@@ -6,7 +6,7 @@ import { buildQualifyingView, entriesFromLive, entriesFromRun, runHasTimes } fro
 import { buildResultsView, buildScheduleView } from '../../src/cards/weekend.model';
 import { tvNetwork } from '../../src/data/nascar/networks';
 import { trackLocation } from '../../src/data/nascar/tracks';
-import { homeSeries } from '../../src/data/nascar/weekend';
+import { etDateKey, homeSeries } from '../../src/data/nascar/weekend';
 import { getProfile, raceIsOver, seriesOf } from '../bundle';
 import { liveBundle, liveStatus } from '../sources/nascarLive';
 import { carBadge, lastRaceResults, nextRace, nextStarts, trackInfo, weekendRuns } from '../sources/nascarReplay';
@@ -20,16 +20,11 @@ export function weekendRoutes(api: Hono) {
     return c.json(homeSeries({ now: Date.now(), liveSeriesId, nextStarts: starts }));
   });
 
-  /**
-   * The series' next race, for the web header and countdown when nothing is live. Once this
-   * season is over it's next season's first race, if NASCAR has published it.
-   */
+  /** The series' next race, for the web header and countdown when nothing is live. */
   api.get('/series/:id/upcoming', async (c) => {
     const s = seriesOf(c);
     if (!s) return c.json({ error: 'unknown series' }, 404);
-    const now = new Date();
-    const race = await nextRace(s.feedSeries, now, raceIsOver).catch(() => undefined)
-      ?? await nextRace(s.feedSeries, now, raceIsOver, now.getFullYear() + 1).catch(() => undefined);
+    const race = await nextRace(s.feedSeries, new Date(), raceIsOver).catch(() => undefined);
     if (!race) return c.json({ error: 'no upcoming race on the schedule' }, 404);
     const track = await trackInfo(race.track_id);
     const stageLaps = [race.stage_1_laps, race.stage_2_laps, race.stage_3_laps, race.stage_4_laps].filter((n): n is number => !!n && n > 0);
@@ -65,9 +60,14 @@ export function weekendRoutes(api: Hono) {
     if (!race) return c.json({ error: 'no upcoming race on the schedule' }, 404);
     const runs = await weekendRuns(s.feedSeries, race).catch(() => undefined);
     const view = buildScheduleView(s.profile.id, race, Date.now(), runs);
-    const sessions = view.sessions.map(({ name, kind, startsAt, watch }) => ({
-      name, kind, startsAt, date: null, watch, platforms: kind === 'race' && view.tv ? [view.tv.name] : [],
-    }));
+    // Midnight is NASCAR's placeholder for no start time: give the date alone.
+    const sessions = view.sessions.map(({ name, kind, startsAt, time, watch }) => {
+      const tba = time === '12:00 AM ET';
+      return {
+        name, kind, startsAt: tba ? null : startsAt, date: tba ? etDateKey(startsAt) : null,
+        watch, platforms: kind === 'race' && view.tv ? [view.tv.name] : [],
+      };
+    });
     return c.json({
       seriesId: s.profile.id,
       source: { label: 'NASCAR TV schedule', url: 'https://www.nascar.com/tv-schedule/' },
