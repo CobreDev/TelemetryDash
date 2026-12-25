@@ -408,9 +408,11 @@ final class RaceStore {
         let id = "nascar/\(series.rawValue)"
         downloading = (id, 0)
         nascarSaveProblem[series] = nil
+        let awake = SaveAwake()
+        defer { awake.end() }
         do {
             let copy = try await NascarSaved.save(series, from: server, after: nascar[series] ?? NascarWeekend(),
-                                                  get: { try await server.fetch($0) },
+                                                  get: { try await server.persistentFetch($0) },
                                                   progress: { downloading = (id, $0) })
             if server == self.server {
                 nascar[series] = copy.weekend
@@ -421,7 +423,7 @@ final class RaceStore {
                 }
             }
         } catch {
-            if server == self.server { nascarSaveProblem[series] = "Save stopped. Earlier copy kept." }
+            if server == self.server { nascarSaveProblem[series] = stopped(earlier: savedNascar(series) != nil) }
         }
         downloading = nil
         savedRevision += 1
@@ -438,6 +440,7 @@ final class RaceStore {
         for name in ["saved.json", "badges"] {
             try? FileManager.default.removeItem(at: server.nascarFile(series, name))
         }
+        try? FileManager.default.removeItem(at: NascarSaved.partial(series, in: server.folder()))
         savedRevision += 1
     }
 
@@ -463,19 +466,27 @@ final class RaceStore {
         downloadProblem = nil
         // Taken now: the server in Settings can change while this runs.
         let key = savedKey(weekend)
+        let awake = SaveAwake()
+        defer { awake.end() }
         do {
-            guard await refresh() else { throw URLError(.cannotConnectToHost) }
-            guard await loadConditions(.imsa) else { throw URLError(.networkConnectionLost) }
+            try await Retry.run { guard await refresh() else { throw URLError(.cannotConnectToHost) } }
+            try await Retry.run { guard await loadConditions(.imsa) else { throw URLError(.networkConnectionLost) } }
             await pollLive()
-            if try await GuideDownload.save(for: weekend.id, from: server, progress: { [weak self] value in
-                self?.downloading = (weekend.id, value)
-            }) == nil {
+            if try await GuideDownload.save(
+                for: weekend.id, from: server,
+                get: { try await server.persistentFetch($0) },
+                download: { try await server.persistentDownload($0, to: $1, progress: $2) },
+                progress: { [weak self] value in
+                    // Reports can arrive late and out of order.
+                    guard let self, let held = downloading, held.weekend == weekend.id else { return }
+                    downloading = (weekend.id, max(held.progress, value))
+                }) == nil {
                 if server == self.server { downloadProblem = "No spotter guide to save yet." }
             } else {
                 defaults.set(true, forKey: key)
             }
         } catch {
-            if server == self.server { downloadProblem = "Save stopped. Earlier copy kept." }
+            if server == self.server { downloadProblem = stopped(earlier: saved(weekend) != nil) }
         }
         downloading = nil
         GuideAssets.clearCache()
@@ -486,6 +497,10 @@ final class RaceStore {
     /// The web's rule: old after a minute without a change. A final result doesn't get old.
     func isStale(_ session: LiveFeed.Session, at now: Date) -> Bool {
         !session.isFinished && (liveKept || now.timeIntervalSince(session.updated) > 60)
+    }
+
+    private func stopped(earlier: Bool) -> String {
+        earlier ? "Save stopped. Earlier copy kept." : "Save stopped. Try again to finish it."
     }
 
     /// The saved copy this weekend uses, if it was saved.
@@ -502,6 +517,9 @@ final class RaceStore {
             // The 2026 pictures stay while a saved weekend has no guide of its own.
             let shared = kept.contains {
                 $0.id == "daytona-2026" || GuideDownload.saved($0.id, in: folder) == nil
+            }
+            for id in [weekend.id, "daytona-2026"] {
+                try? FileManager.default.removeItem(at: GuideDownload.staging(id, in: folder))
             }
             for id in [weekend.id, "daytona-2026"] where id != "daytona-2026" || !shared {
                 try? FileManager.default.removeItem(at: folder.appending(path: "guides/\(id)"))

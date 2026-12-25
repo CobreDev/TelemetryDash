@@ -319,8 +319,8 @@ struct RaceServer: Equatable {
 
     /// A weak signal can trickle for minutes, so each request also has a total limit.
     private static let quick = session(limit: 30)
-    /// The guide PDF and its pictures need longer.
-    private static let downloads = session(limit: 300)
+    /// What a save reads can take as long as it keeps arriving.
+    private static let downloads = URLSession(configuration: .default)
 
     private static func session(limit: TimeInterval) -> URLSession {
         let configuration = URLSessionConfiguration.default
@@ -330,7 +330,7 @@ struct RaceServer: Equatable {
 
     func fetch(_ path: String, download: Bool = false) async throws -> (Data, Int) {
         var request = URLRequest(url: base.appending(path: "api/v1/" + path))
-        request.timeoutInterval = 15
+        request.timeoutInterval = download ? 60 : 15
         request.cachePolicy = .reloadIgnoringLocalCacheData
         let (data, response) = try await (download ? Self.downloads : Self.quick).data(for: request)
         return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
@@ -392,40 +392,71 @@ enum GuideDownload {
         return (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(SavedGuide.self, from: $0) }
     }
 
+    /// What the files in a half-finished download belong to.
+    private struct Pending: Codable, Equatable {
+        let id, label: String
+        let names: [String]
+    }
+
+    /// Half a download is picked up again for this long.
+    private static let resumable: TimeInterval = 24 * 3600
+
+    static func staging(_ event: String, in folder: URL) -> URL {
+        folder.appending(path: "guides/.staging-\(event)", directoryHint: .isDirectory)
+    }
+
     /// Downloads the weekend's guide, or the 2026 one it borrows art from, then swaps it in whole,
-    /// so a dropped signal leaves the previous copy usable.
+    /// so a dropped signal leaves the previous copy usable. Finished files wait for the next try.
     static func save(for weekendID: String, from server: RaceServer,
-                     progress: @MainActor (Double) -> Void) async throws -> String? {
-        let guides = try JSONDecoder().decode([Guide].self, from: await server.data("guides"))
+                     in root: URL = URL.applicationSupportDirectory, get: RaceGet, download: RaceDownload,
+                     progress: @escaping @MainActor (Double) -> Void) async throws -> String? {
+        let path = "series/\(Series.imsa.rawValue)/guides"
+        let (listing, status) = try await get(path)
+        guard status == 200 else { throw URLError(.badServerResponse) }
+        let guides = try JSONDecoder().decode([Guide].self, from: listing)
         guard let guide = guides.first(where: { $0.event == weekendID })
             ?? guides.first(where: { $0.event == "daytona-2026" }),
             isSafeGuide(guide) else { return nil }
         let files = FileManager.default
-        var folder = server.folder()
+        var folder = server.folder(in: root)
         try files.createDirectory(at: folder.appending(path: "guides"), withIntermediateDirectories: true)
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try folder.setResourceValues(values)
 
-        let staging = folder.appending(path: "guides/.staging-\(guide.event)", directoryHint: .isDirectory)
-        try? files.removeItem(at: staging)
-        try files.createDirectory(at: staging.appending(path: "cars"), withIntermediateDirectories: true)
-        defer { try? files.removeItem(at: staging) }
-
         let cars = guide.cars.filter(RaceServer.isSafeNumber)
         var names = cars.map { "cars/\($0).jpg" }
         if guide.pdf { names.append("guide.pdf") }
+
+        let staging = staging(guide.event, in: folder)
+        let pending = Pending(id: guide.id, label: guide.label, names: names)
+        let note = staging.appending(path: "pending.json")
+        let noted = (try? Data(contentsOf: note)).flatMap { try? JSONDecoder().decode(Pending.self, from: $0) }
+        let started = try? note.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+        // Another guide, or one begun long ago, starts over.
+        if noted != pending || Date.now.timeIntervalSince(started ?? .distantPast) > resumable {
+            try? files.removeItem(at: staging)
+            try files.createDirectory(at: staging.appending(path: "cars"), withIntermediateDirectories: true)
+            try JSONEncoder().encode(pending).write(to: note)
+        }
+
         var bytes = 0
+        let count = Double(names.count)
         for (index, name) in names.enumerated() {
-            let data = try await server.data("guides/\(guide.id)/\(name)", download: true)
-            try data.write(to: staging.appending(path: name))
-            bytes += data.count
+            let file = staging.appending(path: name)
+            if !files.fileExists(atPath: file.path) {
+                try await download("\(path)/\(guide.id)/\(name)", file) { part in
+                    Task { @MainActor in progress((Double(index) + part) / count) }
+                }
+            }
+            bytes += ResumingDownload.size(file)
             progress(Double(index + 1) / Double(names.count))
         }
         let entries = (guide.entries ?? []).compactMap(\.value)
         try JSONEncoder().encode(entries).write(to: staging.appending(path: "entries.json"))
         let info = SavedGuide(label: guide.label, savedAt: .now, pictures: cars.count, hasPDF: guide.pdf, bytes: bytes)
         try JSONEncoder().encode(info).write(to: staging.appending(path: "info.json"))
+        try files.removeItem(at: note)
 
         // Filed under the event it covers, which is what the app looks up.
         let destination = folder.appending(path: "guides/\(guide.event)", directoryHint: .isDirectory)

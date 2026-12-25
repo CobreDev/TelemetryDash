@@ -136,6 +136,10 @@ struct NascarSaved: Codable {
             + ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file) + "."
     }
 
+    static func partial(_ series: Series, in folder: URL) -> URL {
+        folder.appending(path: "nascar/.partial-\(series.rawValue)", directoryHint: .isDirectory)
+    }
+
     /// Fetches everything the NASCAR screens show into a staging folder, then swaps it in.
     static func save(_ series: Series, from server: RaceServer, after held: NascarWeekend,
                      in root: URL = URL.applicationSupportDirectory, get: RaceGet,
@@ -156,27 +160,40 @@ struct NascarSaved: Codable {
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try folder.setResourceValues(values)
-        try? files.removeItem(at: staging)
-        defer { try? files.removeItem(at: staging) }
-        // Starting from the previous copy keeps art the server can't supply today.
-        if files.fileExists(atPath: destination.path) { try files.copyItem(at: destination, to: staging) }
-        let badges = staging.appending(path: "badges", directoryHint: .isDirectory)
-        try files.createDirectory(at: badges, withIntermediateDirectories: true)
+        // Pictures that arrived wait here, so a lost signal doesn't ask for them again.
+        let partial = partial(series, in: folder)
+        let begun = try? partial.resourceValues(forKeys: [.creationDateKey]).creationDate
+        if let begun, Date.now.timeIntervalSince(begun) > 24 * 3600 { try? files.removeItem(at: partial) }
+        try files.createDirectory(at: partial, withIntermediateDirectories: true)
 
         var drivers: [String] = timing.order?.rows.map(\.carNumber) ?? timing.results?.rows.map(\.carNumber) ?? []
         drivers += weekend.qualifying?.rows.map(\.carNumber) ?? []
         drivers += weekend.chase?.rows.map(\.carNumber) ?? []
         let numbers = Set(drivers.filter(RaceServer.isSafeNumber)).sorted()
         for (index, number) in numbers.enumerated() {
-            let (data, status) = try await get("series/\(series.rawValue)/car-badges/\(number).png")
-            if status == 200, UIImage(data: data) != nil {
-                try data.write(to: badges.appending(path: "\(number).png"), options: .atomic)
-            } else if status != 404 {
-                throw URLError(.badServerResponse)
+            let file = partial.appending(path: "\(number).png")
+            if !files.fileExists(atPath: file.path) {
+                let (data, status) = try await get("series/\(series.rawValue)/car-badges/\(number).png")
+                if status == 200, UIImage(data: data) != nil {
+                    try data.write(to: file, options: .atomic)
+                } else if status != 404 {
+                    throw URLError(.badServerResponse)
+                }
             }
             progress(Double(index + 1) / Double(numbers.count))
         }
 
+        try? files.removeItem(at: staging)
+        defer { try? files.removeItem(at: staging) }
+        // Starting from the previous copy keeps art the server can't supply today.
+        if files.fileExists(atPath: destination.path) { try files.copyItem(at: destination, to: staging) }
+        let badges = staging.appending(path: "badges", directoryHint: .isDirectory)
+        try files.createDirectory(at: badges, withIntermediateDirectories: true)
+        for file in try files.contentsOfDirectory(at: partial, includingPropertiesForKeys: nil) {
+            let target = badges.appending(path: file.lastPathComponent)
+            try? files.removeItem(at: target)
+            try files.copyItem(at: file, to: target)
+        }
         try JSONEncoder().encode(weekend).write(to: staging.appending(path: "weekend.json"))
         try JSONEncoder().encode(timing).write(to: staging.appending(path: "timing.json"))
         let art = try files.contentsOfDirectory(at: badges, includingPropertiesForKeys: [.fileSizeKey])
@@ -190,6 +207,7 @@ struct NascarSaved: Codable {
                                weather: conditions.weather != nil, watch: conditions.watch != nil)
         try JSONEncoder().encode(info).write(to: staging.appending(path: "saved.json"))
         try RaceServer.install(staging, at: destination)
+        try? files.removeItem(at: partial)
         server.keep(conditions, series, in: root)
         return (weekend, timing, conditions)
     }
