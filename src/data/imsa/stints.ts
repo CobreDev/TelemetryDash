@@ -81,8 +81,11 @@ interface Car {
   candidate: { name: string; at: number } | null;
   /** An update whose stop count differs, held until the next one agrees. */
   held: Row | null;
-  /** A counted stop waiting to see if a pit visit follows; `visit` is an earlier one it may be. */
-  owed: { at: number; base: number; watched: boolean; visit: Visit | null } | null;
+  /**
+   * A counted stop waiting to see if a pit visit follows; `visit` is an earlier one it may be, and
+   * `late` means it may be for the stop that began this stint.
+   */
+  owed: { at: number; base: number; watched: boolean; visit: Visit | null; late: boolean } | null;
   gapAt: number | null;
   /** Its last update. */
   at: number;
@@ -234,8 +237,12 @@ export function stintTracker() {
       // A blink of the flag, or a visit a while ago, may be followed by the real one.
       const clear = visit && (visit.out === null || (at - visit.out <= COUNT_LAG && (visit.in === null || visit.out - visit.in >= FLICKER)));
       if (clear) stopped(car, visit, at, base);
-      else if (!visit && !car.owed && justBegun(last, at)) recount(car, base);
-      else car.owed ??= { at, base, watched: contiguous && (car.gapAt === null || at - car.gapAt > SETTLE), visit };
+      else {
+        const late = !visit && !car.owed && justBegun(last, at);
+        // Renumbering has to wait: the car may be about to pit again.
+        if (late && (last.pending || stops + 1 <= last.number)) recount(car, base);
+        else car.owed ??= { at, base, watched: late || (contiguous && (car.gapAt === null || at - car.gapAt > SETTLE)), visit, late };
+      }
     } else if (stops > before && stops < car.stops) {
       // The feed lost its count and is counting again from lower down.
       const visit = freshVisit(car, at);
@@ -252,6 +259,7 @@ export function stintTracker() {
       else if (!owed.watched || !contiguous || at - owed.at >= COUNT_LEAD) {
         // No pit visit followed. It's the one before, an unseen stop, or a stint already recorded.
         if (owed.visit && owed.visit === car.visit) stopped(car, owed.visit, at, owed.base);
+        else if (owed.late && contiguous) recount(car, owed.base);
         else if (car.stops + 1 > car.stints.at(-1)!.number) stopped(car, null, at, owed.base, owed.watched && contiguous);
         else doubt(car.stints.at(-1)!, at);
         car.owed = null;
@@ -307,7 +315,7 @@ export function stintTracker() {
     const latest = car.visit;
     // A blank name changes nothing. In the pits, or just out and not yet counted, the name may
     // already be the next driver's.
-    if (!name || inPit || last.pending || car.owed) return;
+    if (!name || inPit || last.pending) return;
     if (latest && !latest.used && latest.out !== null && at - latest.out < COUNT_LAG) return;
     if (name === last.driver) {
       car.candidate = null;
@@ -315,7 +323,8 @@ export function stintTracker() {
     }
     if (car.candidate?.name !== name) car.candidate = { name, at };
     const since = car.candidate!.at;
-    if (at - since < NAME_HOLD) return;
+    // Until a counted stop is settled, the name may be for either stint.
+    if (car.owed || at - since < NAME_HOLD) return;
 
     const before = car.stints.at(-2);
     if (last.driver === null) {

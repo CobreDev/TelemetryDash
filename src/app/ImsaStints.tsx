@@ -76,7 +76,7 @@ export function Stints({ car, stale = false, session }: { car: ImsaLiveCar; stal
     <dl className="imsa-battle">
       <div><dt>Pit stops</dt><dd>{pit.stops}</dd></div>
       <div><dt>This stint</dt><dd>{pit.stint.text}</dd></div>
-      <div><dt>Driver in car</dt><dd>{pit.inCar ? `${pit.inCar.text}${pit.inCar.driver ? ` · ${pit.inCar.driver}` : ''}` : 'Driver not reported'}</dd></div>
+      <div><dt>Driver in car</dt><dd>{pit.inCar ? `${pit.inCar.text}${pit.inCar.driver ? ` · ${pit.inCar.driver}` : ''}` : 'Not confirmed'}</dd></div>
       <div><dt>Driver changes seen</dt><dd>{pit.driverChangesComplete ? pit.driverChanges : `At least ${pit.driverChanges}`}</dd></div>
       {pit.nextStop && <div><dt>Next stop (estimate)</dt><dd>{stale
         // A countdown from an old update would be wrong, so give the clock time.

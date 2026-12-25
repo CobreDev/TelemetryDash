@@ -187,6 +187,22 @@ describe('IMSA stints', () => {
     expect(info.stint).toMatchObject({ startSeen: false, text: '5m+' });
   });
 
+  it('keeps a stint that has just begun when the next stop is counted before the pit flag', () => {
+    const lapOne = run([[0, 0, 0, 'Ann'], [2, 1, 0, 'Ann'], [2.25, 1, 1, 'Ann'], [3.25, 1, 0, 'Ann'], [20, 1, 0, 'Ann']]);
+    expect(drivers(lapOne)).toEqual([[1, 'Ann', '2m'], [2, 'Ann', '16m']]);
+    expect(lapOne).toMatchObject({ stops: 1, missedStints: 0, stint: { since: START + 3.25 * MIN } });
+    const again = run([[0, 0, 0, 'Ann'], [40, 0, 1, 'Ann'], [41, 1, 0, 'Bo'], [42.75, 2, 0, 'Bo'], [43, 2, 1, 'Bo'], [43.75, 2, 0, 'Bo'], [55, 2, 0, 'Bo']]);
+    expect(drivers(again)).toEqual([[1, 'Ann', '40m'], [2, 'Bo', '2m'], [3, 'Bo', '11m']]);
+    expect(again).toMatchObject({ stops: 2, driverChanges: 1, driverChangesComplete: true, missedStints: 0 });
+  });
+
+  it('renumbers a stint that has just begun when no pit visit follows the count', () => {
+    // The driver's name also comes late, while the count is waiting.
+    const info = run([[0, 0, 0, 'Ann'], [40, 0, 1, 'Ann'], [41, 1, 0, 'Ann'], [42.5, 2, 0, 'Ann'], [43, 2, 0, 'Bo'], [55, 2, 0, 'Bo']]);
+    expect(drivers(info)).toEqual([[1, 'Ann', 'Not seen'], [3, 'Bo', '14m']]);
+    expect(info).toMatchObject({ stops: 2, missedStints: 1, driverChangesComplete: false });
+  });
+
   it('gives no time for a stop counted without a pit flag', () => {
     const info = run([[0, 0, 0, 'Ann'], [40, 1, 0, 'Ann'], [50, 1, 0, 'Ann']]);
     expect(info).toMatchObject({ stops: 1, stint: { startSeen: false, text: '8m+' }, nextStop: null });

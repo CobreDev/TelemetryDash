@@ -26,4 +26,8 @@ describe('IMSA car detail', () => {
     expect(old).toContain('Class battle at last update');
     expect(old).toContain('running at last update');
   });
+
+  it('does not say a driver in doubt was not reported', () => {
+    expect(page(false)).toContain('<dt>Driver in car</dt><dd>Not confirmed</dd>');
+  });
 });
