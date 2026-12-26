@@ -147,14 +147,21 @@ extension RaceStore {
     /// False when the server couldn't be read.
     @discardableResult
     func loadCard<Value: Codable>(_ path: String, as type: Value.Type, race: String?,
-                                  from endpoint: String? = nil, query: [URLQueryItem] = []) async -> Bool {
+                                  from endpoint: String? = nil, query: [URLQueryItem] = [],
+                                  lacking: (Value) -> String? = { _ in nil }) async -> Bool {
         guard let server else { return false }
         // `path` names the kept copy; `endpoint` is what to ask, when a query makes them differ.
-        let next = await RaceServer.card(path, after: card(path, as: type), race: race) {
+        let held = card(path, as: type)
+        var next = await RaceServer.card(path, after: held, race: race) {
             try await server.fetch(endpoint ?? $0, query: query)
         }
         // A screen that was left cancels its read; that isn't a lost signal.
         guard server == self.server, !Task.isCancelled else { return false }
+        // An answer that says it is missing something doesn't replace a copy that has it.
+        if let why = next.value.flatMap(lacking), let value = held.value, lacking(value) == nil {
+            next = held
+            next.problem = why
+        }
         keepCard(next, path)
         return next.problem == nil
     }

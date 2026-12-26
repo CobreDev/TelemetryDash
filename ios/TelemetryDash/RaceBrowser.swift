@@ -190,7 +190,9 @@ struct RaceBrowser<Item: Hashable, Primary: View, Detail: View>: View {
                 }
                 // Each opens its screen at once: an icon that sometimes opens a menu can't be told apart.
                 ToolbarItemGroup(placement: .primaryAction) {
-                    ForEach(Trackside.offered(for: store.sport, savedMap: store.sport == .imsa && !store.savedMaps.isEmpty,
+                    ForEach(Trackside.offered(for: store.sport, 
+                                              // The saved maps are read from disk, so only when they decide it.
+                                              savedMap: store.sport == .imsa && store.serverHasMap == false && !store.savedMaps.isEmpty,
                                               serverHasMap: store.serverHasMap)) { screen in
                         Button(screen.title, systemImage: screen.symbol) { store.trackside = screen }
                     }

@@ -21,6 +21,7 @@ struct NascarTimingScreen: View {
                                message: "Add your server in Settings to see NASCAR.")
                 } else if let problem = timing?.problem {
                     EmptyPanel(title: "No timing", symbol: "stopwatch", message: problem)
+                    dataStrip(mode: mode, select: select)
                 } else {
                     ProgressView("Loading…").frame(maxWidth: .infinity)
                 }
@@ -128,6 +129,7 @@ struct NascarTimingScreen: View {
             AgeNote(what: "Results", date: timing.asOf, failed: old, reason: timing.problem, marked: true)
                 .padding(.top, 8)
         }
+        dataStrip(mode: mode, select: select)
         VStack(spacing: 2) {
             nextRace
             LastWinner(store: store)

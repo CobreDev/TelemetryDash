@@ -164,8 +164,7 @@ struct DriverSeason: View {
                         .padding(.vertical, 8)
                         .panel(edge: RacePalette.line)
                 } else {
-                    NoteLine(answer.unavailable.contains(store.series.rawValue)
-                             ? "Season figures aren't available right now." : "No season figures for this driver.")
+                    NoteLine(unavailable(answer) ?? "No season figures for this driver.")
                 }
             } else if let problem = card.problem {
                 NoteLine("Season figures not read. \(problem)")
@@ -178,14 +177,19 @@ struct DriverSeason: View {
         }
     }
 
+    /// Says so when the server couldn't read this series, which isn't the driver having no figures.
+    private func unavailable(_ answer: FollowedAnswer) -> String? {
+        answer.unavailable.contains(store.series.rawValue) ? "Season figures aren't available right now." : nil
+    }
+
     private func load() async {
         guard !id.isEmpty else { return }
         // Season figures change about once a week, so a recent answer is enough.
         let held = store.card(path, as: FollowedAnswer.self)
-        if held.problem == nil, held.value != nil, let checked = held.checked,
+        if held.problem == nil, let value = held.value, unavailable(value) == nil, let checked = held.checked,
            Date.now.timeIntervalSince(checked) < 900 { return }
         await store.loadCard(path, as: FollowedAnswer.self, race: nil, from: "drivers/follow",
-                             query: [URLQueryItem(name: "ids", value: id)])
+                             query: [URLQueryItem(name: "ids", value: id)], lacking: unavailable)
     }
 }
 

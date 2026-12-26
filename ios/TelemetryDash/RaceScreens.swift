@@ -741,7 +741,8 @@ struct RaceTiming: View {
         let name = standing?.driver ?? car.drivers.first ?? car.team
         let pit = standing?.live?.pit
         let none = "No timing"
-        let second = standing == nil ? car.team : pit?.summary ?? car.team
+        // With no driver listed the team is already the name.
+        let second = standing == nil ? (car.drivers.isEmpty ? none : car.team) : pit?.summary ?? car.team
         let inClass = standing.flatMap { $0.position > 0 ? $0.position : nil }
         let rank = overall ? standing?.live?.position : inClass
         // A car with no timing has no place or gap, not even a dash.

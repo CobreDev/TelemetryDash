@@ -242,11 +242,10 @@ private struct ReplayPlayer: View {
             while playing, !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled, let replay else { return }
-                if let next = Replay.playStep(after: Int(step), last: replay.frames.count - 1) {
-                    step = Double(next)
-                } else {
-                    playing = false
-                }
+                let last = replay.frames.count - 1
+                if let next = Replay.playStep(after: Int(step), last: last) { step = Double(next) }
+                // Stops on reaching the end, so the button doesn't offer Pause there.
+                if Replay.playStep(after: Int(step), last: last) == nil { playing = false }
             }
         }
         .onChange(of: scenePhase) { if scenePhase != .active { playing = false } }

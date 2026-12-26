@@ -226,6 +226,7 @@ struct CalendarScreen: View {
             if let draft = event.draft() { EventEditor(draft: draft).ignoresSafeArea() }
         }
         .refreshable { await store.loadCalendar() }
+        .onChange(of: series) { notOpened = false }
         .task(id: "\(scenePhase == .active) \(store.server?.base.absoluteString ?? "")") {
             if scenePhase == .active { await store.loadCalendar() }
         }

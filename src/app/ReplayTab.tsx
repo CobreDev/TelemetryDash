@@ -79,7 +79,7 @@ function Player({ replay }: { replay: Replay }) {
   return (
     <>
       <div className="replay-scrub">
-        <p className="replay-lap" aria-live="polite">
+        <p className="replay-lap" aria-live={playing ? 'off' : 'polite'}>
           <b>Lap {frame.lap}</b>
           <span>of {replay.frames[last]!.lap}</span>
           {frame.flag !== 'none' && <span><span className={`flag-dot flag-${frame.flag}`} />{FLAG[frame.flag]}</span>}
