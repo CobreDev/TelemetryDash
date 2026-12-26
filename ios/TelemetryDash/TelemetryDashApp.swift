@@ -232,10 +232,13 @@ final class RaceStore {
     private static let activityKey = "lockScreenActivity"
     private static let followedKey = "followedDrivers"
     let defaults: UserDefaults
+    /// The address until one is saved in Settings. A saved empty one stays empty.
+    private let defaultServer: String
 
     init(defaults: UserDefaults = .standard, bundled: [RaceWeekend] = [], radioStream: URL? = nil,
-         radio: Radio? = nil) {
+         radio: Radio? = nil, defaultServer: String = "") {
         self.defaults = defaults
+        self.defaultServer = defaultServer
         self.radio = radio ?? Radio()
         series = defaults.string(forKey: Self.seriesKey).flatMap(Series.init) ?? .imsa
         nascarChoice = defaults.string(forKey: Self.choiceKey).flatMap(Series.init)
@@ -262,7 +265,7 @@ final class RaceStore {
         return Binding { self.scrolled[key] } set: { self.scrolled[key] = $0 }
     }
 
-    var serverAddress: String { defaults.string(forKey: Self.serverKey) ?? "" }
+    var serverAddress: String { defaults.string(forKey: Self.serverKey) ?? defaultServer }
     var archive: RaceWeekend? { weekends.first { $0.id == "daytona-2026" } }
 
     /// The current or next weekend that has not finished.
@@ -1023,7 +1026,8 @@ struct RaceDashboard: View {
     @Environment(\.scenePhase) private var scenePhase
 
     init(bundled: [RaceWeekend], radioStream: URL?) {
-        _store = State(initialValue: RaceStore(bundled: bundled, radioStream: radioStream))
+        _store = State(initialValue: RaceStore(bundled: bundled, radioStream: radioStream,
+                                                  defaultServer: "https://telemetrydash.glad.os"))
     }
 
     var body: some View {
