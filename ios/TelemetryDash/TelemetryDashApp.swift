@@ -58,8 +58,6 @@ final class RaceStore {
             nascarQuery = ""
             reminderProblem = nil
             nascarSaveProblem = [:]
-            // The radio's only button is on the IMSA timing tab.
-            if series != .imsa { radio.stop() }
         }
     }
     var sport: Sport {
@@ -78,7 +76,13 @@ final class RaceStore {
     func chooseNascar(_ choice: Series?) {
         nascarChoice = choice
         series = choice ?? (series == .imsa ? nascarSeries : series)
-        if choice == nil { Task { await followHome() } }
+        guard choice == nil else { return }
+        // Asked to follow the server, so nothing left open holds the series.
+        nascarPath = []
+        nascarTimingPath = []
+        nascarDriversPath = []
+        nascarQuery = ""
+        Task { await followHome() }
     }
 
     /// The NASCAR series last shown, for going back to it before the server answers.
@@ -89,6 +93,8 @@ final class RaceStore {
     var nascarPath: [String] = []
     private(set) var nascarTiming: [Series: NascarTiming] = [:]
     var nascarTimingPath: [String] = []
+    /// A car chosen in a second pane sits beside the list; on one pane it is a page being read.
+    @ObservationIgnored var showsPanes = false
     /// The closest fights, as last read.
     var battles: BattlesFeed?
     /// Followed driver ids, in the order followed. One list for both sports.
@@ -139,7 +145,7 @@ final class RaceStore {
     @ObservationIgnored let numberArt = NumberArtMemory()
     private(set) var reminders: Set<String> = []
     private(set) var reminderProblem: String?
-    let radio = Radio()
+    let radio: Radio
     // Replaced by tests, which have no server.
     @ObservationIgnored var request: (RaceServer, _ path: String, _ persistent: Bool) async throws -> (Data, Int)
         = { try await $0.fetch($1, download: $2) }
@@ -218,8 +224,10 @@ final class RaceStore {
     private static let followedKey = "followedDrivers"
     let defaults: UserDefaults
 
-    init(defaults: UserDefaults = .standard, bundled: [RaceWeekend] = [], radioStream: URL? = nil) {
+    init(defaults: UserDefaults = .standard, bundled: [RaceWeekend] = [], radioStream: URL? = nil,
+         radio: Radio? = nil) {
         self.defaults = defaults
+        self.radio = radio ?? Radio()
         series = defaults.string(forKey: Self.seriesKey).flatMap(Series.init) ?? .imsa
         nascarChoice = defaults.string(forKey: Self.choiceKey).flatMap(Series.init)
         timingOverall = defaults.bool(forKey: Self.overallKey)
@@ -730,7 +738,8 @@ final class RaceStore {
     /// Moves to the NASCAR series the server picks. A failure keeps the one on screen.
     func followHome() async {
         struct Home: Decodable { let seriesId: String }
-        guard let server, let (data, status) = try? await server.fetch("home"), status == 200,
+        guard nascarChoice == nil, let server,
+              let (data, status) = try? await request(server, "home", false), status == 200,
               let home = try? JSONDecoder().decode(Home.self, from: data),
               server == self.server else { return }
         showHome(home.seriesId)
@@ -738,7 +747,8 @@ final class RaceStore {
 
     func showHome(_ id: String) {
         // Not while something is being read: changing series closes it.
-        guard sport == .nascar, nascarChoice == nil, nascarPath.isEmpty, nascarTimingPath.isEmpty, nascarDriversPath.isEmpty,
+        let reading = !showsPanes && !(nascarPath.isEmpty && nascarTimingPath.isEmpty && nascarDriversPath.isEmpty)
+        guard sport == .nascar, nascarChoice == nil, !reading,
               nascarQuery.isEmpty, let next = Series(rawValue: id), next != .imsa else { return }
         series = next
     }
