@@ -27,7 +27,8 @@ export function useOnce<T>(
       },
       (error: unknown) => {
         if (!live) return;
-        setState({ data: null, failed: true, error });
+        // Only a partial answer is asked for again after succeeding; it stays on screen.
+        setState((last) => (last.data !== null ? last : { data: null, failed: true, error }));
         if (!isNoRace(error)) retry = setTimeout(load, RETRY);
       },
     );

@@ -81,6 +81,16 @@ async function freshServer(data: string, answer: (url: string) => Response) {
   return { live, asked };
 }
 
+describe('a damaged record of finishes', () => {
+  it('does not stop the collector', async () => {
+    const data = join(dir, 'damaged');
+    await mkdir(join(data, 'live'), { recursive: true });
+    await writeFile(join(data, 'live', 'finals.json'), '');
+    const { live } = await freshServer(data, () => new Response('', { status: 403 }));
+    expect(live.seenFinish(1)).toBeFalsy();
+  });
+});
+
 describe('a shortened race whose saved session is gone', () => {
   it('is not recorded again as running', async () => {
     const snap = { series_id: 1, race_id: RACE, run_id: 1, run_name: 'Race', run_type: 3, lap_number: 6, laps_in_race: 10, flag_state: 9, track_name: 'Test', vehicles: [] };

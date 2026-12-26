@@ -103,7 +103,8 @@ async function keepFinal() {
 }
 
 async function load() {
-  finals = await readFile(finalsFile(), 'utf8').then((text) => JSON.parse(text) as typeof finals, () => ({}));
+  // A missing or damaged file mustn't stop the collector.
+  finals = await readFile(finalsFile(), 'utf8').then((text) => JSON.parse(text) as typeof finals).catch(() => ({}));
   try {
     const saved = JSON.parse(await readFile(stateFile(), 'utf8'));
     state = saved.state;
