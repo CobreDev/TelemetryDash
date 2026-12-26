@@ -318,6 +318,17 @@ struct TowerRow<Plate: View, Pin: View>: View {
     @ScaledMetric(relativeTo: .title2) private var positionWidth: CGFloat = 34
     @ScaledMetric(relativeTo: .headline) private var plateWidth: CGFloat = 46
     @ScaledMetric(relativeTo: .title2) private var valueWidth: CGFloat = 82
+    /// The least a name can be read in, beside everything else on one line.
+    @ScaledMetric(relativeTo: .headline) private var nameWidth: CGFloat = 115
+    @State private var width: CGFloat = 0
+
+    /// A narrow pane puts the figures under the name.
+    private var narrow: Bool {
+        let pinWidth: CGFloat = 44
+        // Everything on the line but the name, with its spacing.
+        let taken = pinWidth + positionWidth + plateWidth + valueWidth + 29
+        return width > 0 && width - taken < nameWidth
+    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -331,6 +342,7 @@ struct TowerRow<Plate: View, Pin: View>: View {
             .buttonStyle(.plain)
             pin
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background {
             ZStack {
                 RacePalette.panel
@@ -377,6 +389,7 @@ struct TowerRow<Plate: View, Pin: View>: View {
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
+            let narrow = narrow
             HStack(spacing: 8) {
                 positionBlock
                     .frame(width: positionWidth)
@@ -384,21 +397,37 @@ struct TowerRow<Plate: View, Pin: View>: View {
                     .background(leaderFill?.0 ?? Color.primary.opacity(0.08))
                     .padding(.leading, 5)
                 plate.frame(width: plateWidth)
-                names.frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text(value)
-                        .font(.tower(.title2))
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .foregroundStyle(stale ? RacePalette.quiet : .primary)
-                    if !caption.isEmpty { captionText.lineLimit(1).minimumScaleFactor(0.7) }
+                if narrow {
+                    VStack(alignment: .leading, spacing: 0) {
+                        names
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            figure
+                            if !caption.isEmpty { captionText.lineLimit(1).minimumScaleFactor(0.7) }
+                        }
+                        .padding(.bottom, 4)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    names.frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .trailing, spacing: 0) {
+                        figure
+                        if !caption.isEmpty { captionText.lineLimit(1).minimumScaleFactor(0.7) }
+                    }
+                    .frame(width: valueWidth, alignment: .trailing)
                 }
-                .frame(width: valueWidth, alignment: .trailing)
             }
             .frame(minHeight: 50)
             .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private var figure: some View {
+        Text(value)
+            .font(.tower(.title2))
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .foregroundStyle(stale ? RacePalette.quiet : .primary)
     }
 
     private var positionBlock: some View {
