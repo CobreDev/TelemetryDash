@@ -7,7 +7,7 @@ import { ACTIVE_FOR, GONE_AFTER, imsaFlag, isWeatherTechSession, STALE_AFTER, to
 import { SAME_SESSION, type ImsaLive } from '../../src/data/imsa/types';
 import { config } from '../config';
 import { alkamel } from './alkamel';
-import { latestSession, recordingName, replaySession, sessionTrackers } from './imsaRecordings';
+import { latestSession, observeFlag, recordingName, replaySession, sessionTrackers } from './imsaRecordings';
 
 const ACTIVE_POLL = 10_000;
 const IDLE_POLL = 60_000;
@@ -194,7 +194,7 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
         // A new session, or a restarted server.
         if (name !== tracking) await catchUp(name, newest);
         const empty = !toLive(board.data, null, board.modified).cars.length;
-        if (usable && info) trackers.flags.observe(board.data, usable.data, usable.modified, info.heardAt);
+        if (usable && info) observeFlag(trackers, board.data, usable.data, usable.modified, info.heardAt);
         // An empty or missing table doesn't replace a session's cars: keep them, as old as they are.
         const kept = (empty || lost) && snapshot?.cars.length && shown === name;
         if (kept && snapshot) {

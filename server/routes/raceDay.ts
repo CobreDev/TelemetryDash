@@ -53,6 +53,7 @@ const previousAt = (eventId: string) => (eventId === 'daytona-2027'
 
 export function raceDayRoutes(api: Hono) {
   api.get('/battles', async (c) => {
+    await imsaLive.ready();
     const now = Date.now();
     return c.json({ now, within: BATTLE_WITHIN, nascar: await nascarBoard(now), imsa: imsaBattles(imsaLive.current(), now) } satisfies BattlesView);
   });

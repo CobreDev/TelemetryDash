@@ -325,6 +325,8 @@ describe('IMSA live timing', () => {
     await update(collector, 130_000, 'Red', '19:57:50', 13);
     expect(collector.current()?.flag).toBe('Red');
     expect(alerts).toEqual(['Red flag']);
+    // A mistaken chequered flag that is taken back doesn't stop the history.
+    expect(collector.flags().map((period) => period.flag)).toEqual(['green', 'checkered', 'green', 'red']);
 
     const restarted = imsaCollector(fetcher, () => clock);
     await restarted.poll();
@@ -346,6 +348,12 @@ describe('IMSA live timing', () => {
         await collector.poll();
       }
       expect(collector.current()?.flag).toBe('Checkered');
+      expect(collector.flags().map((period) => period.flag)).toEqual(['green', 'checkered']);
+      // Nor after a restart, long enough later to count as a gap.
+      clock = START + 20 * 60_000;
+      const restarted = imsaCollector(fetcher, () => clock);
+      await restarted.poll();
+      expect(restarted.flags().map((period) => period.flag)).toEqual(['green', 'checkered']);
     });
 
   it('keeps asking quickly while an unfinished session\'s files stand still', async () => {
@@ -434,5 +442,24 @@ describe('IMSA live API', () => {
     expect(one.history).toHaveLength(1);
     expect((await get('/live/cars/999')).status).toBe(404);
     expect((await get('/live', { 'Accept-Encoding': 'gzip' })).headers.get('content-encoding')).toBe('gzip');
+  });
+});
+
+describe('routes right after a restart', () => {
+  it.each([
+    ['/series/weathertech/flags', { live: { periods: [{ flag: 'green' }] } }],
+    ['/series/weathertech/live/cars/023', { number: '023' }],
+    ['/battles', { imsa: { battles: [{ classId: 'GTP' }] } }],
+  ])('%s answers from the recording', async (path, expected) => {
+    const { feed, fetcher } = fakeFeed();
+    feed.results = board([car(1, '023'), car(2, '4', { DIC: '0.500', GIC: '0.500' })]);
+    feed.modified = Date.now();
+    await imsaCollector(fetcher).poll();
+    // A server with nothing read yet, as after a restart.
+    vi.resetModules();
+    (await import('./config')).config.dataDir = dir;
+    const fresh = await import('./app');
+    const res = await fresh.app.request(`/api/v1${path}`);
+    expect(await res.json()).toMatchObject(expected);
   });
 });

@@ -39,7 +39,7 @@ export interface Alert {
 /** Looks further apart than this may have missed anything, so they are compared to nothing. */
 export const LOOK_GAP = 120_000;
 /** The same thing again this soon is the feed flickering. */
-const REPEAT = 90_000;
+export const REPEAT = 90_000;
 /** Cars drafting can trade the lead every lap, so one car's lead is reported this often at most. */
 const LEAD_REPEAT = 5 * 60_000;
 /** A lead that changed back within that time is news again once it has held this long. */

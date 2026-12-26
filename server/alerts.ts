@@ -3,7 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ALERT_KINDS, alertDetector, type Alert, type AlertKind, type AlertState } from '../src/data/alerts';
+import { ALERT_KINDS, alertDetector, REPEAT, type Alert, type AlertKind, type AlertState } from '../src/data/alerts';
 import { imsaFlag, isRaceSession } from '../src/data/imsa/live';
 import { flagFromFeed } from '../src/data/nascar/feed';
 import { config } from './config';
@@ -33,6 +33,8 @@ export const CAR_ALERT_EXPIRES = 2 * 60_000;
 export const RED_RETRY = 60_000;
 /** A delivered red last seen standing within this long is the same one, so a restart doesn't ring it again. */
 const SAME_RED = 10 * 60_000;
+/** A send that timed out may have arrived, so one red is sent this many times that way at most. */
+const RED_TIMEOUTS = 3;
 
 const file = () => join(config.dataDir, 'alerts.json');
 const fresh = (): AlertSettings => ({ enabled: false, kinds: [...ALERT_KINDS], pins: {}, topic: `telemetrydash-${randomBytes(12).toString('hex')}` });
@@ -107,8 +109,19 @@ export function saveAlertSettings(patch: unknown) {
 const recent: SentAlert[] = [];
 export const recentAlerts = () => [...recent];
 
+/** A red still standing, and whether there's nothing left to send for it. */
+interface Red {
+  session: string;
+  seenAt: number;
+  done: boolean;
+  /** Sends that timed out. */
+  timeouts?: number;
+  /** Since when an undelivered one has shown another flag. */
+  offSince?: number;
+}
+
 /** One try, and one more if ntfy couldn't be reached. Refusals aren't repeated. */
-async function publish(topic: string, title: string, alert: Pick<Alert, 'kind' | 'text'>, fetcher: typeof fetch, wait: number) {
+async function publish(topic: string, title: string, alert: Pick<Alert, 'kind' | 'text'>, fetcher: typeof fetch, wait: number, red?: Red) {
   const body = JSON.stringify({ topic, title, message: alert.text, priority: alert.kind === 'red' ? 5 : 4 });
   for (let attempt = 0; ; attempt++) {
     let error: string;
@@ -117,17 +130,18 @@ async function publish(topic: string, title: string, alert: Pick<Alert, 'kind' |
       if (res.ok) return null;
       error = res.status === 429 ? 'ntfy refused it: too many messages' : `ntfy answered ${res.status}`;
       if (res.status < 500) return error;
-    } catch {
+    } catch (e) {
       error = "Couldn't reach ntfy";
+      if (red && (e as Error).name === 'TimeoutError') red.timeouts = (red.timeouts ?? 0) + 1;
     }
-    if (attempt) return error;
+    if (attempt || (red?.timeouts ?? 0) >= RED_TIMEOUTS) return error;
     await new Promise((resolve) => setTimeout(resolve, wait));
   }
 }
 
-export async function send(alert: Pick<Alert, 'kind' | 'text'>, title: string, fetcher: typeof fetch = fetch, wait = 2_000) {
+export async function send(alert: Pick<Alert, 'kind' | 'text'>, title: string, fetcher: typeof fetch = fetch, wait = 2_000, red?: Red) {
   const { topic } = await alertSettings();
-  const error = await publish(topic, title, alert, fetcher, wait);
+  const error = await publish(topic, title, alert, fetcher, wait, red);
   const sent = { at: Date.now(), title, text: alert.text, error };
   recent.unshift(sent);
   recent.length = Math.min(recent.length, RECENT);
@@ -168,8 +182,6 @@ function onTrack(): AlertState[] {
   return states;
 }
 
-/** A red still standing, and whether its alert has got through (or was never wanted). */
-interface Red { session: string; seenAt: number; done: boolean }
 /** What a restart must not forget: when car alerts went out, and each series' red. */
 interface Sent { cars: number[]; reds: Record<string, Red> }
 
@@ -205,15 +217,19 @@ export function alertWatcher(sessions: () => AlertState[] = onTrack, fetcher: ty
     const { enabled, kinds, pins } = await alertSettings();
     return enabled && kinds.includes(kind) && (!car || !!pins[seriesId]?.includes(car));
   }
-  const deliver = (alert: Alert) => send(alert, TITLES[alert.seriesId] ?? 'TelemetryDash', fetcher);
+  const deliver = (alert: Alert, red?: Red) => send(alert, TITLES[alert.seriesId] ?? 'TelemetryDash', fetcher, undefined, red);
 
   function sendRed(sent: Sent, red: Red, seriesId: string) {
     const alert: Alert = { seriesId, kind: 'red', text: 'Red flag' };
     nextTry.set(red, Infinity);
+    let skipped = false;
     flags = flags.then(async () => {
-      red.done = !(await wanted(alert)) || !(await deliver(alert)).error;
-      if (red.done) save(sent);
-    }).catch(failed).finally(() => nextTry.set(red, latest + RED_RETRY));
+      const want = await wanted(alert);
+      // Another flag may be showing by the time its turn comes.
+      if ((skipped = red.offSince !== undefined)) return;
+      red.done = !want || !(await deliver(alert, red)).error || (red.timeouts ?? 0) >= RED_TIMEOUTS;
+      if (red.done || red.timeouts) save(sent);
+    }).catch(failed).finally(() => nextTry.set(red, skipped ? -Infinity : latest + RED_RETRY));
   }
 
   /** Looks once. Sending carries on behind, so a slow ntfy can't delay the next look. */
@@ -224,11 +240,21 @@ export function alertWatcher(sessions: () => AlertState[] = onTrack, fetcher: ty
     for (const state of sessions()) {
       const id = state.seriesId;
       let red = sent.reds[id];
-      if (red && (red.session !== state.session || (state.flag && state.flag !== 'red') || (red.done && now - red.seenAt > SAME_RED))) {
+      const other = !!state.flag && state.flag !== 'red';
+      // An undelivered red is kept through a flicker that the detector's repeat guard wouldn't raise again.
+      if (red && other && !red.done && red.offSince === undefined) {
+        red.offSince = now;
+        save(sent);
+      }
+      const over = red && (red.done
+        ? other || now - red.seenAt > SAME_RED
+        : red.offSince !== undefined && now - red.offSince > REPEAT);
+      if (red && (red.session !== state.session || over)) {
         delete sent.reds[id];
         red = undefined;
         save(sent);
-      } else if (red && state.flag === 'red' && now - red.seenAt >= 60_000) {
+      } else if (red && state.flag === 'red' && (red.offSince !== undefined || now - red.seenAt >= 60_000)) {
+        red.offSince = undefined;
         red.seenAt = now;
         save(sent);
       }

@@ -1,5 +1,5 @@
 // Made-up sessions, and a stand-in for ntfy: nothing is sent.
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -254,6 +254,79 @@ describe('sending alerts', () => {
     await tick(12 * 60_000);
     expect(delivered).toEqual(['Red flag']);
   });
+
+  /** An ntfy that fails as `failure` says until it is cleared. */
+  const unreliable = () => {
+    const feed = { failure: null as null | 'offline' | 'timeout' | 'refused', tries: 0, delivered: [] as string[] };
+    const fetcher = (async (_: string, init: { body: string }) => {
+      feed.tries++;
+      if (feed.failure === 'offline') throw new Error('offline');
+      if (feed.failure === 'timeout') throw new DOMException('timed out', 'TimeoutError');
+      if (feed.failure === 'refused') return new Response('', { status: 429 });
+      feed.delivered.push(JSON.parse(init.body).message);
+      return new Response('{}');
+    }) as unknown as typeof fetch;
+    return { feed, fetcher };
+  };
+
+  it('keeps a red that has not got through over a brief green', async () => {
+    const { feed, fetcher } = unreliable();
+    await saveAlertSettings({ enabled: true, kinds: ['red'] });
+    let state = race();
+    const tick = alertWatcher(() => [state], fetcher);
+    await tick(0);
+    feed.failure = 'refused';
+    state = race({ flag: 'red' });
+    await tick(5_000);
+    feed.failure = null;
+    state = race({ flag: 'green' });
+    await tick(10_000);
+    state = race({ flag: 'red' });
+    await tick(40_000);
+    await tick(5_000 + RED_RETRY);
+    expect(feed.delivered).toEqual(['Red flag']);
+  });
+
+  it('drops an undelivered red once the green has really stood', async () => {
+    const { feed, fetcher } = unreliable();
+    await saveAlertSettings({ enabled: true, kinds: ['red'] });
+    let state = race({ flag: 'red' });
+    const tick = alertWatcher(() => [state], fetcher);
+    feed.failure = 'refused';
+    await tick(0);
+    feed.failure = null;
+    state = race({ flag: 'green' });
+    // Nothing goes out while it isn't red, however due the retry is.
+    for (let at = 5_000; at <= 105_000; at += 5_000) await tick(at);
+    expect(feed.delivered).toEqual([]);
+    expect(JSON.parse(await readFile(join(dir, 'alerts-sent.json'), 'utf8')).reds).toEqual({});
+  });
+
+  it('sends a red that keeps timing out three times at most, also over a restart', async () => {
+    const { feed, fetcher } = unreliable();
+    await saveAlertSettings({ enabled: true });
+    feed.failure = 'timeout';
+    const state = race({ flag: 'red' });
+    const first = alertWatcher(() => [state], fetcher);
+    await first(0);
+    const restarted = alertWatcher(() => [state], fetcher);
+    for (let i = 1; i <= 5; i++) await restarted(i * RED_RETRY);
+    expect(feed.tries).toBe(3);
+  }, 15_000);
+
+  it.each(['refused', 'offline'] as const)('keeps retrying a red that was %s, then delivers it once', async (failure) => {
+    const { feed, fetcher } = unreliable();
+    await saveAlertSettings({ enabled: true });
+    feed.failure = failure;
+    const state = race({ flag: 'red' });
+    const tick = alertWatcher(() => [state], fetcher);
+    for (let i = 0; i < 5; i++) await tick(i * RED_RETRY);
+    expect(feed.tries).toBeGreaterThanOrEqual(5);
+    feed.failure = null;
+    await tick(5 * RED_RETRY);
+    await tick(6 * RED_RETRY);
+    expect(feed.delivered).toEqual(['Red flag']);
+  }, 15_000);
 
   it('keeps the day\'s car alert count over a restart', async () => {
     const { sent, fetcher } = ntfy();

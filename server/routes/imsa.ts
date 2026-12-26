@@ -61,7 +61,8 @@ export function imsaRoutes(api: Hono) {
       now: Date.now(),
     });
   });
-  api.get('/series/weathertech/live/cars/:number', (c) => {
+  api.get('/series/weathertech/live/cars/:number', async (c) => {
+    await imsaLive.ready();
     const live = imsaLive.current();
     const car = live?.cars.find(({ number }) => number === c.req.param('number'));
     if (!live || !car?.pit) return c.json({ error: 'no history for this car' }, 404);

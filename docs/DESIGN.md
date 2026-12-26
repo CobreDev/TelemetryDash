@@ -209,6 +209,8 @@ contents line up with the centered page under it.
   - No entry is made for a flag change right after a recording gap.
 - **IMSA flag history gaps:** a period before a gap of 5 minutes or more ends when the feed was last
   heard. Both apps say the time after that wasn't seen.
+- **IMSA flag history** follows the flag the board shows: after the checkered flag nothing more is
+  listed, unless the finish is taken back as the feed's mistake (see **IMSA finish**).
 - **Penalties:** Car, Driver, Penalty, Punishment, newest first (the lap on hover); see
   [Penalties](#penalties).
 - **Live Chase standings:** Pos, ±, Car, Driver, Pts, Gap, Gain, ordered as they run. ± is the move
@@ -499,7 +501,9 @@ time or laps left, up to three pinned cars, and the clock time of the data.
 
 - A visit to another sport doesn't take over a running race with old results or an empty series: the
   widgets and the activity keep the race until the screen has a live one, it finishes, or nothing
-  has been heard of it for 3 hours. Only a race's own finish ends its activity.
+  has been heard of it for 3 hours. Only a race's own finish ends its activity. A practice or
+  qualifying activity also ends when the same series on the same server shows newer results, such
+  as last week's race once the practice is over; it goes at once, without showing them.
 - With nothing to show (a series with no timing, or another server set), the widgets are cleared.
   A restarted server holds its live IMSA answer until it has read back its recording, so it doesn't
   send an empty one first.
@@ -510,6 +514,8 @@ time or laps left, up to three pinned cars, and the clock time of the data.
 - Under a red flag IMSA's car table can stand still while the flag and clock keep coming. The data
   is then aged by when the flag was last heard, and reads **positions from** the table's time.
   Under other flags this holds only while something in the feed changed in the last 2 minutes.
+  Once old it reads both, **Last seen 2:40 PM · positions 2:02 PM**; the inline widget, with room
+  for one time, gives the places'.
 - The IMSA header does the same: while the flag has been heard in the last minute it keeps its band,
   as **Red flag, positions from 14:02**, with the rows marked old. After that it reads
   **Last seen: Red flag**. The app keeps asking every 10 seconds while anything in the feed changes,
@@ -743,10 +749,13 @@ pinned cars pit stops and class lead changes. The choice is kept in `DATA_DIR/al
 - **Flags don't queue behind car alerts.** A car alert still waiting after 2 minutes is dropped.
 - **Settings are checked again just before each send,** so nothing still waiting goes out after
   alerts are turned off. Changes are saved one at a time; one that can't be saved doesn't apply.
-- **A red that didn't get through** is tried again each minute while it stands.
+- **A red that didn't get through** is tried again each minute while it stands. It is kept through
+  another flag lasting 90 seconds or less, with nothing sent meanwhile, and dropped after that.
+- **A send that timed out may have arrived,** so one red is sent at most 3 times that way. Refused
+  and failed requests keep retrying.
 - **Restarts:** `DATA_DIR/alerts-sent.json` keeps the day's car alert count (150 at most) and the
   red standing, so it doesn't ring twice. A delivered red not seen standing for 10 minutes counts
-  as new; one not yet delivered is kept until another flag or session is seen.
+  as new; one not yet delivered is kept until another session is seen or another flag stands.
 
 ## Live data
 
@@ -796,7 +805,7 @@ keep the last answer on the device for when the server can't be reached. API rep
   updates, both are reported as unknown. A chequered flag is kept.
 - **Restart:** the last recorded update is shown (if under 3 hours old), at its real age, before
   IMSA answers. While the session isn't finished, the server asks every 10 seconds, even when polls
-  fail or IMSA's files stand still.
+  fail or IMSA's files stand still. Every request for live IMSA state waits for that read.
 - **Empty leaderboard:** it doesn't replace the same session's cars; they stay, marked by their age.
 
 The feed is unofficial and any field can be wrong for a while. A time is only given as certain

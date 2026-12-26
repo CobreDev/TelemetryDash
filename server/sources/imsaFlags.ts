@@ -29,8 +29,8 @@ export function flagTracker() {
       const gap = heard - before > FLAG_GAP;
       heardAt = heard;
       const last = periods.at(-1);
-      // After a gap the same flag is a new period: another may have come and gone.
-      if (last?.flag === flag && !gap) return;
+      // After a gap the same flag is a new period: another may have come and gone. Not after a finish.
+      if (last?.flag === flag && (!gap || flag === 'checkered')) return;
       // A file unchanged through a gap says nothing about it: that period starts when seen again.
       const from = !last ? at : gap ? Math.max(at > before ? at : heard, last.from) : Math.max(at, last.from);
       // Time nobody saw isn't claimed for the old flag.

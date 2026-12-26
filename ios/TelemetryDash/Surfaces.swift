@@ -217,10 +217,14 @@ final class Surfaces {
                                       staleDate: snapshot.finished ? nil
                                           : snapshot.asOf.addingTimeInterval(RaceSnapshot.freshFor))
         if snapshot.finished {
-            // Only the race that finished ends its own activity.
-            for activity in running where snapshot.sameSession(as: activity.content.state) {
+            for activity in running where snapshot.ends(activity.content.state, at: .now) {
                 sent = nil
-                Self.end(activity.id, content, .after(.now.addingTimeInterval(3600)))
+                // Another session's result isn't shown on it.
+                if snapshot.sameSession(as: activity.content.state) {
+                    Self.end(activity.id, content, .after(.now.addingTimeInterval(3600)))
+                } else {
+                    Self.end(activity.id, nil, .immediate)
+                }
             }
         } else if let activity = running.first {
             guard snapshot.replaces(activity.content.state, at: .now) else { return }

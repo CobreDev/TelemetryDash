@@ -132,6 +132,52 @@ struct SurfaceTests {
         #expect(other.replaces(running, at: .now.addingTimeInterval(RaceSnapshot.runningFor)))
     }
 
+    @Test func resultsEndAPracticeActivityButNotARunningRace() throws {
+        let store = try store(cup: oldResults())
+        store.series = .cup
+        let results = try #require(RaceSnapshot(store))
+        #expect(results.finished)
+        // Between a practice ending and its race, all there is to show is last week's results.
+        var practice = results
+        practice.session = "This week|practice"
+        practice.finished = false
+        practice.asOf -= 600
+        #expect(results.ends(practice, at: .now))
+        // Last week's results during a dropout don't end this week's race.
+        var race = practice
+        race.session = "This week|race"
+        #expect(!results.ends(race, at: .now))
+        // Nor does anything end another series', another server's, or newer timing.
+        var imsa = practice
+        imsa.series = "IMSA"
+        imsa.session = "E|Practice 1"
+        #expect(!results.ends(imsa, at: .now))
+        var elsewhere = practice
+        elsewhere.server = "http://elsewhere.local"
+        #expect(!results.ends(elsewhere, at: .now))
+        var newer = practice
+        newer.asOf = results.asOf + 60
+        #expect(!results.ends(newer, at: .now))
+        // IMSA's session names, where a qualifying's finish can follow a practice that was missed.
+        var qualifying = results
+        qualifying.series = "IMSA"
+        qualifying.session = "E|Qualifying"
+        imsa.asOf = qualifying.asOf - 600
+        #expect(qualifying.ends(imsa, at: .now))
+        imsa.session = "E|WeatherTech Championship - Race"
+        #expect(!qualifying.ends(imsa, at: .now))
+    }
+
+    @Test func anOldCardSaysWhenItsPlacesAreFromToo() throws {
+        try store.showLive(answer(flag: "Red"), at: start)
+        var held = try #require(RaceSnapshot(store))
+        held.positionsFrom = start.addingTimeInterval(-38 * 60)
+        let places = held.positionsFrom!.formatted(date: .omitted, time: .shortened)
+        let text = held.age(at: start, old: true)
+        #expect(text.hasPrefix("Last seen \(held.time(at: start))") && text.hasSuffix("positions \(places)"))
+        #expect(held.placesTime(at: start) == places)
+    }
+
     @Test func anotherServersRaceIsClearedBeforeTheNewOneAnswers() throws {
         try store.showLive(answer(flag: "Green"), at: .now)
         var held = try #require(RaceSnapshot(store))

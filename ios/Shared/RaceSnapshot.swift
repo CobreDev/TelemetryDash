@@ -37,6 +37,19 @@ nonisolated struct RaceSnapshot: Codable, Hashable, Sendable {
         server == other.server && series == other.series && session == other.session
     }
 
+    /// Practice or qualifying, by the session's own name; an unnamed one counts as a race.
+    private var isPractice: Bool {
+        session?.split(separator: "|").last.map { !$0.localizedCaseInsensitiveContains("race") } ?? false
+    }
+
+    /// Whether this finished result ends the Lock Screen activity showing `held`: its own, or a
+    /// practice or qualifying of its series that it has moved past. A race only ends with its own
+    /// finish, as last week's results can turn up while it is out of reach.
+    func ends(_ held: RaceSnapshot, at date: Date) -> Bool {
+        sameSession(as: held)
+            || (server == held.server && series == held.series && held.isPractice && replaces(held, at: date))
+    }
+
     /// A race unheard of for this long is no longer protected from another sport's screens.
     static let runningFor: TimeInterval = 3 * 3600
 
@@ -74,10 +87,16 @@ nonisolated struct RaceSnapshot: Codable, Hashable, Sendable {
             : date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
     }
 
-    /// "as of 2:14 AM", or "Last seen 2:14 AM" once it is old.
+    /// The time of the places shown, where that is all there's room to date.
+    func placesTime(at now: Date) -> String { Self.clock(positionsFrom ?? asOf, at: now) }
+
+    /// "as of 2:14 AM", or "Last seen 2:14 AM" once it is old, with the places' own time if older.
     func age(at now: Date, old: Bool) -> String {
         if finished { return ["Final", finalOf].compactMap { $0 }.joined(separator: " · ") }
-        if !old, let positionsFrom { return "positions from \(Self.clock(positionsFrom, at: now))" }
+        if let positionsFrom {
+            let places = Self.clock(positionsFrom, at: now)
+            return old ? "Last seen \(time(at: now)) · positions \(places)" : "positions from \(places)"
+        }
         return "\(old ? "Last seen" : "as of") \(time(at: now))"
     }
 
