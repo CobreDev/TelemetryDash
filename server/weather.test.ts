@@ -83,6 +83,8 @@ describe('track weather', () => {
     ['no hours', { ...data, hourly: { time: [], temperature_2m: [], precipitation_probability: [], precipitation: [], weather_code: [], wind_speed_10m: [], wind_direction_10m: [] } }],
     ['hours full of nulls', { ...data, hourly: { ...data.hourly, temperature_2m: hours.map(() => null) } }],
     ['a missing list', { ...data, hourly: { time: data.hourly.time } }],
+    ['an hour without a time', { ...data, hourly: { ...data.hourly, time: ['soon', ...data.hourly.time.slice(1)] } }],
+    ['a sunset that is not a time', { ...data, daily: { ...data.daily, sunset: ['dusk'] } }],
   ])('keeps the last good forecast over %s, or says there is none', async (_, bad) => {
     let now = NOON;
     let body: unknown = bad;

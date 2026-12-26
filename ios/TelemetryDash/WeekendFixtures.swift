@@ -528,12 +528,16 @@ enum GuideDownload {
         return guide.event
     }
 
-    /// Whether a picture opens, or a PDF starts like one.
+    /// Whether a picture opens, or a PDF starts and ends like one: a half-copied one has no end.
     private static func isReadable(_ file: URL) -> Bool {
         guard file.pathExtension == "pdf" else { return UIImage(contentsOfFile: file.path) != nil }
         let handle = try? FileHandle(forReadingFrom: file)
         defer { try? handle?.close() }
-        return (try? handle?.read(upToCount: 5)) == Data("%PDF-".utf8)
+        guard (try? handle?.read(upToCount: 5)) == Data("%PDF-".utf8),
+              let length = try? handle?.seekToEnd(),
+              (try? handle?.seek(toOffset: length > 1024 ? length - 1024 : 0)) != nil,
+              let end = try? handle?.readToEnd() else { return false }
+        return end.range(of: Data("%%EOF".utf8)) != nil
     }
 
     private static func isSafeGuide(_ guide: Guide) -> Bool {

@@ -93,6 +93,32 @@ describe('IMSA live timing', () => {
     expect(collector.current()).toBeNull();
   });
 
+  it('shows a finish that comes after a very long stoppage, also after a restart', async () => {
+    const { feed, fetcher } = fakeFeed();
+    let clock = START + 1_000;
+    const collector = imsaCollector(fetcher, () => clock);
+    await collector.poll();
+    // The leaderboard hasn't moved for four hours when the race is called.
+    clock = START + 4 * 3600_000;
+    feed.session = { R: 1, F: 'Checker', TR: '00:00:00' };
+    feed.modified = clock;
+    feed.results = board([car(1, '023')]);
+    const stood = fetcher;
+    const oldBoard = (async (url: string, init: { headers: Record<string, string> }) => {
+      const res = await stood(url, init);
+      if (url.includes('RaceResults') && res.status === 200) res.headers.set('last-modified', new Date(START).toUTCString());
+      return res;
+    }) as unknown as typeof fetch;
+    const late = imsaCollector(oldBoard, () => clock);
+    await late.poll();
+    expect(late.current()?.flag).toBe('Checker');
+    const restarted = imsaCollector(oldBoard, () => clock);
+    await restarted.poll();
+    expect(restarted.current()?.flag).toBe('Checker');
+    clock += GONE_AFTER;
+    expect(restarted.current()).toBeNull();
+  });
+
   it('ages a feed without cache headers until its answers really change, also after a restart', async () => {
     let results = board([car(1, '023')]);
     const fetcher = (async (url: string) =>

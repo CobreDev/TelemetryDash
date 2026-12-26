@@ -42,6 +42,23 @@ struct BatteryTests {
         #expect(surfaces.due(store, at: start.addingTimeInterval(60)))
     }
 
+    @Test func theLockedRadioAsksLessAfterAMinuteWithNoSignal() throws {
+        let radio = Radio(live: false) { _ in nil }
+        let store = RaceStore(defaults: defaults, radio: radio)
+        radio.play(try #require(URL(string: "https://radio.example.com")))
+        try store.showLive(Data(#"""
+        {"now":1800000000000,"live":{"event":"E","session":"Race","updatedAt":1799999999000,"flag":"Green",
+        "cars":[{"number":"7","classId":"GTP"}]}}
+        """#.utf8), at: start)
+        let surfaces = Surfaces(read: { nil }, write: { _ in })
+        for _ in 1...3 { store.missedLive() }
+        #expect(surfaces.due(store, at: start))
+        #expect(surfaces.due(store, at: start.addingTimeInterval(10)))
+        for _ in 1...4 { store.missedLive() }
+        #expect(!surfaces.due(store, at: start.addingTimeInterval(20)))
+        #expect(surfaces.due(store, at: start.addingTimeInterval(40)))
+    }
+
     @Test func theLockedRadioKeepsImsaOnTheLockScreenFromANascarTab() throws {
         let radio = Radio(live: false) { _ in nil }
         let store = RaceStore(defaults: defaults, radio: radio)

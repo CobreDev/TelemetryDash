@@ -173,8 +173,10 @@ contents line up with the centered page under it.
   the browser can't reach the server, or a timing view hasn't refreshed for 75 s), Final, or Upcoming.
   Under Live: how long since anything shown last changed.
 - **Current flag:** while the session runs, the band follows the session's flag without waiting for
-  the rest of the header. A red flag replaces a stage's end flag.
-- **Weak signal:** a repeated request is given up after 10 s, a late answer never replaces a newer
+  the rest of the header. A red flag or the checkered replaces a stage's end flag. If the server has
+  moved to another session than the scoreboard shows, the header reads **Out of date** until the
+  scoreboard catches up.
+- **Weak signal:** a repeated request is given up after 10 s (30 s until it has first answered), a late answer never replaces a newer
   one, and time on the way counts in the age.
 - **Times** are US Eastern, labelled "ET", in the browser's 12- or 24-hour style. A date in another
   year shows the year. A start published as midnight means no time yet: **Time TBA**, and the
@@ -529,7 +531,8 @@ time or laps left, up to three pinned cars, and the clock time of the data.
 - The IMSA header does the same: while the flag has been heard in the last minute it keeps its band,
   as **Red flag, positions from 14:02**, with the rows marked old. After that it reads
   **Last seen: Red flag**. The app keeps asking every 10 seconds while anything in the feed changes,
-  and for as long as the flag is red.
+  and for as long as the flag is red. Locked with the radio on, a minute without signal slows that to
+  every 30 seconds.
 - **Time left** is a fixed figure as of that time, not a running countdown.
 - iOS starts an activity only from the open app and ends it after 8 hours; opening the app starts
   another. Swiping it away switches it off.
@@ -774,7 +777,7 @@ session say so instead.
 **Save weekend:** its schedule and forecast requests have no total time limit, and a save never
 replaces anything the screens read more recently. A guide update that has lost its pictures, PDF or
 entry list, or holds a file that won't open, is refused and the saved copy stays. The server doesn't
-list a guide with an empty or unreadable file, and sends a revision that changes with any file.
+list a guide with an empty or unreadable file or a half-copied PDF, and sends a revision that changes with any file.
 Rosters update as soon as a guide is saved or removed, and a running car is listed in the class the
 live feed gives.
 

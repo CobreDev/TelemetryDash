@@ -174,6 +174,22 @@ describe('sending alerts', () => {
     expect(sent).toEqual(['#10 is in the pits', 'Red flag']);
   });
 
+  it.each(['car', 'red'])('does not try a failed %s alert again once turned off', async (kind) => {
+    let tries = 0;
+    const fetcher = (async () => {
+      tries++;
+      await saveAlertSettings({ enabled: false });
+      return new Response('', { status: 503 });
+    }) as unknown as typeof fetch;
+    let state = race();
+    const tick = alertWatcher(() => [state], fetcher);
+    await saveAlertSettings(pinned);
+    await tick(0);
+    state = kind === 'car' ? pitting : race({ flag: 'red' });
+    await tick(5_000);
+    expect(tries).toBe(1);
+  }, 10_000);
+
   it('drops a car alert that has waited too long', async () => {
     const { sent, fetcher, release } = stuckOn('#10 is in the pits');
     let state = race();

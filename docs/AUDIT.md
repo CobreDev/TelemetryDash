@@ -51,6 +51,13 @@ or searchable by name.
 - Fixed (Stage 7): stale docs and unused data and fields. The server still sends `startSeen`
   and `observedAt`, which the web or an installed phone app needs, and `expectedAt`, left as it is.
 
+## Codex review of stages 1-7
+
+Fixed (December 26, 2026): an IMSA finish after a very long stoppage disappearing, a failed alert
+retried after alerts were turned off, two leaders in the last replay frame, another session's flag
+on the NASCAR web header, a half-copied spotter guide, a forecast with bad times, the locked phone
+asking every 10 seconds without signal, and the web giving a first load only 10 seconds.
+
 ## Owner decision
 
 Switching to NASCAR stops IMSA Radio and it does not restart on return.

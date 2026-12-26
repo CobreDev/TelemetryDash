@@ -121,8 +121,8 @@ interface Red {
   offSince?: number;
 }
 
-/** One try, and one more if ntfy couldn't be reached. Refusals aren't repeated. */
-async function publish(topic: string, title: string, alert: Pick<Alert, 'kind' | 'text'>, fetcher: typeof fetch, wait: number, red?: Red) {
+/** One try, and one more if ntfy couldn't be reached and it's still wanted. Refusals aren't repeated. */
+async function publish(topic: string, title: string, alert: Pick<Alert, 'kind' | 'text'>, fetcher: typeof fetch, wait: number, red?: Red, still?: () => Promise<boolean>) {
   const body = JSON.stringify({ topic, title, message: alert.text, priority: alert.kind === 'red' ? 5 : 4 });
   for (let attempt = 0; ; attempt++) {
     let error: string;
@@ -137,12 +137,13 @@ async function publish(topic: string, title: string, alert: Pick<Alert, 'kind' |
     }
     if (attempt || (red?.timeouts ?? 0) >= RED_TIMEOUTS) return error;
     await new Promise((resolve) => setTimeout(resolve, wait));
+    if (still && !(await still())) return error;
   }
 }
 
-export async function send(alert: Pick<Alert, 'kind' | 'text'>, title: string, fetcher: typeof fetch = fetch, wait = 2_000, red?: Red) {
+export async function send(alert: Pick<Alert, 'kind' | 'text'>, title: string, fetcher: typeof fetch = fetch, wait = 2_000, red?: Red, still?: () => Promise<boolean>) {
   const { topic } = await alertSettings();
-  const error = await publish(topic, title, alert, fetcher, wait, red);
+  const error = await publish(topic, title, alert, fetcher, wait, red, still);
   const sent = { at: Date.now(), title, text: alert.text, error };
   recent.unshift(sent);
   recent.length = Math.min(recent.length, RECENT);
@@ -218,7 +219,9 @@ export function alertWatcher(sessions: () => AlertState[] = onTrack, fetcher: ty
     const { enabled, kinds, pins } = await alertSettings();
     return enabled && kinds.includes(kind) && (!car || !!pins[seriesId]?.includes(car));
   }
-  const deliver = (alert: Alert, red?: Red) => send(alert, TITLES[alert.seriesId] ?? 'TelemetryDash', fetcher, undefined, red);
+  const deliver = (alert: Alert, red?: Red) => send(alert, TITLES[alert.seriesId] ?? 'TelemetryDash', fetcher, undefined, red,
+    // A red that has since given way to another flag isn't tried again either.
+    async () => red?.offSince === undefined && wanted(alert));
 
   function sendRed(sent: Sent, red: Red, seriesId: string) {
     const alert: Alert = { seriesId, kind: 'red', text: 'Red flag' };

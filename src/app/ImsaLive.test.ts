@@ -63,7 +63,7 @@ describe('IMSA live polling', () => {
     const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}));
     const limit = vi.spyOn(AbortSignal, 'timeout');
     render();
-    expect(limit).toHaveBeenCalledWith(10_000);
+    expect(limit).toHaveBeenCalledWith(30_000);
     expect(fetch.mock.calls[0]?.[1]?.signal).toBe(limit.mock.results[0]?.value);
   });
 });

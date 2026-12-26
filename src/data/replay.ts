@@ -205,7 +205,11 @@ export function imsaReplayBuilder() {
         const end = frame(last.lap, last.live);
         // A part board at the end mustn't drop the cars that lap already had.
         const missing = byLap.get(last.lap)?.rows.filter((held) => !end.rows.some((row) => row.car === held.car)) ?? [];
-        byLap.set(last.lap, { ...end, rows: [...end.rows, ...missing].sort((a, b) => (a.pos ?? Infinity) - (b.pos ?? Infinity)) });
+        // One that has since been passed keeps its place in the list but not its old position.
+        const taken = (held: ReplayRow) => end.rows.some((row) => row.pos === held.pos
+          || (held.classPos !== undefined && row.classPos === held.classPos && cars[row.car]!.classId === cars[held.car]!.classId));
+        const kept = missing.map((held) => (taken(held) ? { car: held.car, pos: null, laps: held.laps, ...(held.driver && { driver: held.driver }) } : held));
+        byLap.set(last.lap, { ...end, rows: [...end.rows, ...kept].sort((a, b) => (a.pos ?? Infinity) - (b.pos ?? Infinity)) });
       }
       const frames = [...byLap.values()].sort((a, b) => a.lap - b.lap);
       const first = frames[0]?.lap ?? 0;

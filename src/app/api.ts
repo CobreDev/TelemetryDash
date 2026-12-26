@@ -75,19 +75,29 @@ async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-/** Requests made again and again give up on a weak signal instead of piling up. */
-const timeLimit = () => AbortSignal.timeout(10_000);
+/** What has answered once: asking again is a refresh. */
+const loaded = new Set<string>();
+
+/**
+ * Requests made again and again give up on a weak signal instead of piling up. The first load has
+ * longer, so a big view on a slow connection gets through at all.
+ */
+async function timed<T>(path: string): Promise<T> {
+  const data = await get<T>(path, AbortSignal.timeout(loaded.has(path) ? 10_000 : 30_000));
+  loaded.add(path);
+  return data;
+}
 
 const seriesGet =
   <T,>(path: string) =>
   (seriesId: string) =>
-    get<T>(`/series/${seriesId}${path}`, timeLimit());
+    timed<T>(`/series/${seriesId}${path}`);
 
 /** A view of the running session: while its refreshes fail, the header reads out of date. */
 const timingGet = <T,>(path: string) => Object.assign(seriesGet<T>(path), { timing: true });
 
 export const api = {
-  imsaLive: () => get<{ live: ImsaLive | null; now: number }>('/series/weathertech/live', timeLimit()),
+  imsaLive: () => timed<{ live: ImsaLive | null; now: number }>('/series/weathertech/live'),
   imsaCarHistory: (number: string) => get<ImsaCarHistory>(`/series/weathertech/live/cars/${encodeURIComponent(number)}`),
   imsaRecordings: () => get<ImsaRecordedRace[]>('/series/weathertech/recordings'),
   imsaRecording: (id: string) => get<ImsaLive>(`/series/weathertech/recordings/${encodeURIComponent(id)}`),
@@ -96,7 +106,7 @@ export const api = {
   imsaWeekend: () => get<ImsaWeekend>('/series/weathertech/weekend'),
   imsaCarReport: (number: string) => get<ImsaCarReport>(`/series/weathertech/race-report/${encodeURIComponent(number)}`),
   venueMaps: () => get<VenueMap[]>('/series/weathertech/maps'),
-  battles: () => get<BattlesView>('/battles', timeLimit()),
+  battles: () => timed<BattlesView>('/battles'),
   series: () => get<SeriesProfile[]>('/series'),
   replays: seriesGet<{ races: ReplayListing[] }>('/replays'),
   replay: (seriesId: string, raceId: string) => get<Replay>(`/series/${seriesId}/replays/${encodeURIComponent(raceId)}`),
@@ -111,14 +121,14 @@ export const api = {
   projection: timingGet<ProjectionView & { session: { state: string } }>('/projection'),
   standings: seriesGet<StandingsView>('/standings'),
   weather: seriesGet<WeatherView>('/weather'),
-  live: () => get<{ live: LiveStatus | null; now: number }>('/live', timeLimit()),
+  live: () => timed<{ live: LiveStatus | null; now: number }>('/live'),
   upcoming: (seriesId: string) => get<UpcomingRace>(`/series/${seriesId}/upcoming`),
   schedule: (seriesId: string) => get<ScheduleView>(`/series/${seriesId}/schedule`),
   results: (seriesId: string) => get<ResultsView>(`/series/${seriesId}/results`),
   chaseStandings: (seriesId: string) => get<ChaseView>(`/series/${seriesId}/chase/standings`),
   /** Which series to open to (the live race; Fri-Sun the next race's series; else Cup). */
   home: () => get<{ seriesId: string; reason: 'live' | 'raced-today' | 'next-race' | 'weekday' }>('/home'),
-  paceRankings: timingGet<PaceRankingsCard & { updatedAt: number | null; final?: boolean; raceDate?: string; showNextRace?: boolean }>('/cards/pace-rankings'),
+  paceRankings: timingGet<PaceRankingsCard & { updatedAt: number | null; final?: boolean; raceDate?: string; showNextRace?: boolean; raceId?: number; runName?: string }>('/cards/pace-rankings'),
   overview: timingGet<OverviewView>('/overview'),
   chase: timingGet<ChaseView>('/chase'),
   qualifying: seriesGet<QualifyingView>('/qualifying'),

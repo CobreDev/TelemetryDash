@@ -54,6 +54,7 @@ export function usableForecast(data: OpenMeteo) {
   if (!c || !h || !d || !data.timezone) return false;
   const lists = [h.time, h.temperature_2m, h.precipitation_probability, h.precipitation, h.weather_code, h.wind_speed_10m, h.wind_direction_10m, d.sunrise, d.sunset];
   return lists.every(Array.isArray)
+    && known(...h.time, ...d.sunrise, ...d.sunset)
     && known(c.time, c.temperature_2m, c.weather_code, c.wind_speed_10m, c.wind_direction_10m, c.wind_gusts_10m, c.precipitation)
     && h.time.filter((_, i) => complete(h, i)).length >= 24;
 }

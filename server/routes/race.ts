@@ -65,6 +65,9 @@ export function raceRoutes(api: Hono) {
       const final = session.state === 'final';
       return cc.json({
         ...buildPaceRankings(data, p, config.attributionHandle, opts),
+        // Which session this is, so the header doesn't put another one's flag over it.
+        raceId: b.race.race_id,
+        runName: isLive(b) ? b.runName : undefined,
         updatedAt: isLive(b) ? b.updatedAt : null,
         final,
         // The day a final result is from.

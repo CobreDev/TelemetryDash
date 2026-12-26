@@ -131,7 +131,7 @@ final class RaceStore {
     private(set) var serverHasMap: Bool?
     private(set) var live: LiveFeed?
     /// Polls that have failed in a row.
-    private var liveMisses = 0
+    private(set) var liveMisses = 0
     /// The standings were read back from the phone and no poll has succeeded since.
     private(set) var liveKept = false
     /// One lost poll is normal on a weak signal, so it takes two to say the server can't be reached.

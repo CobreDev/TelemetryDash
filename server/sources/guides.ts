@@ -2,7 +2,7 @@
 // The artwork isn't ours, so it lives only there: never in git or the image.
 // scripts/cut-spotter-guide.swift makes these folders.
 import { createHash } from 'node:crypto';
-import { open, readdir, readFile } from 'node:fs/promises';
+import { open, readdir, readFile, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ImsaEntry, ImsaGuide } from '../../src/data/imsa/types';
 import { config } from '../config';
@@ -20,13 +20,21 @@ function isEntry(entry: unknown): entry is ImsaEntry {
 
 const missing = (err: NodeJS.ErrnoException) => err.code === 'ENOENT';
 
-/** What identifies this version of a file, or undefined if there is none. Throws if it is empty or can't be read. */
+/** A whole PDF says so in its last kilobyte; a half-copied one doesn't. */
+async function isWhole(file: FileHandle, size: number) {
+  const end = Buffer.alloc(Math.min(size, 1024));
+  await file.read(end, 0, end.length, size - end.length);
+  return end.includes('%%EOF');
+}
+
+/** What identifies this version of a file, or undefined if there is none. Throws if it is empty, cut short or can't be read. */
 async function mark(path: string): Promise<string | undefined> {
   const file = await open(path).catch((err) => { if (missing(err)) return null; throw err; });
   if (!file) return undefined;
   try {
     const { size, mtimeMs, ctimeMs } = await file.stat();
     if (!size || !(await file.read(Buffer.alloc(1), 0, 1, 0)).bytesRead) throw new Error(`empty: ${path}`);
+    if (path.endsWith('.pdf') && !(await isWhole(file, size))) throw new Error(`cut short: ${path}`);
     return `${size}:${mtimeMs}:${ctimeMs}`;
   } finally {
     await file.close();

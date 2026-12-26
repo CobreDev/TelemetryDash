@@ -19,6 +19,17 @@ beforeAll(async () => {
 afterAll(async () => { config.dataDir = realDir; await rm(dir, { recursive: true, force: true }); });
 
 const url = '/api/v1/series/weathertech/guides/test-2027/guide.pdf';
+
+describe('a half-copied guide', () => {
+  it('is not listed, so a phone keeps the copy it has', async () => {
+    const half = join(dir, 'imsa', 'guides', 'half-2027');
+    await mkdir(half);
+    await writeFile(join(half, 'guide.pdf'), pdf.subarray(0, 2000));
+    const guides = await (await app.request('/api/v1/series/weathertech/guides')).json() as { id: string }[];
+    await rm(half, { recursive: true });
+    expect(guides.map((g) => g.id)).toEqual(['test-2027']);
+  });
+});
 const get = (headers: Record<string, string> = {}, method = 'GET') => app.request(url, { method, headers });
 const bytes = async (res: Response) => Buffer.from(await res.arrayBuffer());
 
@@ -101,7 +112,7 @@ describe('guide list', () => {
   };
 
   it('changes its revision with any file', async () => {
-    await make('rev-2027', { 'guide.pdf': '%PDF-a', 'cars/5.jpg': 'art' });
+    await make('rev-2027', { 'guide.pdf': '%PDF-a %%EOF', 'cars/5.jpg': 'art' });
     const first = (await found('rev-2027'))?.revision;
     expect(first).toBeTruthy();
     expect((await found('rev-2027'))?.revision).toBe(first);
@@ -115,8 +126,8 @@ describe('guide list', () => {
   });
 
   it('leaves out a guide with a file it cannot use', async () => {
-    await make('blank-2027', { 'guide.pdf': '%PDF-a', 'cars/5.jpg': '' });
-    await make('torn-2027', { 'guide.pdf': '%PDF-a', 'guide.json': '{"label":' });
+    await make('blank-2027', { 'guide.pdf': '%PDF-a %%EOF', 'cars/5.jpg': '' });
+    await make('torn-2027', { 'guide.pdf': '%PDF-a %%EOF', 'guide.json': '{"label":' });
     expect(await found('blank-2027')).toBeUndefined();
     expect(await found('torn-2027')).toBeUndefined();
   });
@@ -124,7 +135,7 @@ describe('guide list', () => {
   // Root reads everything whatever the mode says.
   it.skipIf(process.getuid?.() === 0)('leaves out a guide it is not allowed to read', async () => {
     for (const [id, locked] of [['dir-2027', 'cars'], ['pdf-2027', 'guide.pdf']] as const) {
-      await make(id, { 'guide.pdf': '%PDF-a', 'cars/5.jpg': 'art' });
+      await make(id, { 'guide.pdf': '%PDF-a %%EOF', 'cars/5.jpg': 'art' });
       const path = join(dir, 'imsa', 'guides', id, locked);
       await chmod(path, 0o000);
       try {

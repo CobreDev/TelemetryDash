@@ -64,3 +64,21 @@ describe('race header while a session runs', () => {
     expect(html).not.toContain('Out of date');
   });
 });
+
+describe('race header when the session changes before the card does', () => {
+  const show = (cardPatch: object, status: object) => renderToStaticMarkup(
+    <RaceHeader seriesId="cup" card={{ ...(card as object), ...cardPatch } as never} cardError={null} live={{ ...live, ...status } as LiveStatus} stale={false} age={4000} />,
+  );
+
+  it('keeps another session’s flag off the card', () => {
+    const practice = { raceId: 7, runName: 'Practice', flag: 'green' };
+    const html = show(practice, { raceId: 7, runName: 'Race', flag: 3 });
+    expect(html).not.toContain('Red flag');
+    expect(html).toContain('Out of date');
+    expect(show(practice, { raceId: 7, runName: 'Practice', flag: 3 })).toContain('Red flag');
+  });
+
+  it('shows the finish over a stage’s flag', () => {
+    expect(show({ flag: 'stage-green' }, { flag: 9 })).toContain('Checkered flag');
+  });
+});

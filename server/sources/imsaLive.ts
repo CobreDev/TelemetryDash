@@ -136,9 +136,18 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
     show(board, info, boardAt);
   }
 
-  /** A board standing still under a flag file that isn't is still on track. */
+  /** When the chequered flag was first seen. */
+  function finishedAt() {
+    const last = trackers.flags.periods().at(-1);
+    return last?.flag === 'checkered' ? last.from : 0;
+  }
+
+  /**
+   * A board standing still under a flag file that isn't is still on track. A finish is kept from
+   * when it came, however long the board had stood by then.
+   */
   const gone = ({ flag, updatedAt, feedChangedAt = 0 }: ImsaLive) =>
-    now() - (isFinished(flag) ? updatedAt : Math.max(updatedAt, feedChangedAt)) >= GONE_AFTER;
+    now() - Math.max(updatedAt, isFinished(flag) ? finishedAt() : feedChangedAt) >= GONE_AFTER;
 
   /** The recording is read once, before the first look at IMSA. */
   const restored = () => (restoring ??= restore().catch((e: Error) => console.warn(`IMSA restore failed: ${e.message}`)));

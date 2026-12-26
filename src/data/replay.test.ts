@@ -68,6 +68,16 @@ describe('IMSA replay', () => {
     expect(builder.build({ ...head, seriesId: 'weathertech' }).frames.at(-1)!.rows.map((row) => row.pos)).toEqual([1, 2]);
   });
 
+  it('shows one leader when the part board at the end has a new one', () => {
+    const builder = imsaReplayBuilder();
+    const full = update(1, '10');
+    const [first] = full.results.B!;
+    builder.add({ ...full, results: { ...full.results, B: [first!, { ...first!, A: 2, N: '99', PIC: 2 }] } });
+    builder.add({ ...full, at: full.at + 1000, results: { ...full.results, B: [{ ...first!, N: '99' }] } });
+    const { rows } = builder.build({ ...head, seriesId: 'weathertech' }).frames.at(-1)!;
+    expect(rows.map((row) => [row.pos, row.classPos])).toEqual([[1, 1], [null, undefined]]);
+  });
+
   it('deletes no laps when only the leader’s count is missing', () => {
     const builder = imsaReplayBuilder();
     for (let lap = 1; lap <= 50; lap++) builder.add(update(lap, '10'));

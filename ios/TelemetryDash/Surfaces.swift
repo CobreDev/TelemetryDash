@@ -148,8 +148,9 @@ final class Surfaces {
 
     /// Whether the radio's background poll is due, which it then counts as made.
     func due(_ store: RaceStore, at now: Date) -> Bool {
-        guard store.radio.isOn,
-              now.timeIntervalSince(polled) >= Double(store.livePollWait(at: now)) else { return false }
+        // A minute without signal: a locked phone asks less often, for the battery.
+        let wait = max(store.livePollWait(at: now), store.liveMisses > 6 ? 30 : 0)
+        guard store.radio.isOn, now.timeIntervalSince(polled) >= Double(wait) else { return false }
         polled = now
         return true
     }

@@ -234,13 +234,15 @@ private nonisolated final class Stub: URLProtocol, @unchecked Sendable {
         var version = "a"
         var down = ""
         var broken = ""
+        /// A PDF that stops part way.
+        var cut = false
         let server = RaceServer("edition-\(UUID().uuidString.lowercased()).local")!
         let root: URL
 
         init(in root: URL) { self.root = root }
 
         static func body(_ name: String, _ version: String) -> Data {
-            name.hasSuffix(".pdf") ? Data("%PDF-\(version)".utf8)
+            name.hasSuffix(".pdf") ? Data("%PDF-1.7 %%EOF \(version)".utf8)
                 : UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).jpegData(withCompressionQuality: 1) { _ in }
                     + Data(version.utf8)
         }
@@ -256,7 +258,8 @@ private nonisolated final class Stub: URLProtocol, @unchecked Sendable {
                 download: { _, destination, _, _ in
                     let name = destination.lastPathComponent
                     if name == self.down { throw URLError(.notConnectedToInternet) }
-                    let body = name == self.broken ? Data("<html>".utf8) : Self.body(name, self.version)
+                    let body = name == self.broken ? Data("<html>".utf8)
+                        : self.cut && name.hasSuffix(".pdf") ? Data("%PDF-1.7".utf8) : Self.body(name, self.version)
                     try body.write(to: destination)
                     return nil
                 },
@@ -299,6 +302,17 @@ private nonisolated final class Stub: URLProtocol, @unchecked Sendable {
             guide.list(revision: broken + "-reset")
             try await guide.save()
         }
+    }
+
+    @Test @MainActor func aHalfCopiedPdfKeepsTheGoodGuide() async throws {
+        let guide = Guide(in: folder)
+        guide.list()
+        try await guide.save()
+        guide.version = "b"
+        guide.cut = true
+        guide.list(revision: "2")
+        await #expect(throws: URLError.self) { try await guide.save() }
+        #expect(guide.holds("guide.pdf", "a"))
     }
 
     // P5: the server leaves out a guide it can't read.

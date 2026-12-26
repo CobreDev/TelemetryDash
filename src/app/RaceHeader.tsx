@@ -18,13 +18,13 @@ const BEHIND_MS = 75_000;
  */
 function sessionFlag(card: StatusFlag, code: number): StatusFlag {
   const now = flagFromFeed(code);
-  if (now === 'none' || card === 'checkered' || (card.startsWith('stage-') && now !== 'red')) return card;
+  if (now === 'none' || card === 'checkered' || (card.startsWith('stage-') && now !== 'red' && now !== 'checkered')) return card;
   return now;
 }
 
 interface Props {
   seriesId: string;
-  card: (PaceRankingsCard & { final?: boolean; updatedAt?: number | null }) | null;
+  card: (PaceRankingsCard & { final?: boolean; updatedAt?: number | null; raceId?: number; runName?: string }) | null;
   cardError: unknown;
   live: LiveStatus | null;
   stale: boolean;
@@ -44,7 +44,10 @@ export function RaceHeader({ seriesId, card, cardError, live, stale, age }: Prop
     );
   }
   const { header } = card;
-  const current = live?.seriesId === seriesId ? live : null;
+  const series = live?.seriesId === seriesId ? live : null;
+  // The server can be on the next session before the card is: its flag isn't about these figures.
+  const moved = !!series && card.runName !== undefined && (series.raceId !== card.raceId || series.runName !== card.runName);
+  const current = moved ? null : series;
   // An unfinished session the server no longer counts as running (suspended overnight) is old news.
   // The server can be current while this page isn't: a view that stopped refreshing ages on its own.
   const lag = behindSince === null ? 0 : Date.now() - behindSince;
