@@ -547,7 +547,8 @@ What changed since the last look: pinned cars first, then the flags, then the cl
 - **NASCAR flags:** race control's flag changes, labelled by lap.
 
 A departure is compared once: returning uses it, and Control Center doesn't replace the comparison.
-Every series with timing is remembered, and Start over drops the earlier one.
+Every series that was on screen is remembered, never one only polled in the background, and Start
+over drops the earlier one.
 
 ### Venue map
 
@@ -733,8 +734,9 @@ Per race, live or finished (until the weekend ends). No season-long rankings.
 
 ## Radio, screens and battery (iPhone)
 
-- **IMSA Radio** keeps playing when you switch to NASCAR; NASCAR screens show a Stop IMSA Radio
-  button while it plays. Background time is held from the first silent second, and Play or return
+- **IMSA Radio** keeps playing when you switch to NASCAR; NASCAR screens, pages and sheets show a
+  Stop IMSA Radio button while it plays, and Resume after a pause, a call or pulled headphones.
+  Play or return leaves a connection that is under 10 seconds old to finish. Background time is held from the first silent second, and Play or return
   to the app retries at once.
 - **Locked with the radio on,** IMSA is polled and shown on the Lock Screen and widgets whichever
   sport was left open.

@@ -43,6 +43,12 @@ struct VenueMap: Codable, Equatable, Identifiable {
         .sorted { ($0.year, $0.id) > ($1.year, $1.id) }
     }
 
+    private static func copy(_ file: URL, taggedBy tag: URL) -> ResumingDownload.Held? {
+        guard FileManager.default.fileExists(atPath: file.path),
+              let tag = try? String(contentsOf: tag, encoding: .utf8) else { return nil }
+        return ResumingDownload.Held(tag: tag, file: file)
+    }
+
     /// Downloads the track's newest map and swaps it in whole. A server with none changes nothing.
     static func save(for weekend: RaceWeekend, into root: URL, get: RaceGet, download: RaceDownload,
                      progress: @escaping @MainActor (Double) -> Void = { _ in }) async throws {
@@ -59,20 +65,16 @@ struct VenueMap: Codable, Equatable, Identifiable {
         let destination = folder(in: root).appending(path: map.id, directoryHint: .isDirectory)
         let count = Double(map.files.count)
         for (index, name) in map.files.enumerated() {
-            // Finished on an earlier try that day; a part still arriving has another name.
+            // One finished on an earlier try is asked about too: the map may have been replaced.
             let arrived = staging.appending(path: "\(name).pdf")
-            let written = try? arrived.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
-            if let written, Date.now.timeIntervalSince(written) < 24 * 3600 { continue }
-            let tagFile = destination.appending(path: "\(name).tag")
-            let old = map.file(name, in: root)
-            let held = (try? String(contentsOf: tagFile, encoding: .utf8)).flatMap {
-                files.fileExists(atPath: old.path) ? ResumingDownload.Held(tag: $0, file: old) : nil
-            }
+            let arrivedTag = staging.appending(path: "\(name).tag")
+            let held = copy(arrived, taggedBy: arrivedTag)
+                ?? copy(map.file(name, in: root), taggedBy: destination.appendingPathComponent("\(name).tag"))
             let tag = try await download("\(path)/\(map.id)/\(name).pdf", staging.appending(path: "\(name).pdf"),
                                          held) { part in
                 Task { @MainActor in progress((Double(index) + part) / count) }
             }
-            if let tag { try Data(tag.utf8).write(to: staging.appending(path: "\(name).tag")) }
+            if let tag { try Data(tag.utf8).write(to: arrivedTag) } else { try? files.removeItem(at: arrivedTag) }
         }
         try JSONEncoder().encode(map).write(to: staging.appending(path: "map.json"))
         try RaceServer.install(staging, at: destination)

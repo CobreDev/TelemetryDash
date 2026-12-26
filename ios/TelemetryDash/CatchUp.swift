@@ -284,9 +284,14 @@ extension RaceStore {
         }
     }
 
-    /// Called as the app is left. Every series with timing is kept, not only the one on screen.
+    /// Called as the app is left. Every series that was on screen is kept, not only the last one.
+    /// What was only polled in the background since was never seen.
     func leftTiming(at date: Date = .now) {
-        updateEveryLooks { $0.leaving(look(at: $1), at: date) }
+        let shown = shownSeries.union([series])
+        updateEveryLooks { looks, series in
+            if shown.contains(series) { looks.leaving(look(at: series), at: date) }
+        }
+        shownSeries = []
     }
 
     func backToTiming(at date: Date = .now) {

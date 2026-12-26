@@ -50,6 +50,7 @@ final class RaceStore {
     var series: Series {
         didSet {
             guard series != oldValue else { return }
+            shownSeries.formUnion([oldValue, series])
             defaults.set(series.rawValue, forKey: Self.seriesKey)
             if series != .imsa { defaults.set(series.rawValue, forKey: Self.nascarKey) }
             closeNascarPages()
@@ -100,6 +101,8 @@ final class RaceStore {
     var battles: BattlesFeed?
     /// Asks for the battles that have failed in a row.
     @ObservationIgnored var battleMisses = 0
+    /// The series that have been on screen since the app was last left.
+    @ObservationIgnored var shownSeries: Set<Series> = []
     /// Followed driver ids, in the order followed. One list for both sports.
     var followed: [String] {
         didSet { defaults.set(followed, forKey: Self.followedKey) }
@@ -285,6 +288,7 @@ final class RaceStore {
         nascarDriversPath = []
         raceCards = [:]
         battles = nil
+        battleMisses = 0
         driverList = nil
         driverBook = nil
         driverProblem = nil
@@ -627,7 +631,6 @@ final class RaceStore {
 
     /// A change the server hasn't taken yet, kept so it can be sent after a lost signal.
     var alertsUnsent: Bool { defaults.bool(forKey: Self.alertsUnsentKey) }
-    var alertsPending: Bool { alertsUnsent || !alertsRetired.isEmpty }
     /// Whether there is something to send now.
     var alertsDue: Bool { alertsUnsent || alertsRetired.contains(where: retiredDue) }
     /// Back in the app, every old address is worth a try.
@@ -810,6 +813,8 @@ final class RaceStore {
                 if server == self.server { downloadProblem = "No spotter guide to save yet." }
             } else {
                 defaults.set(true, forKey: key)
+                // The venue map can take a while yet, and the new guide is already in place.
+                GuideAssets.clearCache()
             }
         } catch {
             if server == self.server { downloadProblem = stopped(earlier: saved(weekend) != nil) }
@@ -1100,6 +1105,7 @@ struct RaceDashboard: View {
         }
         // Only Timing shows the battles.
         .task(id: "\(scenePhase == .active) \(store.tab == .timing) \(store.sport) \(store.server?.base.absoluteString ?? "")") {
+            store.battleMisses = 0
             while scenePhase == .active, store.tab == .timing, store.server != nil, !Task.isCancelled {
                 let wait = await store.loadBattles()
                 try? await Task.sleep(for: .seconds(wait))

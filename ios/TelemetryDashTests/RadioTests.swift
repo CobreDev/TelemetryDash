@@ -118,6 +118,21 @@ struct RadioTests {
         #expect(links.all.count == made + 1)
     }
 
+    @Test func playAndReturningLeaveAConnectionStillStartingAlone() {
+        links.playing()
+        links.latest.state = .lost
+        links.tick()
+        links.tick()
+        #expect(radio.phase == .connecting && links.all.count == 2)
+        links.tick(5)
+        radio.retryNow()
+        radio.resume()
+        #expect(links.all.count == 2)
+        links.tick(5)
+        radio.retryNow()
+        #expect(links.all.count == 3)
+    }
+
     @Test func nothingPlaysAfterStop() {
         links.playing()
         radio.stop()

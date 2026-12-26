@@ -89,7 +89,8 @@ struct WeakSignalTests {
         store.clock = { .now.addingTimeInterval(300) }
         await store.syncAlerts()
         #expect(sent == ["first false"])
-        #expect(!store.alertsPending)
+        store.retryRetiredAlerts()
+        #expect(!store.alertsDue)
     }
 
     // P8
@@ -162,7 +163,9 @@ struct WeakSignalTests {
         sent = []
         await store.syncAlerts()
         #expect(sent == ["second true"])
-        #expect(!store.alertsUnsent && store.alertsPending)
+        #expect(!store.alertsUnsent)
+        store.retryRetiredAlerts()
+        #expect(store.alertsDue)
     }
 
     private func season(_ id: String) -> Data {

@@ -65,6 +65,7 @@ struct RaceBrowser<Item: Hashable, Primary: View, Detail: View>: View {
                         detail(item)
                             .navigationTitle(title)
                             .navigationBarTitleDisplayMode(.inline)
+                            .toolbar { RadioToolbarItem(store: store) }
                     }
                 }
                 // On the stack, as folding with a car open shows that page and not the list.
@@ -186,12 +187,7 @@ struct RaceBrowser<Item: Hashable, Primary: View, Detail: View>: View {
                         Button(screen.title, systemImage: screen.symbol) { store.trackside = screen }
                     }
                 }
-                // IMSA Radio's own button is on the IMSA timing tab, so NASCAR's screens carry a stop.
-                if store.sport == .nascar, store.radio.isOn {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("Stop IMSA Radio", systemImage: "stop.circle.fill") { store.radio.stop() }
-                    }
-                }
+                RadioToolbarItem(store: store)
                 ToolbarItem(placement: .primaryAction) {
                     Button("Settings", systemImage: "gearshape", action: openSettings)
                 }
@@ -206,5 +202,23 @@ struct RaceBrowser<Item: Hashable, Primary: View, Detail: View>: View {
             if !frame.isNull, !frame.isEmpty { return frame }
         }
         return nil
+    }
+}
+
+/// IMSA Radio's own button is on the IMSA timing tab, so NASCAR's screens carry one here: a stop
+/// while it plays, and a way back after a pause, a call or pulled headphones.
+struct RadioToolbarItem: ToolbarContent {
+    let store: RaceStore
+
+    var body: some ToolbarContent {
+        if store.sport == .nascar, store.radio.phase != .stopped {
+            ToolbarItem(placement: .primaryAction) {
+                if store.radio.isOn {
+                    Button("Stop IMSA Radio", systemImage: "stop.circle.fill") { store.radio.stop() }
+                } else {
+                    Button("Resume IMSA Radio", systemImage: "play.circle.fill") { store.radio.resume() }
+                }
+            }
+        }
     }
 }

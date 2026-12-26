@@ -41,6 +41,7 @@ struct TracksideSheet: View {
             .navigationTitle(screen.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                RadioToolbarItem(store: store)
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { store.trackside = nil }
                 }

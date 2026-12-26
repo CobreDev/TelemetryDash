@@ -108,6 +108,8 @@ final class Radio {
     func retryNow() {
         switch phase {
         case .waitingToRetry: break
+        // A stream can take several seconds to start, so a young attempt is left to it.
+        case .connecting where quiet < 10: return
         case .connecting, .playing:
             guard quiet > 0, link?.state != .playing else { return }
         case .stopped, .paused, .headphonesRemoved, .interrupted: return

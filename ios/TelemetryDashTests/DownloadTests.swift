@@ -134,6 +134,14 @@ private nonisolated final class Stub: URLProtocol, @unchecked Sendable {
         #expect(Stub.asked.last?.value(forHTTPHeaderField: "If-None-Match") == "\"v1\"")
     }
 
+    @Test func anUnchangedFileAlreadyInPlaceIsKept() async throws {
+        try Data("held".utf8).write(to: file)
+        Stub.answers = [.init(status: 304, headers: ["ETag": "\"v1\""])]
+        try await ResumingDownload.run(url, to: file, unless: .init(tag: "\"v1\"", file: file),
+                                       session: URLSession(configuration: Stub.configuration))
+        #expect(try text() == "held")
+    }
+
     @Test @MainActor func anUpdateFetchesOnlyWhatChangedAndAFailedOneChangesNothing() async throws {
         let server = try #require(RaceServer("guide.local"))
         var versions = ["5.jpg": "a", "7.jpg": "b", "guide.pdf": "c"]

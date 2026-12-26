@@ -183,8 +183,11 @@ nonisolated enum ResumingDownload {
                 if let error { throw error }
                 let files = FileManager.default
                 if unchanged, let known {
-                    try? files.removeItem(at: destination)
-                    try files.copyItem(at: known.file, to: destination)
+                    // The held copy may be the one at the destination already.
+                    if known.file != destination {
+                        try? files.removeItem(at: destination)
+                        try files.copyItem(at: known.file, to: destination)
+                    }
                     return Optional(known.tag)
                 }
                 let part = ResumingDownload.part(destination)

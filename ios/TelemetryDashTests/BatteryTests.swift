@@ -106,7 +106,7 @@ struct BatteryTests {
         #expect(old == 1)
 
         now += 20
-        #expect(!store.alertsDue && store.alertsPending)
+        #expect(!store.alertsDue)
         await store.syncAlerts()
         #expect(old == 1)
         // A change still goes out at once.
@@ -122,7 +122,19 @@ struct BatteryTests {
         store.retryRetiredAlerts()
         #expect(store.alertsDue)
         await store.syncAlerts()
-        #expect(old == 3 && store.alertsPending)
+        #expect(old == 3)
+        store.retryRetiredAlerts()
+        // Still waiting to be told.
+        #expect(store.alertsDue)
+    }
+
+    @Test func anotherServerStartsTheBattlesQuickRetryAfresh() async {
+        let store = store()
+        await store.connect(to: host())
+        _ = await store.loadBattles()
+        _ = await store.loadBattles()
+        await store.connect(to: host())
+        #expect(await store.loadBattles() == 10)
     }
 
     @Test func theImageCachesHaveALimit() {

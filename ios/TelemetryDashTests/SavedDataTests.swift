@@ -54,31 +54,70 @@ struct SavedDataTests {
         #expect(width() != first && page() == 9)
     }
 
-    @Test func aFinishedVenueMapFileIsNotFetchedAgain() async throws {
+    @Test func aFinishedVenueMapFileIsOnlyCheckedNotFetchedAgain() async throws {
         let folder = try folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let daytona = RaceWeekend(id: "daytona-2027", name: "R", track: "Daytona International Speedway", dates: "",
                                   timeZone: .gmt, source: URL(string: "https://example.com")!, sourceTitle: "",
                                   sessions: [], entries: [], guide: nil)
         let listing = #"[{"id":"daytona-2026","track":"daytona","year":2026,"files":["facility","team-maps"]}]"#
-        var asked: [String] = []
+        var fetched: [String] = []
         var down = "team-maps.pdf"
         func save() async throws {
             try await VenueMap.save(for: daytona, into: folder, get: { _ in (Data(listing.utf8), 200) },
-                                    download: { _, destination, _, _ in
+                                    download: { _, destination, held, _ in
                                         let name = destination.lastPathComponent
-                                        asked.append(name)
                                         if name == down { throw URLError(.networkConnectionLost) }
+                                        // Named back with its tag, the server answers that it's unchanged.
+                                        if held?.file == destination { return held?.tag }
+                                        fetched.append(name)
                                         try Data("%PDF-".utf8).write(to: destination)
                                         return "\"v1\""
                                     })
         }
         await #expect(throws: URLError.self) { try await save() }
-        asked = []
+        fetched = []
         down = ""
         try await save()
-        #expect(asked == ["team-maps.pdf"])
+        #expect(fetched == ["team-maps.pdf"])
         #expect(VenueMap.saved(in: folder).map(\.files) == [["facility", "team-maps"]])
+    }
+
+    @Test func aStagedMapFileIsCheckedAgainBeforeItIsInstalled() async throws {
+        let folder = try folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let daytona = RaceWeekend(id: "daytona-2027", name: "R", track: "Daytona International Speedway", dates: "",
+                                  timeZone: .gmt, source: URL(string: "https://example.com")!, sourceTitle: "",
+                                  sessions: [], entries: [], guide: nil)
+        let listing = #"[{"id":"daytona-2026","track":"daytona","year":2026,"files":["facility","team-maps"]}]"#
+        var edition = "v1"
+        var down = "team-maps.pdf"
+        func save() async throws {
+            try await VenueMap.save(for: daytona, into: folder, get: { _ in (Data(listing.utf8), 200) },
+                                    download: { _, destination, held, _ in
+                                        if destination.lastPathComponent == down { throw URLError(.networkConnectionLost) }
+                                        let tag = "\"\(edition)\""
+                                        // As the server does: unchanged keeps the copy already held.
+                                        if let held, held.tag == tag {
+                                            if held.file != destination {
+                                                try? FileManager.default.removeItem(at: destination)
+                                                try FileManager.default.copyItem(at: held.file, to: destination)
+                                            }
+                                        } else {
+                                            try Data(edition.utf8).write(to: destination)
+                                        }
+                                        return tag
+                                    })
+        }
+        await #expect(throws: URLError.self) { try await save() }
+        // Replaced on the server under the same id before the retry.
+        edition = "v2"
+        down = ""
+        try await save()
+        let map = try #require(VenueMap.saved(in: folder).first)
+        for name in map.files {
+            #expect(try String(contentsOf: map.file(name, in: folder), encoding: .utf8) == "v2")
+        }
     }
 
     @Test func savedResultsAreMarkedOnTheWidgets() throws {

@@ -62,6 +62,28 @@ struct CatchUpTests {
         #expect(store.looks.seen?.cars.map(\.number) == ["7"])
     }
 
+    @Test @MainActor func whatOnlyABackgroundPollReadIsNotTakenAsSeen() throws {
+        let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        let store = RaceStore(defaults: defaults)
+        func poll(_ updated: Int) throws {
+            try store.showLive(Data(#"""
+            {"now":10000000,"live":{"event":"E","session":"Race","updatedAt":\#(updated),"flag":"Green",
+            "cars":[{"number":"7","classId":"GTP","classPosition":1}]}}
+            """#.utf8), at: start)
+        }
+        try poll(4_000_000)
+        let seen = store.live?.live?.updated
+        store.series = .cup
+        store.leftTiming(at: start)
+        // The radio polls IMSA while the phone is locked on Cup.
+        try poll(9_000_000)
+        store.backToTiming(at: start.addingTimeInterval(7200))
+        store.leftTiming(at: start.addingTimeInterval(7260))
+        store.backToTiming(at: start.addingTimeInterval(8000))
+        store.series = .imsa
+        #expect(store.looks.seen?.at == seen)
+    }
+
     @Test func nothingOnScreenOrAnOlderKeptCopyLeavesTheLastOne() {
         var looks = Looks()
         looks.leaving(look([], after: 100), at: start)
