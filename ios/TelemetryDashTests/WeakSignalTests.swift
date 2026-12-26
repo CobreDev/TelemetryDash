@@ -68,6 +68,63 @@ struct WeakSignalTests {
         #expect(relaunched.live?.live?.elapsed == "24:00:00")
     }
 
+    // P8
+    @Test func anUnsentAlertsOffStaysWithItsServer() async throws {
+        let (first, second) = (host(), host())
+        let store = store()
+        var down: Set<String> = []
+        var sent: [String] = []
+        store.sendChoices = { server, choices in
+            let name = server.base.host() ?? ""
+            if down.contains(name) { throw URLError(.notConnectedToInternet) }
+            if let choices { sent.append("\(name == first ? "first" : "second") \(choices.enabled)") }
+            return AlertsAnswer(topic: name)
+        }
+        await store.connect(to: first)
+        store.alertsOn = true
+        await store.syncAlerts()
+        down = [first]
+        store.alertsOn = false
+        await store.syncAlerts()
+
+        sent = []
+        await store.connect(to: second)
+        await store.syncAlerts()
+        #expect(sent.isEmpty)
+        down = []
+        await store.syncAlerts()
+        #expect(sent == ["first false"])
+        #expect(!store.alertsPending)
+    }
+
+    // P8
+    @Test func changingServersTurnsTheOldOneOff() async throws {
+        let (first, second) = (host(), host())
+        let store = store()
+        var sent: [String] = []
+        store.sendChoices = { server, choices in
+            let name = server.base.host() ?? ""
+            if let choices { sent.append("\(name == first ? "first" : "second") \(choices.enabled)") }
+            return AlertsAnswer(topic: name)
+        }
+        await store.connect(to: first)
+        store.alertsOn = true
+        await store.syncAlerts()
+
+        sent = []
+        await store.connect(to: second)
+        await store.syncAlerts()
+        #expect(sent.filter { $0 == "first false" }.count == 1)
+        // The new server has the last word, in case both addresses are one server.
+        #expect(sent.last == "second true")
+
+        // Back again: it is turned on again, and the other one off.
+        sent = []
+        await store.connect(to: first)
+        await store.syncAlerts()
+        #expect(sent.contains("second false") && sent.last == "first true")
+    }
+
     // Save weekend's first steps
     @Test func aTricklingConnectionStillSavesTheScheduleAndForecast() async throws {
         let store = store()

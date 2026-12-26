@@ -209,6 +209,7 @@ final class RaceStore {
     private static let alertsKey = "alertsOn"
     private static let alertKindsKey = "alertKinds"
     private static let alertsUnsentKey = "alertsUnsent"
+    private static let alertsRetiredKey = "alertsRetired"
     private static let alertTopicKey = "alertTopic"
     private static let alertTopicChangedKey = "alertTopicChanged"
     private static let activityKey = "lockScreenActivity"
@@ -339,7 +340,10 @@ final class RaceStore {
         let trimmed = address.trimmingCharacters(in: .whitespacesAndNewlines)
         defaults.set(trimmed, forKey: Self.serverKey)
         let next = RaceServer(trimmed)
-        if next != server { use(next) }
+        if next != server {
+            leaveAlerts(for: next)
+            use(next)
+        }
         guard next != nil else {
             serverStatus = trimmed.isEmpty ? nil : "That address isn't valid."
             return
@@ -603,6 +607,25 @@ final class RaceStore {
 
     /// A change the server hasn't taken yet, kept so it can be sent after a lost signal.
     var alertsUnsent: Bool { defaults.bool(forKey: Self.alertsUnsentKey) }
+    var alertsPending: Bool { alertsUnsent || !alertsRetired.isEmpty }
+
+    /// Addresses of servers left behind that haven't yet been told to stop alerting.
+    private var alertsRetired: [String] {
+        get { defaults.stringArray(forKey: Self.alertsRetiredKey) ?? [] }
+        set { defaults.set(newValue, forKey: Self.alertsRetiredKey) }
+    }
+
+    /// The server being left is to be turned off, which also carries an "off" it hadn't taken.
+    private func leaveAlerts(for next: RaceServer?) {
+        var retired = alertsRetired
+        let address = next?.base.absoluteString
+        // One come back to is sent the current choices instead.
+        let back = retired.contains { $0 == address }
+        if let server, alertsOn || alertsUnsent { retired.append(server.base.absoluteString) }
+        retired.removeAll { $0 == address }
+        alertsRetired = Set(retired).sorted()
+        defaults.set(alertsOn || back || (server == nil && alertsUnsent), forKey: Self.alertsUnsentKey)
+    }
 
     /// Pins and kinds matter only while alerts are on; a device with them off says nothing.
     private func alertChoicesChanged() {
@@ -620,24 +643,49 @@ final class RaceStore {
         let previous = alertSync
         let task = Task {
             await previous?.value
-            guard let server, defaults.object(forKey: Self.alertsKey) != nil else { return }
+            guard defaults.object(forKey: Self.alertsKey) != nil else { return }
             // Keeps going if the phone is locked straight after a change.
             let background = BackgroundTime()
             background.begin("alerts")
             defer { background.end() }
-            let choices = alertsOn || alertsUnsent ? alertChoices : nil
-            do {
-                let answer = try await server.alerts(choices)
-                guard server == self.server else { return }
-                if choices == alertChoices { defaults.set(false, forKey: Self.alertsUnsentKey) }
-                noteTopic(answer.topic)
-            } catch {
-                guard server == self.server, alertsOn || alertsUnsent else { return }
-                alertStatus = "Not sent to the server yet. \(RaceServer.problem(error))"
+            await sendCurrentAlerts()
+            // The current server first, so an old address that can't be reached delays nothing.
+            if await retireAlerts(), alertsOn {
+                // It may have been this server under another address.
+                defaults.set(true, forKey: Self.alertsUnsentKey)
+                await sendCurrentAlerts()
             }
         }
         alertSync = task
         await task.value
+    }
+
+    private func sendCurrentAlerts() async {
+        guard let server else { return }
+        let choices = alertsOn || alertsUnsent ? alertChoices : nil
+        do {
+            let answer = try await sendChoices(server, choices)
+            guard server == self.server else { return }
+            if choices == alertChoices { defaults.set(false, forKey: Self.alertsUnsentKey) }
+            noteTopic(answer.topic)
+        } catch {
+            guard server == self.server, alertsOn || alertsUnsent else { return }
+            alertStatus = "Not sent to the server yet. \(RaceServer.problem(error))"
+        }
+    }
+
+    /// True when any server left behind took its "off".
+    private func retireAlerts() async -> Bool {
+        var told = false
+        for address in alertsRetired {
+            guard address != server?.base.absoluteString, let old = RaceServer(address) else { continue }
+            var off = alertChoices
+            off.enabled = false
+            guard (try? await sendChoices(old, off)) != nil else { continue }
+            alertsRetired.removeAll { $0 == address }
+            told = true
+        }
+        return told
     }
 
     /// Another server has its own topic, which ntfy has to be told about.
@@ -968,7 +1016,7 @@ struct RaceDashboard: View {
         // An alert change lost to a weak signal is sent again while the app is open.
         .task(id: scenePhase == .active) {
             while scenePhase == .active, !Task.isCancelled {
-                if store.alertsUnsent { await store.syncAlerts() }
+                if store.alertsPending { await store.syncAlerts() }
                 try? await Task.sleep(for: .seconds(20))
             }
         }
