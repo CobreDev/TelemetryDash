@@ -25,13 +25,6 @@ struct WeakSignalTests {
         """#.utf8)
     }
 
-    private func season(_ id: String) -> Data {
-        Data(#"""
-        {"version":1,"radio":{},"events":[{"id":"\#(id)","name":"X","track":"T","starts":"2027-04-16",
-        "ends":"2027-04-17","zone":"America/New_York","url":"https://example.com","sessions":[],"entries":[]}]}
-        """#.utf8)
-    }
-
     // P2
     @Test func liveTimingIsAsOldAsTheAskingAndAVeryLateAnswerIsDropped() async throws {
         let store = store()
@@ -123,6 +116,52 @@ struct WeakSignalTests {
         await store.connect(to: first)
         await store.syncAlerts()
         #expect(sent.contains("second false") && sent.last == "first true")
+    }
+
+    private func season(_ id: String) -> Data {
+        Data(#"""
+        {"version":1,"radio":{},"events":[{"id":"\#(id)","name":"X","track":"T","starts":"2027-04-16",
+        "ends":"2027-04-17","zone":"America/New_York","url":"https://example.com","sessions":[],"entries":[]}]}
+        """#.utf8)
+    }
+
+    // P12
+    @Test func aChangedOrRemovedGuideChangesItsRosterAtOnce() async throws {
+        let store = store()
+        let address = host()
+        let server = try #require(RaceServer(address))
+        defer { try? FileManager.default.removeItem(at: server.folder()) }
+        let folder = server.folder().appending(path: "guides/x-2027")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        func roster(_ team: String) throws {
+            try JSONEncoder().encode([CarEntry(number: "7", classId: .gtp, team: team, vehicle: "V", drivers: [])])
+                .write(to: folder.appending(path: "entries.json"))
+        }
+        try roster("Old team")
+        let body = season("x-2027")
+        store.request = { _, path, _ in
+            guard path.hasSuffix("/events") else { throw URLError(.notConnectedToInternet) }
+            return (body, 200)
+        }
+        await store.connect(to: address)
+        let weekend = try #require(store.weekends.first)
+        #expect(weekend.entries.map(\.team) == ["Old team"])
+
+        try roster("New team")
+        store.fillRosters()
+        #expect(store.weekends.first?.entries.map(\.team) == ["New team"])
+
+        store.removeSaved(weekend)
+        #expect(store.weekends.first?.entries.isEmpty == true)
+    }
+
+    // P12
+    @Test func aRunningCarIsListedInTheClassTheFeedGives() throws {
+        let car = try JSONDecoder().decode(LiveFeed.Car.self, from: Data(#"{"number":"7","classId":"GTD"}"#.utf8))
+        let roster = [CarEntry(number: "7", classId: .lmp2, team: "T", vehicle: "V", drivers: ["A"], guidePage: 3)]
+        let entry = try #require(RaceTiming.entry(for: car, in: roster))
+        #expect(entry.classId == .gtd)
+        #expect(entry.team == "T" && entry.drivers == ["A"] && entry.guidePage == 3)
     }
 
     // Save weekend's first steps

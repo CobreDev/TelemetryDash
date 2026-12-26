@@ -412,7 +412,11 @@ struct RaceCars: View {
                 }
             }
         } detail: { selected in
-            let chosen: CarEntry? = if case .car(let car) = selected { car } else { nil }
+            let chosen: CarEntry? = if case .car(let car) = selected {
+                weekend.entries.first { $0.number == car.number } ?? car
+            } else {
+                nil
+            }
             if selected == .myDrivers {
                 MyDriversScreen(store: store)
             } else if let car = chosen ?? weekend.entries.first(where: { store.favorites.contains($0.number) }) {
@@ -514,14 +518,21 @@ struct RaceTiming: View {
         } ?? store.archive
     }
 
+    /// Nil for a class this app doesn't know.
+    static func entry(for live: LiveFeed.Car, in roster: [CarEntry]) -> CarEntry? {
+        guard let raceClass = RaceClass(rawValue: live.classId) else { return nil }
+        let listed = roster.first { $0.number == live.number }
+        // Listed in the class it is running in, whatever the entry list says.
+        return CarEntry(number: live.number, classId: raceClass, team: listed?.team ?? live.team ?? "",
+                        vehicle: listed?.vehicle ?? live.vehicle ?? "",
+                        drivers: listed?.drivers ?? live.driver.map { [$0] } ?? [], guidePage: listed?.guidePage)
+    }
+
     /// Live cars are joined to the matched roster.
     private var timed: [(car: CarEntry, standing: TimedStanding?)] {
         guard let session else { return [] }
         return session.cars.compactMap { live in
-            guard let raceClass = RaceClass(rawValue: live.classId) else { return nil }
-            let entry = weekend?.entries.first { $0.number == live.number }
-                ?? CarEntry(number: live.number, classId: raceClass, team: live.team ?? "",
-                            vehicle: live.vehicle ?? "", drivers: live.driver.map { [$0] } ?? [])
+            guard let entry = Self.entry(for: live, in: weekend?.entries ?? []) else { return nil }
             let standing = TimedStanding(number: live.number, position: live.classPosition ?? 0,
                                           gap: live.classGap ?? "—", lastLap: live.lastLap ?? "—",
                                           driver: live.driver, live: live)
@@ -611,8 +622,9 @@ struct RaceTiming: View {
             }
         } detail: { car in
             if let car, let weekend = weekend ?? unmatched {
-                CarDetail(car: car, weekend: weekend, store: store,
-                          standing: timed.first { $0.car.number == car.number }?.standing)
+                let now = timed.first { $0.car.number == car.number }
+                CarDetail(car: now?.car ?? weekend.entries.first { $0.number == car.number } ?? car,
+                          weekend: weekend, store: store, standing: now?.standing)
             } else if session == nil, let next = store.upcoming() {
                 WeekendDetail(weekend: next, store: store, label: noSession,
                               offline: store.liveFailed) { store.browse(next) }

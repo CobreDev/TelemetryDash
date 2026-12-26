@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -89,5 +89,49 @@ describe('guide PDF', () => {
 
   it('404s a guide that is not there', async () => {
     expect((await app.request('/api/v1/series/weathertech/guides/none/guide.pdf')).status).toBe(404);
+  });
+});
+
+describe('guide list', () => {
+  const list = async () => (await (await app.request('/api/v1/series/weathertech/guides')).json()) as { id: string; cars: string[]; pdf: boolean; revision?: string }[];
+  const found = async (id: string) => (await list()).find((guide) => guide.id === id);
+  const make = async (id: string, files: Record<string, string>) => {
+    await mkdir(join(dir, 'imsa', 'guides', id, 'cars'), { recursive: true });
+    for (const [name, body] of Object.entries(files)) await writeFile(join(dir, 'imsa', 'guides', id, name), body);
+  };
+
+  it('changes its revision with any file', async () => {
+    await make('rev-2027', { 'guide.pdf': '%PDF-a', 'cars/5.jpg': 'art' });
+    const first = (await found('rev-2027'))?.revision;
+    expect(first).toBeTruthy();
+    expect((await found('rev-2027'))?.revision).toBe(first);
+    await writeFile(join(dir, 'imsa', 'guides', 'rev-2027', 'cars', '5.jpg'), 'new art');
+    expect((await found('rev-2027'))?.revision).not.toBe(first);
+  });
+
+  it('leaves out a guide with nothing in it', async () => {
+    await make('empty-2027', { 'guide.json': '{"label":"Empty"}' });
+    expect(await found('empty-2027')).toBeUndefined();
+  });
+
+  it('leaves out a guide with a file it cannot use', async () => {
+    await make('blank-2027', { 'guide.pdf': '%PDF-a', 'cars/5.jpg': '' });
+    await make('torn-2027', { 'guide.pdf': '%PDF-a', 'guide.json': '{"label":' });
+    expect(await found('blank-2027')).toBeUndefined();
+    expect(await found('torn-2027')).toBeUndefined();
+  });
+
+  // Root reads everything whatever the mode says.
+  it.skipIf(process.getuid?.() === 0)('leaves out a guide it is not allowed to read', async () => {
+    for (const [id, locked] of [['dir-2027', 'cars'], ['pdf-2027', 'guide.pdf']] as const) {
+      await make(id, { 'guide.pdf': '%PDF-a', 'cars/5.jpg': 'art' });
+      const path = join(dir, 'imsa', 'guides', id, locked);
+      await chmod(path, 0o000);
+      try {
+        expect(await found(id), id).toBeUndefined();
+      } finally {
+        await chmod(path, 0o755);
+      }
+    }
   });
 });

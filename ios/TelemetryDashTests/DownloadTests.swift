@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+import UIKit
 @testable import TelemetryDash
 
 /// Answers downloads from a script, and notes what was asked for.
@@ -150,14 +151,15 @@ private nonisolated final class Stub: URLProtocol, @unchecked Sendable {
                         try FileManager.default.copyItem(at: held.file, to: destination)
                     } else {
                         fetched.append(name)
-                        try Data(version.utf8).write(to: destination)
+                        try Guide.body(name, version).write(to: destination)
                     }
                     return version
                 },
                 progress: { _ in })
         }
-        func installed(_ name: String) -> String? {
-            try? String(contentsOf: server.folder(in: folder).appending(path: "guides/x-2027/\(name)"), encoding: .utf8)
+        func installed(_ name: String, _ version: String) -> Bool {
+            let file = server.folder(in: folder).appending(path: "guides/x-2027/\(name)")
+            return (try? Data(contentsOf: file))?.suffix(version.utf8.count) == Data(version.utf8)
         }
 
         try await save()
@@ -168,13 +170,13 @@ private nonisolated final class Stub: URLProtocol, @unchecked Sendable {
         down = "guide.pdf"
         await #expect(throws: URLError.self) { try await save() }
         #expect(fetched == ["5.jpg"])
-        #expect(installed("cars/5.jpg") == "a" && installed("guide.pdf") == "c")
+        #expect(installed("cars/5.jpg", "a") && installed("guide.pdf", "c"))
 
         down = ""
         fetched = []
         try await save()
         #expect(fetched.isEmpty)
-        #expect(installed("cars/5.jpg") == "new" && installed("cars/7.jpg") == "b" && installed("guide.pdf") == "c")
+        #expect(installed("cars/5.jpg", "new") && installed("cars/7.jpg", "b") && installed("guide.pdf", "c"))
     }
 
     @Test @MainActor func aHalfSaveKeepsItsFilesAndTheEarlierCopy() async throws {
@@ -191,7 +193,7 @@ private nonisolated final class Stub: URLProtocol, @unchecked Sendable {
                 download: { path, destination, _, _ in
                     if !down.isEmpty, path.hasSuffix(down) { throw URLError(.notConnectedToInternet) }
                     fetched.append(destination.lastPathComponent)
-                    try Data(label.utf8).write(to: destination)
+                    try Guide.body(destination.lastPathComponent, label).write(to: destination)
                     return nil
                 },
                 progress: { _ in })
@@ -216,5 +218,91 @@ private nonisolated final class Stub: URLProtocol, @unchecked Sendable {
         fetched = []
         _ = try await save()
         #expect(saved() == "Sebring" && fetched == ["7.jpg", "guide.pdf"])
+    }
+
+    /// A guide whose pictures are real enough to decode, with a version after the picture.
+    @MainActor private final class Guide {
+        var listing = ""
+        var version = "a"
+        var down = ""
+        var broken = ""
+        let server = RaceServer("edition-\(UUID().uuidString.lowercased()).local")!
+        let root: URL
+
+        init(in root: URL) { self.root = root }
+
+        static func body(_ name: String, _ version: String) -> Data {
+            name.hasSuffix(".pdf") ? Data("%PDF-\(version)".utf8)
+                : UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).jpegData(withCompressionQuality: 1) { _ in }
+                    + Data(version.utf8)
+        }
+
+        func list(cars: String = #""5","7""#, pdf: Bool = true, revision: String = "1") {
+            listing = #"[{"id":"x-2027","label":"X","cars":[\#(cars)],"pdf":\#(pdf),"revision":"\#(revision)"}]"#
+        }
+
+        func save() async throws {
+            _ = try await GuideDownload.save(
+                for: "x-2027", from: server, in: root,
+                get: { _ in (Data(self.listing.utf8), 200) },
+                download: { _, destination, _, _ in
+                    let name = destination.lastPathComponent
+                    if name == self.down { throw URLError(.notConnectedToInternet) }
+                    let body = name == self.broken ? Data("<html>".utf8) : Self.body(name, self.version)
+                    try body.write(to: destination)
+                    return nil
+                },
+                progress: { _ in })
+        }
+
+        func holds(_ name: String, _ version: String) -> Bool {
+            let file = server.folder(in: root).appending(path: "guides/x-2027/\(name)")
+            return (try? Data(contentsOf: file))?.suffix(version.utf8.count) == Data(version.utf8)
+        }
+    }
+
+    // P5
+    @Test @MainActor func anEmptyOrUnreadableUpdateKeepsTheGoodGuide() async throws {
+        let guide = Guide(in: folder)
+        guide.list()
+        try await guide.save()
+        func good() -> Bool {
+            guide.holds("cars/5.jpg", "a") && guide.holds("cars/7.jpg", "a") && guide.holds("guide.pdf", "a")
+        }
+        #expect(good())
+
+        guide.version = "b"
+        for (cars, pdf) in [("", true), ("", false), (#""5","7""#, false)] {
+            guide.list(cars: cars, pdf: pdf, revision: "2")
+            try? await guide.save()
+            #expect(good(), "cars [\(cars)], pdf \(pdf)")
+        }
+        for broken in ["5.jpg", "guide.pdf"] {
+            guide.list(revision: broken)
+            guide.broken = broken
+            await #expect(throws: URLError.self) { try await guide.save() }
+            #expect(good(), "\(broken)")
+            // The bad file isn't kept, so the next try asks for it again.
+            guide.broken = ""
+            guide.version = "c"
+            try await guide.save()
+            #expect(guide.holds(broken == "5.jpg" ? "cars/5.jpg" : broken, "c"))
+            guide.version = "a"
+            guide.list(revision: broken + "-reset")
+            try await guide.save()
+        }
+    }
+
+    // P6
+    @Test @MainActor func aResumedDownloadOfANewEditionStartsOver() async throws {
+        let guide = Guide(in: folder)
+        guide.list()
+        guide.down = "guide.pdf"
+        await #expect(throws: URLError.self) { try await guide.save() }
+        guide.version = "b"
+        guide.down = ""
+        guide.list(revision: "2")
+        try await guide.save()
+        #expect(guide.holds("cars/5.jpg", "b") && guide.holds("cars/7.jpg", "b") && guide.holds("guide.pdf", "b"))
     }
 }

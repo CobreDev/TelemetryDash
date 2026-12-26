@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 
 enum RaceClass: String, CaseIterable, Codable {
     case gtp = "GTP"
@@ -405,6 +405,8 @@ enum GuideDownload {
         let id, label: String
         let cars: [String]
         let pdf: Bool
+        /// Changes with any file in the guide; older servers don't send it.
+        let revision: String?
         let eventId: String?
         let entries: [Lossy<CarEntry>]?
 
@@ -426,6 +428,7 @@ enum GuideDownload {
     private struct Pending: Codable, Equatable {
         let id, label: String
         let names: [String]
+        let revision: String?
     }
 
     /// Half a download is picked up again for this long.
@@ -463,9 +466,17 @@ enum GuideDownload {
         let cars = guide.cars.filter(RaceServer.isSafeNumber)
         var names = cars.map { "cars/\($0).jpg" }
         if guide.pdf { names.append("guide.pdf") }
+        let entries = (guide.entries ?? []).compactMap(\.value)
+        // A server that can't read its guide lists less of it, which mustn't replace a good copy.
+        let held = saved(guide.event, in: folder)
+        if cars.isEmpty && (held?.pictures ?? 0) > 0 || !guide.pdf && held?.hasPDF == true
+            || entries.isEmpty && !Self.entries(guide.event, in: folder).isEmpty {
+            throw URLError(.badServerResponse)
+        }
+        if names.isEmpty { return nil }
 
         let staging = staging(guide.event, in: folder)
-        let pending = Pending(id: guide.id, label: guide.label, names: names)
+        let pending = Pending(id: guide.id, label: guide.label, names: names, revision: guide.revision)
         let note = staging.appending(path: "pending.json")
         let noted = (try? Data(contentsOf: note)).flatMap { try? JSONDecoder().decode(Pending.self, from: $0) }
         let started = try? note.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
@@ -489,17 +500,21 @@ enum GuideDownload {
                 let remote = "\(path)/\(guide.id)/\(name)"
                 let old = destination.appending(path: name)
                 let held = installed[remote].flatMap {
-                    files.fileExists(atPath: old.path) ? ResumingDownload.Held(tag: $0, file: old) : nil
+                    isReadable(old) ? ResumingDownload.Held(tag: $0, file: old) : nil
                 }
-                arrived[remote] = try await download(remote, file, held) { part in
+                let tag = try await download(remote, file, held) { part in
                     Task { @MainActor in progress((Double(index) + part) / count) }
                 }
+                guard isReadable(file) else {
+                    try? files.removeItem(at: file)
+                    throw URLError(.cannotDecodeContentData)
+                }
+                arrived[remote] = tag
                 try JSONEncoder().encode(arrived).write(to: staging.appending(path: "tags.json"), options: .atomic)
             }
             bytes += ResumingDownload.size(file)
             progress(Double(index + 1) / Double(names.count))
         }
-        let entries = (guide.entries ?? []).compactMap(\.value)
         try JSONEncoder().encode(entries).write(to: staging.appending(path: "entries.json"))
         let info = SavedGuide(label: guide.label, savedAt: .now, pictures: cars.count, hasPDF: guide.pdf, bytes: bytes)
         try JSONEncoder().encode(info).write(to: staging.appending(path: "info.json"))
@@ -507,6 +522,14 @@ enum GuideDownload {
 
         try RaceServer.install(staging, at: destination)
         return guide.event
+    }
+
+    /// Whether a picture opens, or a PDF starts like one.
+    private static func isReadable(_ file: URL) -> Bool {
+        guard file.pathExtension == "pdf" else { return UIImage(contentsOfFile: file.path) != nil }
+        let handle = try? FileHandle(forReadingFrom: file)
+        defer { try? handle?.close() }
+        return (try? handle?.read(upToCount: 5)) == Data("%PDF-".utf8)
     }
 
     private static func isSafeGuide(_ guide: Guide) -> Bool {

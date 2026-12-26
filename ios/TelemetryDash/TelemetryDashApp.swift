@@ -109,6 +109,8 @@ final class RaceStore {
     /// The weekend chosen in Schedule; until then Cars follows the next one with an entry list.
     var weekendID: String?
     private(set) var weekends: [RaceWeekend]
+    /// The calendar before guide rosters are filled in, so they can be filled in again.
+    @ObservationIgnored private var published: [RaceWeekend]
     private(set) var radioStream: URL?
     private(set) var server: RaceServer?
     /// What the last server request said, shown in Settings.
@@ -223,6 +225,7 @@ final class RaceStore {
         timingOverall = defaults.bool(forKey: Self.overallKey)
         self.bundled = (bundled, radioStream)
         weekends = bundled
+        published = bundled
         self.radioStream = radioStream
         favorites = Set(defaults.stringArray(forKey: Self.favoritesKey) ?? [])
         followed = defaults.stringArray(forKey: Self.followedKey) ?? []
@@ -296,7 +299,7 @@ final class RaceStore {
         carHistory = [:]
         seasonDate = nil
         seasonFailed = false
-        weekends = bundled.weekends
+        published = bundled.weekends
         radioStream = bundled.radio
         GuideAssets.savedFolder = server?.folder()
         // The last copy from this server works without a signal.
@@ -321,16 +324,19 @@ final class RaceStore {
     }
 
     /// An event with no published entry list uses the roster from its saved guide.
-    private func fillRosters() {
-        guard let folder = server?.folder() else { return }
-        for index in weekends.indices where weekends[index].entries.isEmpty {
-            weekends[index].entries = GuideDownload.entries(weekends[index].id, in: folder)
-                .sorted(by: CarEntry.listOrder)
+    func fillRosters() {
+        var filled = published
+        if let folder = server?.folder() {
+            for index in filled.indices where filled[index].entries.isEmpty {
+                filled[index].entries = GuideDownload.entries(filled[index].id, in: folder)
+                    .sorted(by: CarEntry.listOrder)
+            }
         }
+        weekends = filled
     }
 
     private func apply(_ season: Season) {
-        weekends = season.weekends
+        published = season.weekends
         fillRosters()
         radioStream = season.radioStream ?? bundled.radio
     }
@@ -837,6 +843,7 @@ final class RaceStore {
                 try? FileManager.default.removeItem(at: VenueMap.folder(in: folder).appending(path: map.id))
             }
         }
+        fillRosters()
         savedRevision += 1
     }
 

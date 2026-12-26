@@ -95,7 +95,7 @@ describe('spotter guide folders', () => {
     await mkdir(join(guide, 'cars'), { recursive: true });
     await writeFile(join(guide, 'cars', '023.jpg'), 'jpg');
     await writeFile(join(dir, 'secret.jpg'), 'no');
-    expect(await (await get('')).json()).toEqual([{ id: 'sebring-2027', label: 'sebring-2027', cars: ['023'], pdf: false }]);
+    expect(await (await get('')).json()).toEqual([{ id: 'sebring-2027', label: 'sebring-2027', cars: ['023'], pdf: false, revision: expect.any(String) }]);
     expect((await get('/sebring-2027/cars/023.jpg')).headers.get('content-type')).toBe('image/jpeg');
     for (const path of ['/sebring-2027/guide.pdf', '/sebring-2027/cars/..%2F..%2F..%2F..%2Fsecret.jpg', '/%2E%2E/cars/023.jpg'])
       expect((await get(path)).status).toBe(404);
