@@ -49,7 +49,7 @@ export function finishKeeper() {
     const flag = imsaFlag(live.flag);
     if (flag === 'checkered') finish = { flag: live.flag, elapsed: live.elapsed, remaining: live.remaining };
     else if (finish) {
-      const timeLeft = /[1-9]/.test(live.remaining ?? '');
+      const timeLeft = /^[^-]*[1-9]/.test(live.remaining ?? '');
       if (flag && timeLeft && finish.remaining && live.remaining !== finish.remaining) finish = undefined;
       else {
         // A chequered flag that came without a clock is measured from the first one after it.

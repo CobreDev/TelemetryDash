@@ -426,7 +426,8 @@ final class RaceStore {
 
     /// Seconds to the next poll: quick while a session is running and once after a lost one.
     func livePollWait(at now: Date = .now) -> Int {
-        if liveMisses == 1 { return 10 }
+        // One empty answer may be a restarting server.
+        if liveMisses == 1 || liveEmpty == 1 { return 10 }
         guard let session = live?.live, !session.cars.isEmpty, !session.isFinished else { return 60 }
         // A session last seen before the signal dropped may well still be running. Under a red
         // flag the table stands still while the rest of the feed moves.
