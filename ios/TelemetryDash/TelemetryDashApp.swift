@@ -201,8 +201,6 @@ final class RaceStore {
     /// When each old server was last tried.
     @ObservationIgnored private var retiredTried: [String: Date] = [:]
     private static let retiredWait: TimeInterval = 5 * 60
-    /// When the server last answered a live timing poll.
-    private(set) var liveChecked: Date?
     /// The trackside screen that is open.
     var trackside: Trackside?
     /// Bumped when the copy "Catch me up" compares with changes.
@@ -316,7 +314,6 @@ final class RaceStore {
         live = server.flatMap { keptLive($0) }
         liveKept = live != nil
         liveMisses = 0
-        liveChecked = nil
         carHistory = [:]
         seasonDate = nil
         seasonFailed = false
@@ -471,7 +468,6 @@ final class RaceStore {
         live = next
         liveKept = false
         liveMisses = 0
-        liveChecked = date
         // Only a session with cars replaces the standings kept for no signal.
         if let server, feed.live?.cars.isEmpty == false {
             // With the flag carried over from an earlier answer, so a relaunch still knows it.

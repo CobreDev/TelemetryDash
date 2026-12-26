@@ -5,8 +5,6 @@ import Foundation
 
 struct WeatherReport: Codable {
     struct Now: Codable {
-        /// Epoch milliseconds, as every `at` here is.
-        let observedAt: Double
         let temperature, conditions, wind, gusts: String
     }
     struct Hour: Codable {
@@ -16,7 +14,6 @@ struct WeatherReport: Codable {
         let temperature, conditions, rainChanceText, wind: String
     }
     struct Rain: Codable {
-        let expectedAt: Double?
         let text: String
     }
     struct Moment: Codable {

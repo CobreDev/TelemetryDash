@@ -13,7 +13,7 @@ Covers every open item from `AUDIT.md` (IDs S and P are from `BUG-HUNT.md`). Bra
 | 4 | Phone behavior and battery | Jan 18 | Built (`STAGE-4-PLAN.md`); not pushed or on the phone |
 | 5 | Confusing screens (IMSA first) | Jan 18 | Built (`STAGE-5-PLAN.md`); not pushed or on the phone |
 | 6 | NASCAR problems | Mid-February | Built (`STAGE-6-PLAN.md`); not pushed or tried on a live race |
-| 7 | Cleanup, nothing visible | After the Rolex 24 | Not started |
+| 7 | Cleanup, nothing visible | After the Rolex 24 | Built early (`STAGE-7-PLAN.md`); not pushed |
 
 Owner: sign in to Xcode before Jan 1, 6:44 PM; approve the push and copy files to Unraid in stage 2;
 use the Roar (Jan 22 to 24) to check red flags, alerts, widgets, radio and battery.

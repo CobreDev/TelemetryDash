@@ -1,5 +1,7 @@
 # High-gear plan: your files, the rest of the features, then hardening
 
+Removed since: overnight mode with its wake-me alarm, and the scanner frequencies (December 25, 2026).
+
 Written December 25, 2026, from the request to work at full strength until **Saturday December 26,
 04:00 Eastern**. It adds to `BUILD-PLAN.md`; that file's rules still hold except the model choices
 below, which apply until the window closes.

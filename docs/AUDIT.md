@@ -48,9 +48,8 @@ or searchable by name.
 
 - Fixed (Stage 6): S12, S13, S22, P11, N3 weak-signal late answers on NASCAR web, and the red flag
   at a stage break. N4, the rain-shortened race, is fixed but unconfirmed until a February race.
-- README, DESIGN.md, BUILD-PLAN.md and RACE-FEATURES-PLAN.md still describe old or removed things.
-- Unused: most of `daytona-timing.json`, `FlagPeriod.seen`, `liveChecked`, `startSeen`,
-  `observedAt`, `expectedAt`, `imsaTimingUrl`.
+- Fixed (Stage 7): stale docs and unused data and fields. The server still sends `startSeen`,
+  `observedAt` and `expectedAt`: the web or an installed phone app needs them.
 
 ## Owner decision
 

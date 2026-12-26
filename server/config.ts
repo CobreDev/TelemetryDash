@@ -10,6 +10,6 @@ export const config = {
   alkamelTiming: process.env.ALKAMEL_TIMING === '1',
   /** Where alerts are published for the ntfy app; overridden to test without sending. */
   ntfyUrl: process.env.NTFY_URL ?? 'https://ntfy.sh/',
-  /** Persistent state (Unraid appdata mount). Unused until a live data source is chosen. */
+  /** Persistent state: recordings, saved feeds, guides, maps and alert settings (the Unraid appdata mount). */
   dataDir: process.env.DATA_DIR ?? './data',
 };

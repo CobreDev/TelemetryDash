@@ -37,11 +37,8 @@ export interface ImsaWeekend {
   venue: string;
   dates: string;
   sessions: { id: string; name: string; startsAt: string }[];
-  snapshots: { id: string; label: string; sessionId: string }[];
   entries: ImsaEntry[];
   guideUrl: string;
-  imsaTimingUrl: string;
-  alKamelTimingUrl: string;
   radio: { url: string; frequency: string; streamUrl?: string };
 }
 

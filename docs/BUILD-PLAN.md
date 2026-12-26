@@ -1,5 +1,7 @@
 # Build plan: every fix and every phase
 
+Removed since: overnight mode with its wake-me alarm, and the scanner frequencies (December 25, 2026).
+
 Approved December 25, 2026 ("build everything now"). It covers `FOLLOW-UP-PLAN.md` (every fix) and
 the rest of `RACE-FEATURES-PLAN.md` (Phase 2 steps 3 to 8, Phase 3, Phase 4).
 

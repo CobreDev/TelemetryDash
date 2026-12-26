@@ -144,7 +144,7 @@ struct RaceBrowser<Item: Hashable, Primary: View, Detail: View>: View {
         }
     }
 
-    /// NASCAR also names the series on screen, which the server picked.
+    /// NASCAR also names the series on screen.
     private var chosen: String {
         store.sport == .imsa ? Sport.imsa.title : "\(Sport.nascar.title) · \(store.series.title)"
     }

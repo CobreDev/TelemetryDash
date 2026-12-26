@@ -5,12 +5,12 @@ change it here in the same commit.
 
 ## Scope
 
-A live NASCAR stats dashboard (Cup, O'Reilly Auto Parts, Craftsman Truck), self-hosted as one
-Docker container and used on desktop and phone. It also serves a versioned JSON API (`/api/v1`)
-for a future app.
+A live race dashboard for NASCAR (Cup, O'Reilly Auto Parts, Craftsman Truck) and IMSA WeatherTech,
+self-hosted as one Docker container and used on desktop and phone. Its versioned JSON API
+(`/api/v1`) also feeds the iPhone app.
 
 - Series differ only by their **series profile** (`src/series/profiles.ts`); views never branch on a
-  series id. IMSA (2027, multi-class) and IndyCar are added by writing profiles.
+  series id. IMSA's multi-class views are separate; IndyCar would need a profile.
 - Shareable image cards were the original second output. They aren't built; see
   [Cards](#cards-not-built).
 
@@ -976,4 +976,4 @@ series logos on posted cards; credit your own handle.
 - Pace by stage, lap-time distribution, a median-lap pace option.
 - Gray out pace views under caution.
 - Pin Pos/Car/Driver when wide tables scroll on phones.
-- IMSA (2027) and IndyCar profiles.
+- IndyCar profile.

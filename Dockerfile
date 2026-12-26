@@ -11,7 +11,7 @@ RUN npm test && npm run build
 # Runtime: the server is bundled into one file, so no node_modules are shipped.
 FROM node:22-alpine
 LABEL org.opencontainers.image.title="TelemetryDash" \
-      org.opencontainers.image.description="Live NASCAR race-stats dashboard and JSON API" \
+      org.opencontainers.image.description="Live NASCAR and IMSA race dashboard and JSON API" \
       net.unraid.docker.webui="http://[IP]:[PORT:8080]/" \
       net.unraid.docker.icon="https://raw.githubusercontent.com/CobreDev/TelemetryDash/main/public/icon.png"
 ENV NODE_ENV=production \

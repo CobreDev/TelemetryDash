@@ -78,10 +78,10 @@ export const keepFinish = (keep: ReturnType<typeof finishKeeper>, frame: Frame) 
 /** Adds an update to the flag history, with the flag the board shows: the finish keeper's. */
 export function observeFlag(
   { flags, keep }: { flags: ReturnType<typeof flagTracker>; keep: ReturnType<typeof finishKeeper> },
-  results: FeedResults, session: FeedSession | null, at: number, heard?: number, seen?: number,
+  results: FeedResults, session: FeedSession | null, at: number, heard?: number,
 ) {
   const flag = keep(flagAndClock(results, session)).flag ?? undefined;
-  flags.observe(results, session && { ...session, F: flag }, at, heard, seen);
+  flags.observe(results, session && { ...session, F: flag }, at, heard);
 }
 
 /** What a session builds up update by update, in the order they arrived. */
@@ -95,7 +95,7 @@ export function sessionTrackers() {
     keep,
     observe(frame: Frame) {
       observeFrame(stints, frame);
-      observeFlag({ flags, keep }, frame.results, frame.session, frame.at, undefined, frame.heardAt);
+      observeFlag({ flags, keep }, frame.results, frame.session, frame.at);
     },
   };
 }

@@ -13,7 +13,7 @@
   <Network>bridge</Network>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
-  <Overview>Live NASCAR race-stats dashboard (Cup, O'Reilly, Trucks) with a JSON API at /api/v1. Polls NASCAR's public live feed during sessions and keeps the current session in appdata.</Overview>
+  <Overview>Live race dashboard for NASCAR (Cup, O'Reilly, Trucks) and IMSA WeatherTech, with phone alerts and a JSON API at /api/v1. Polls the public live feeds during sessions and keeps them in appdata.</Overview>
   <Category>Tools: Other:</Category>
   <WebUI>http://[IP]:[PORT:8080]/</WebUI>
   <Icon>https://raw.githubusercontent.com/CobreDev/TelemetryDash/main/public/icon.png</Icon>

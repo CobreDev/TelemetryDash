@@ -16,17 +16,14 @@ describe('IMSA Daytona archive', () => {
     expect(entries.every((e) => e.guidePage === 1 || e.guidePage === 2)).toBe(true);
   });
 
-  it('serves every listed snapshot, with one leader per class and only known cars', async () => {
-    const { entries, snapshots: listed, sessions } = await get<ImsaWeekend>('/weekend');
+  it('has a finish with one leader per class and only known cars', async () => {
+    const { entries } = await get<ImsaWeekend>('/weekend');
     const classOf = new Map(entries.map((e) => [e.number, e.classId]));
-    for (const s of sessions) expect(listed.some((x) => x.sessionId === s.id)).toBe(true);
-    for (const { id } of listed) {
-      const { results } = snapshots[id]!;
-      expect(results.every((r) => classOf.has(r.number))).toBe(true);
-      for (const classId of ['GTP', 'LMP2', 'GTDPRO', 'GTD']) {
-        const inClass = results.filter((r) => classOf.get(r.number) === classId);
-        expect(inClass.filter((r) => r.classPosition === 1).map((r) => r.classGap)).toEqual(['Leader']);
-      }
+    const { results } = snapshots['race-final']!;
+    expect(results.every((r) => classOf.has(r.number))).toBe(true);
+    for (const classId of ['GTP', 'LMP2', 'GTDPRO', 'GTD']) {
+      const inClass = results.filter((r) => classOf.get(r.number) === classId);
+      expect(inClass.filter((r) => r.classPosition === 1).map((r) => r.classGap)).toEqual(['Leader']);
     }
   });
 

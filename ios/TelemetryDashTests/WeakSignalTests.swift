@@ -41,11 +41,9 @@ struct WeakSignalTests {
         await store.pollLive()
         #expect(store.live?.live?.updated == start.addingTimeInterval(-1))
 
-        let asked = now
         delay = 45
         await store.pollLive()
         #expect(store.live?.live?.updated == start.addingTimeInterval(-1))
-        #expect(store.liveChecked != asked && store.liveChecked == start)
     }
 
     // P10

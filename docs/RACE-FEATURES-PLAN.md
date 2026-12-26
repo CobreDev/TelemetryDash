@@ -1,5 +1,7 @@
 # Race features plan
 
+Removed since: overnight mode with its wake-me alarm, and the scanner frequencies (December 25, 2026).
+
 Status: approved 2026-12-24; on 2026-12-25 all remaining phases were approved (`BUILD-PLAN.md`). ntfy is included, with the Phase 2 alerts.
 
 Left out on purpose: packing list, ticket wallet, TV delay sync, friends (pick'em, shared pins) and

@@ -27,9 +27,7 @@ struct ImsaBattles: Decodable {
 
 struct ImsaPit: Decodable {
     struct Time: Decodable {
-        /// False when the start wasn't seen, so the text is "at least" and ends in "+".
-        let startSeen: Bool
-        /// "42m", "12m+" or "In pit".
+        /// "42m", "12m+" (at least, when the start wasn't seen) or "In pit".
         let text: String
 
         var atLeast: Bool { text.hasSuffix("+") }

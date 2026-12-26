@@ -1,6 +1,6 @@
 import Foundation
 
-/// The choice at the top of each screen. NASCAR's series is the server's pick.
+/// The choice at the top of each screen.
 enum Sport: CaseIterable {
     case imsa, nascar
 

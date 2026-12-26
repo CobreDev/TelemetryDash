@@ -1,12 +1,14 @@
 # TelemetryDash
 
-A live NASCAR stats dashboard for the Cup, O'Reilly Auto Parts and Craftsman Truck series:
-running order, pace, pit stops, strategy, fuel, lap-time comparisons, race control, penalties and
-the Chase. It runs as one Docker container that serves the web UI (desktop and phone) and a JSON
-API at `/api/v1`.
+A live race dashboard for NASCAR (Cup, O'Reilly Auto Parts, Craftsman Truck) and the IMSA
+WeatherTech Championship. NASCAR: running order, pace, pit stops, strategy, fuel, lap-time
+comparisons, race control, penalties and the Chase. IMSA: class timing, pit stops and driver stints,
+standings, spotter guides and the radio. Both: calendar, weather, battles, replays, phone alerts and
+an iPhone app. The server is one Docker container that serves the web UI (desktop and phone) and a
+JSON API at `/api/v1`.
 
-Timing comes from NASCAR's public feeds and is unofficial. How it looks and what each number means
-is in [docs/DESIGN.md](docs/DESIGN.md).
+Timing comes from NASCAR's and IMSA's public feeds and is unofficial. How it looks and what each
+number means is in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Develop
 
@@ -23,7 +25,21 @@ npm test
 | `src/cards` | View models: display-ready data shared by the UI and the API |
 | `src/data` | NASCAR feed types, the live recorder, running order, pace, fuel and points |
 | `src/format`, `src/tokens`, `src/series` | Number formats, design tokens, series profiles |
-| `server` | The API (Hono): `routes/`, data selection in `bundle.ts`, NASCAR access in `sources/` |
+| `server` | The API (Hono): `routes/`, data selection in `bundle.ts`, NASCAR and IMSA access in `sources/` |
+| `ios` | The iPhone app and its widgets (SwiftUI). Build and test commands are in `AGENTS.md` |
+
+## iPhone app
+
+Open `ios/TelemetryDash.xcodeproj` in Xcode, install on your phone, then enter the server's address
+in the app's Settings. It needs iOS 27. Away from home the phone has to be able to reach the server,
+for example over Tailscale.
+
+## Phone alerts
+
+The server sends alerts through the free [ntfy](https://ntfy.sh) app, so they arrive with this app
+closed: red and green flags, and pit stops and class lead changes for pinned cars. Turn them on in
+the iPhone app's Settings, then subscribe to the topic it shows in ntfy. Anyone who knows the topic
+can read the alerts, so keep it private.
 
 ## Run on Unraid
 
@@ -72,23 +88,26 @@ docker buildx build --platform linux/amd64 -t telemetrydash:latest --load .
 
 ## Data
 
-Live data only. The server follows NASCAR's live feed during sessions, records every lap and
-keeps the session on disk. A finished race stays up from NASCAR's official files until Monday;
+Live data only. The server follows NASCAR's and IMSA's live feeds during sessions, records them
+and keeps the session on disk. A finished race stays up from NASCAR's official files until Monday;
 between races, series views show the next race, the last results and Chase standings.
 
-When nothing is live for a series, timing endpoints answer `409` with
-`{ error: "no-live-session", live, next }`.
+When nothing is live for a NASCAR series, timing endpoints answer `409` with
+`{ error: "no-live-session", live, next }`. IMSA's `/live` answers `{ live: null }`.
 
 ## API
 
-All series endpoints are under `/api/v1/series/:id` (`cup`, `oreilly`, `craftsman`) and return
-display-ready strings, so every client shows the same numbers.
+NASCAR series endpoints are under `/api/v1/series/:id` (`cup`, `oreilly`, `craftsman`) and return
+display-ready strings, so every client shows the same numbers. IMSA's are under
+`/api/v1/series/weathertech`.
 
 | Route | Returns |
 | --- | --- |
 | `GET /api/v1/health` | 200, or 503 when the data folder can't be written to |
 | `GET /api/v1/live` | What's live (series, session, lap, flag) and when its data last changed |
 | `GET /api/v1/home` | The series to open to |
+| `GET`/`PUT /api/v1/alerts` · `POST /alerts/test` | Alert settings and a test alert |
+| `GET /api/v1/battles` | The closest fights on track now |
 | `GET /api/v1/series/:id/replays` · `/replays/:raceId` | Finished races, and one lap by lap (also `weathertech`) |
 | `GET /api/v1/drivers` · `/drivers/follow?ids=` | Drivers to follow, and where the followed ones stand |
 | `GET /api/v1/calendar` | Every published race of the season, NASCAR and IMSA (`?series=cup,weathertech`) |
@@ -105,3 +124,15 @@ display-ready strings, so every client shows the same numbers.
 | `/rankings` | Restart rankings for the race |
 | `/upcoming` · `/schedule` · `/qualifying` · `/results` | The next race, its sessions, qualifying, the last results |
 | `/car-badges/:number.png` | Team number art (a cached copy of NASCAR's) |
+| `/preview` · `/recap` · `/weather` · `/watch` · `/standings` | Race preview and recap, track weather, where to watch, championship table (also `weathertech`) |
+
+IMSA only, under `/api/v1/series/weathertech`:
+
+| Route | Returns |
+| --- | --- |
+| `/events` | The season: events, sessions and entry lists |
+| `/live` · `/live/cars/:number` | Class timing, and one car's stint history |
+| `/flags` | Flag periods the server has seen this session |
+| `/recordings` · `/recordings/:id` | Races this server recorded |
+| `/weekend` · `/race-report/:number` | The 2026 Rolex 24 archive and each car's report |
+| `/maps` · `/guides` | Venue maps and spotter guides copied in by hand |

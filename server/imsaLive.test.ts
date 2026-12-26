@@ -276,7 +276,6 @@ describe('IMSA live timing', () => {
     feed.modified = START + 20_000;
     clock = START + 25_000;
     await collector.poll();
-    const redSeen = clock;
     // The leaderboard carries on for longer than a flag is trusted.
     failFlag = true;
     feed.results = board([car(1, '023', { L: 302 })]);
@@ -291,8 +290,7 @@ describe('IMSA live timing', () => {
     const restarted = imsaCollector(flaky, () => clock);
     await restarted.poll();
     expect(restarted.current()?.flag).not.toBe('Green');
-    // When the red was first heard survives too, by our clock. An older recording only has IMSA's.
-    expect(restarted.flags()).toMatchObject([{ flag: 'red', seen: version === 'this' ? redSeen : START + 20_000 }]);
+    expect(restarted.flags()).toMatchObject([{ flag: 'red' }]);
   });
 
   it('follows the flag while only the leaderboard fails, keeping the last board', async () => {
