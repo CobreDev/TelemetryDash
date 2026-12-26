@@ -856,6 +856,13 @@ final class RaceStore {
         !session.isFinished && (liveKept || staleFrom(session).map { now > $0 } == true)
     }
 
+    /// Whether IMSA has a session on; nil without a recent answer from the server.
+    func sessionOn(at now: Date = .now) -> Bool? {
+        guard let live, !liveFailed else { return nil }
+        guard let session = live.live, !session.isFinished else { return false }
+        return !isStale(session, at: now) || flagFresh(session, at: now) ? true : nil
+    }
+
     /// How long a flag or table stays current after it was last heard.
     static let flagFreshFor: TimeInterval = 60
 

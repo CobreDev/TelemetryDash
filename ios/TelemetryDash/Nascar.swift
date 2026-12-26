@@ -210,6 +210,8 @@ struct NascarTiming: Codable {
     var running = true
     /// Read back from the phone and not yet replaced by the server.
     var cached: Bool?
+    /// The server answered that it has no session or finished race to show.
+    var quiet: Bool?
 
     var isLive: Bool { order != nil && status?.final == false && running }
 

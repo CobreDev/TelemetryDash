@@ -246,7 +246,7 @@ struct WeekendDetail: View {
 
     private func row(_ session: RaceSession, watch: String?) -> some View {
         let time = weekend.trackTime(session)
-        let state = weekend.ends <= .now ? "No results saved" : nil
+        let state = weekend.ends <= .now ? "Finished" : nil
         let spoken = [session.name, state, weekend.trackDate(session), watch.map { "TV: \($0)" }]
             .compactMap { $0 }.joined(separator: ", ")
         return SessionRow(time: time.time, zone: time.zone, name: session.name, state: state, watch: watch,
@@ -717,7 +717,7 @@ struct RaceTiming: View {
             .font(.headline)
             .frame(minHeight: 44)
             .disabled(store.radioStream == nil)
-            if let note = store.radio.note(sessionOn: session?.isFinished == false) {
+            if let note = store.radio.note(sessionOn: store.sessionOn()) {
                 Text(note).font(.subheadline)
             }
             if let frequency = weekend?.frequency, let track = weekend?.track {

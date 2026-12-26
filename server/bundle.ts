@@ -57,7 +57,7 @@ export function sessionLabel(b: Bundle, status = liveStatus(), now = Date.now())
 export const raceLength = (b: Bundle) => b.race.actual_laps ?? b.race.scheduled_laps;
 
 /** The collector saw the finish, or (it wasn't recording that race) 5 hours have passed. */
-export function raceIsOver(race: FeedRace): boolean {
+export function raceIsOver(race: Pick<FeedRace, 'race_id' | 'race_date'>): boolean {
   const seen = raceFinishedLive(race.race_id);
   if (seen !== undefined) return seen;
   const status = liveStatus();

@@ -22,7 +22,7 @@ Sonnet 5.6 builds, Haiku 5.5 runs tests, Opus 5.6 reviews.
 | --- | --- | --- | --- |
 | Timing buttons (D2) | Eight buttons, cut off, some open "Nothing on track" | With no session running and no saved finished race: hide them. They wrap instead of scrolling. Page headings match buttons and each page is titled by its button | Test of when they show; Simulator, folded and unfolded |
 | Drivers tab car page | Number, name and pin only | Add last result, season points and place, team and next race | Simulator |
-| Past sessions | "FINAL", looks tappable | "No results saved", not dimmed like a button | Simulator |
+| Past sessions | "FINAL", looks tappable | "Finished", not dimmed like a button (the server may hold a recording, so it does not claim there is none) | Simulator |
 | Venue map | "No map on this phone… data folder"; button always there | "No map for this track yet"; hide the button when the server has none and none is saved | Test of the rule; Simulator |
 | Settings | Widget line gives no advice; vague connection line | Say what to do about widgets; say which server is connected; credit IMSA and NASCAR | Simulator |
 | Catch me up, pinned car off-season | "Nothing to compare yet"; dashes | Show the next date (and last race when known); team name; hide empty timing columns | Simulator |

@@ -27,10 +27,19 @@ const race = (race_id: number, race_name: string, race_date: string) => ({
 const dataDir = config.dataDir;
 beforeAll(async () => {
   config.dataDir = await mkdtemp(join(tmpdir(), 'offseason-'));
-  const seasons = { 2026: [race(1, 'Finale', '2026-11-08T15:00:00')], 2027: [race(2, 'Clash', '2027-02-13T00:00:00')] };
+  const finale = (id: number) => ({ ...race(id, 'Finale', '2026-11-08T15:00:00'), actual_laps: 70 });
+  const seasons = { 2026: [finale(1)], 2027: [race(2, 'Clash', '2027-02-13T00:00:00')] };
   for (const [year, races] of Object.entries(seasons)) {
     await mkdir(join(config.dataDir, 'nascar', year), { recursive: true });
-    await writeFile(join(config.dataDir, 'nascar', year, 'race_list_basic.json'), JSON.stringify({ series_1: races }));
+    await writeFile(join(config.dataDir, 'nascar', year, 'race_list_basic.json'), JSON.stringify({ series_1: races, ...(year === '2026' ? { series_2: [finale(3)] } : {}) }));
+  }
+  // Cup's finale has its official results; O'Reilly's has only a provisional order.
+  for (const [series, id, margin] of [[1, 1, '.2'], [2, 3, undefined]] as const) {
+    const dir = join(config.dataDir, 'nascar', '2026', String(series), String(id));
+    await mkdir(dir, { recursive: true });
+    const result = { driver_id: 1, finishing_position: 1, car_number: '5', driver_fullname: 'A Driver', laps_completed: 70 };
+    await writeFile(join(dir, 'weekend-feed.json'), JSON.stringify({ weekend_race: [{ race_id: id, race_name: 'Finale', race_date: '2026-11-08T15:00:00', margin_of_victory: margin, results: [result] }] }));
+    await writeFile(join(dir, 'live_points.json'), JSON.stringify([{ driver_id: 1, car_number: '5', first_name: 'A', last_name: 'Driver', points: 900, points_earned_this_race: 40, is_in_chase: true }]));
   }
   vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-25T17:00:00Z') });
   vi.stubGlobal('fetch', async () => new Response('', { status: 403 }));
@@ -52,6 +61,13 @@ describe('between seasons', () => {
     expect(await get('watch')).toMatchObject({ events: [{ eventId: '2', name: 'Clash' }] });
     expect(await get('overview')).toMatchObject({ next: { raceName: 'Clash' } });
     expect(await get('qualifying')).toEqual({ error: 'no-qualifying' });
+  });
+
+  it('names a champion only once the finale has official results', async () => {
+    expect(await get('chase/standings')).toMatchObject({ title: '2026 final standings', final: true });
+    const provisional = await (await app.request('/api/v1/series/oreilly/chase/standings')).json();
+    expect(provisional.title).toBe('Chase standings');
+    expect(provisional.final).toBeUndefined();
   });
 
   it('gives no start time for a race NASCAR has only dated', async () => {

@@ -64,13 +64,14 @@ final class Radio {
     }
 
     /// A line under the button: why there is no sound, or whether there's racing to hear.
-    func note(sessionOn: Bool) -> String? {
+    /// `sessionOn` is nil when the phone can't tell.
+    func note(sessionOn: Bool?) -> String? {
         switch phase {
         case .connecting: attempts == 0 ? "Connecting…" : "Reconnecting…"
         case .waitingToRetry: "Reconnecting…"
         case .headphonesRemoved: "Paused. Headphones disconnected."
         case .interrupted: "Paused by a call or another sound."
-        case .playing: sessionOn ? "Live commentary" : "No session on now"
+        case .playing: sessionOn.map { $0 ? "Live commentary" : "No session on now" }
         case .stopped, .paused: nil
         }
     }

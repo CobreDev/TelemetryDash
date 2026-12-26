@@ -112,7 +112,7 @@ extension RaceServer {
             }
             if let order { return NascarTiming(status: status, order: order, feedAge: feedAge, checked: asked, running: running) }
         }
-        return NascarTiming(results: try decoder.decode(NascarResults.self, from: body(await get(path + "results"))), checked: asked)
+        return NascarTiming(results: try decoder.decode(NascarResults.self, from: body(await get(path + "results"))), checked: asked, quiet: code == 409)
     }
 
     static func problem(reading error: Error) -> String {

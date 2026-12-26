@@ -36,6 +36,7 @@ struct RadioTests {
         links.playing()
         #expect(radio.phase == .playing && radio.note(sessionOn: false) == "No session on now")
         #expect(radio.note(sessionOn: true) == "Live commentary")
+        #expect(radio.note(sessionOn: nil) == nil)
         links.latest.state = .waiting
         links.tick(12)
         #expect(radio.phase == .playing)

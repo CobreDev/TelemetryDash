@@ -9,9 +9,14 @@ struct WordingTests {
             try JSONDecoder().decode(type, from: Data(json.utf8))
         }
         #expect(!RaceData.offered(nil))
-        #expect(!RaceData.offered(NascarTiming()))
+        // A failed first read can't say nothing is running.
+        #expect(RaceData.offered(NascarTiming(problem: "No signal")))
         let results = try read(NascarResults.self, #"{"raceName":"R","date":"Nov 8","venue":"V","summary":"","rows":[]}"#)
-        #expect(!RaceData.offered(NascarTiming(results: results)))
+        #expect(!RaceData.offered(NascarTiming(results: results, quiet: true)))
+        // An ended practice gives way to the last results, but the server still has its figures.
+        #expect(RaceData.offered(NascarTiming(results: results, quiet: false)))
+        #expect(RaceData.offered(NascarTiming(results: results, problem: "No signal", quiet: true)))
+        #expect(RaceData.offered(NascarTiming(results: results, cached: true, quiet: true)))
         let status = try read(NascarStatus.self, """
         {"header":{"raceName":"R","venue":"V"},"statusLines":[],"flag":"checkered","final":true}
         """)

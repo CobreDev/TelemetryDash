@@ -4,6 +4,7 @@ import type { Hono } from 'hono';
 import { buildChaseStandingsView } from '../../src/cards/chase.model';
 import { buildQualifyingView, entriesFromLive, entriesFromRun, runHasTimes } from '../../src/cards/qualifying.model';
 import { buildResultsView, buildScheduleView } from '../../src/cards/weekend.model';
+import { postedResults } from '../../src/data/nascar/overview';
 import { tvNetwork } from '../../src/data/nascar/networks';
 import { trackLocation } from '../../src/data/nascar/tracks';
 import { etDateKey, homeSeries } from '../../src/data/nascar/weekend';
@@ -118,8 +119,9 @@ export function weekendRoutes(api: Hono) {
     try {
       const { race, livePoints } = await lastRaceResults(profile.id);
       if (!livePoints?.some((d) => d.is_in_chase)) return c.json({ error: 'no Chase data for this series' }, 404);
-      // An unreadable schedule leaves the ordinary title rather than naming a champion.
-      const season = await finishedSeason(profile.id, race.race_date).catch(() => undefined);
+      // A finale still being run, or an unreadable schedule, keeps the ordinary title.
+      const over = raceIsOver(race) && postedResults(race, 0);
+      const season = over ? await finishedSeason(profile.id, race.race_date).catch(() => undefined) : undefined;
       return c.json(buildChaseStandingsView(livePoints, race.results, race.race_name, profile, season));
     } catch (e) {
       return c.json({ error: `standings unavailable: ${(e as Error).message}` }, 503);

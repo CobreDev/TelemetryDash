@@ -185,9 +185,12 @@ enum RaceData: String, CaseIterable {
     /// The name it goes by in the Timing tab's navigation path, apart from car numbers.
     var path: String { "data:\(rawValue)" }
 
-    /// The screens have figures while a session is on, and for a finished race the server still
-    /// serves. Otherwise the timing is the last results, or nothing, and every button would be empty.
-    static func offered(_ timing: NascarTiming?) -> Bool { timing?.status != nil && timing?.order != nil }
+    /// Hidden only when the server has just said it has nothing to show, when every button would
+    /// be empty. A saved or failed read can't say that: a session may have started since.
+    static func offered(_ timing: NascarTiming?) -> Bool {
+        guard let timing else { return false }
+        return !(timing.quiet == true && !timing.isOld)
+    }
 
     init?(path: String) {
         guard path.hasPrefix("data:") else { return nil }
