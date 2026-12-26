@@ -60,6 +60,86 @@ struct SurfaceTests {
         #expect(final.age(at: start, old: false) == "Final · Race · \(day)")
     }
 
+    /// What the widgets hold, in place of the app group's file.
+    private final class Widgets { var shown: RaceSnapshot? }
+
+    private func surfaces(_ widgets: Widgets) -> Surfaces {
+        Surfaces(read: { widgets.shown }, write: { widgets.shown = $0 })
+    }
+
+    /// A store on its own server, holding what it last sent for NASCAR's Cup and Truck series.
+    private func store(cup: NascarTiming? = nil, truck: NascarTiming? = nil) throws -> RaceStore {
+        let address = "http://\(UUID().uuidString.lowercased()).local"
+        let server = try #require(RaceServer(address))
+        if let cup { server.keep(cup, .cup, "timing.json") }
+        if let truck { server.keep(truck, .truck, "timing.json") }
+        SavedCopies.flush()
+        let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        defaults.set(address, forKey: "serverAddress")
+        return RaceStore(defaults: defaults)
+    }
+
+    private func oldResults() throws -> NascarTiming {
+        NascarTiming(results: try JSONDecoder().decode(NascarResults.self, from: Data(#"""
+        {"raceName":"Finale","venue":"V","date":"Nov 8","summary":"","rows":[]}
+        """#.utf8)))
+    }
+
+    @Test func peekingAtNascarLeavesARunningImsaRaceOnTheWidgets() throws {
+        let store = try store(cup: oldResults(), truck: NascarTiming(problem: "No results"))
+        let widgets = Widgets(), surfaces = surfaces(widgets)
+        try store.showLive(answer(flag: "Green"), at: .now)
+        surfaces.update(store)
+        #expect(widgets.shown?.series == "IMSA")
+        // Old results, then a series with nothing at all.
+        store.series = .cup
+        surfaces.update(store)
+        #expect(widgets.shown?.series == "IMSA")
+        store.series = .truck
+        surfaces.update(store)
+        #expect(widgets.shown?.series == "IMSA")
+    }
+
+    @Test func aSeriesWithNoTimingClearsAFinishedRace() throws {
+        let store = try store(truck: NascarTiming(problem: "No results"))
+        let widgets = Widgets(), surfaces = surfaces(widgets)
+        try store.showLive(answer(flag: "Checkered"), at: .now)
+        surfaces.update(store)
+        #expect(widgets.shown?.finished == true)
+        store.series = .truck
+        surfaces.update(store)
+        #expect(widgets.shown == nil)
+    }
+
+    @Test func onlyItsOwnSessionEndsAnActivity() throws {
+        try store.showLive(answer(flag: "Green"), at: .now)
+        let running = try #require(RaceSnapshot(store))
+        try store.showLive(answer(flag: "Checkered"), at: .now)
+        let own = try #require(RaceSnapshot(store))
+        #expect(own.sameSession(as: running) && own.replaces(running, at: .now))
+        var other = own
+        other.series = "NASCAR Cup"
+        #expect(!other.sameSession(as: running) && !other.replaces(running, at: .now))
+        // A live race on screen takes over, and another server's does whatever it is.
+        other.finished = false
+        other.asOf = .now
+        #expect(other.replaces(running, at: .now))
+        other.finished = true
+        other.server = "http://elsewhere.local"
+        #expect(other.replaces(running, at: .now))
+        // A race nobody has heard from in hours gives way.
+        other.server = running.server
+        #expect(other.replaces(running, at: .now.addingTimeInterval(RaceSnapshot.runningFor)))
+    }
+
+    @Test func anotherServersRaceIsClearedBeforeTheNewOneAnswers() throws {
+        try store.showLive(answer(flag: "Green"), at: .now)
+        var held = try #require(RaceSnapshot(store))
+        #expect(!held.isCleared(server: nil, series: "IMSA", answered: false, at: .now))
+        held.server = "http://elsewhere.local"
+        #expect(held.isCleared(server: nil, series: "IMSA", answered: false, at: .now))
+    }
+
     @Test func theAppGroupComesFromTheSignersProfile() {
         let profile = Data("""
         \u{1}signature<?xml version="1.0" encoding="UTF-8"?>

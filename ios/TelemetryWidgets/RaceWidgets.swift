@@ -126,7 +126,7 @@ struct RaceCard: View {
                         }
                     }
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(old ? .secondary : .primary)
+                    .foregroundStyle(old || snapshot.positionsFrom != nil ? .secondary : .primary)
                     .lineLimit(1)
                 }
             }

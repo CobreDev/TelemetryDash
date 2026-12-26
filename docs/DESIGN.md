@@ -493,9 +493,18 @@ Home Screen (small, medium) and Lock Screen (rectangular, inline) widgets, and a
 activity switched on in Settings. All show what the app last saved for the sport on screen: flag,
 time or laps left, up to three pinned cars, and the clock time of the data.
 
+- A visit to another sport doesn't take over a running race with old results or an empty series: the
+  widgets and the activity keep the race until the screen has a live one, it finishes, or nothing
+  has been heard of it for 3 hours. Only a race's own finish ends its activity.
+- With nothing to show (a series with no timing, or another server set), the widgets are cleared.
 - They change only while the app is open or IMSA Radio is playing. Widgets don't fetch.
 - Data 90 seconds old reads **Last seen** with its time, and the flag turns gray. A finished race
   reads **Final** and doesn't age.
+- Under a red flag IMSA's car table can stand still while the flag and clock keep coming. The data
+  is then aged by when the flag was last heard, and reads **positions from** the table's time.
+- The IMSA header does the same: while the flag has been heard in the last minute it keeps its band,
+  as **Red flag, positions from 14:02**, with the rows marked old. After that it reads
+  **Last seen: Red flag**. The app keeps asking every 10 seconds while anything in the feed changes.
 - **Time left** is a fixed figure as of that time, not a running countdown.
 - iOS starts an activity only from the open app and ends it after 8 hours; opening the app starts
   another. Swiping it away switches it off.

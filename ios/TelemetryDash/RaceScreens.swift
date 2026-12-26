@@ -646,12 +646,20 @@ struct RaceTiming: View {
                         details: [session.session, "Updated \(Stamp.text(session.updated, now: now))"])
         } else if let session {
             let stale = store.isStale(session, at: now)
-            ScoreHeader(label: stale ? "" : "Live", title: session.event,
-                        flag: TowerFlag(session.flag),
-                        band: stale ? "Out of date" : session.flag ?? "No flag", stale: stale,
-                        figure: stale ? session.updated.formatted(date: .omitted, time: .shortened) : session.remaining,
-                        figureLabel: stale ? "Last update" : "Left",
-                        details: [session.session, "Updated \(Stamp.age(session.updated, now: now))"])
+            // A red flag stops the cars, not the flag and clock: those stay while they're heard.
+            let fresh = store.flagFresh(session, at: now)
+            let old = stale && !fresh
+            let flag = TowerFlag(session.flag)
+            let name = RaceSnapshot.Flag(flag).title
+            let from = session.updated.formatted(date: .omitted, time: .shortened)
+            ScoreHeader(label: stale ? "" : "Live", title: session.event, flag: flag,
+                        band: old ? flag == .none ? "Out of date" : "Last seen: \(name)"
+                            : stale ? "\(name), positions from \(from)" : session.flag ?? "No flag",
+                        stale: old,
+                        figure: old ? from : session.remaining,
+                        figureLabel: old ? "Last update" : "Left",
+                        details: [session.session,
+                                  "\(stale && fresh ? "Positions updated" : "Updated") \(Stamp.age(session.updated, now: now))"])
         } else if let next = store.upcoming(at: now) {
             // The server sends no IMSA results to the app, so there is no last winner to show.
             WeekendHeader(weekend: next, label: noSession, offline: store.liveFailed, next: true)
