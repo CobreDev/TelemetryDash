@@ -142,10 +142,10 @@ struct ClassBattle: View {
 
     var body: some View {
         VStack(spacing: 2) {
-            rival("Ahead", battle.ahead, none: "Leads the class")
+            rival("Ahead", battle.ahead, none: ImsaBattles.noneAhead(position: position))
             BattleRow(title: "This car", number: car.number, raceClass: car.classId, name: driver,
                       value: position.map { "P\($0)" } ?? "—", stale: stale, highlighted: true)
-            rival("Behind", battle.behind, none: "No car behind")
+            rival("Behind", battle.behind, none: battle.noneBehind)
         }
     }
 

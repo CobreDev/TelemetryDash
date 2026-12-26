@@ -12,6 +12,12 @@ struct ImsaBattles: Decodable {
         let text: String
     }
     let ahead, behind: Rival?
+    /// Cars run further back, but the next one is missing; not sent by older servers.
+    let behindUnknown: Bool?
+
+    /// What an empty slot says: only P1 is known to have nobody ahead.
+    static func noneAhead(position: Int?) -> String { position == 1 ? "Leads the class" : "Not known" }
+    var noneBehind: String { behindUnknown == true ? "Not known" : "No car behind" }
 
     var summary: String? {
         let parts = [ahead.map { "Ahead \($0.text)" }, behind.map { "Behind \($0.text)" }].compactMap { $0 }

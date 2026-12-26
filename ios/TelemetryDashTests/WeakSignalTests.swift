@@ -155,6 +155,17 @@ struct WeakSignalTests {
         #expect(store.weekends.first?.entries.isEmpty == true)
     }
 
+    // S8
+    @Test func aPartBoardNamesNoLeaderOrMissingNeighbour() throws {
+        #expect(RaceTiming.unbroken([2, 1, 0, 3]))
+        #expect(!RaceTiming.unbroken([1, 3]))
+        #expect(!RaceTiming.unbroken([2, 3]))
+        let part = try JSONDecoder().decode(ImsaBattles.self, from: Data(#"{"behindUnknown":true}"#.utf8))
+        #expect(part.noneBehind == "Not known")
+        #expect(ImsaBattles.noneAhead(position: 3) == "Not known")
+        #expect(ImsaBattles.noneAhead(position: 1) == "Leads the class")
+    }
+
     // P12
     @Test func aRunningCarIsListedInTheClassTheFeedGives() throws {
         let car = try JSONDecoder().decode(LiveFeed.Car.self, from: Data(#"{"number":"7","classId":"GTD"}"#.utf8))

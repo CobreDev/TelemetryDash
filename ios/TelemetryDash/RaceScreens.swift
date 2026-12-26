@@ -528,6 +528,12 @@ struct RaceTiming: View {
                         drivers: listed?.drivers ?? live.driver.map { [$0] } ?? [], guidePage: listed?.guidePage)
     }
 
+    /// Whether a class's positions run 1, 2, 3 with no hole, as a part board's don't.
+    /// Zero stands for a car with no position.
+    static func unbroken(_ positions: [Int]) -> Bool {
+        positions.filter { $0 > 0 }.sorted().enumerated().allSatisfy { $0.element == $0.offset + 1 }
+    }
+
     /// Live cars are joined to the matched roster.
     private var timed: [(car: CarEntry, standing: TimedStanding?)] {
         guard let session else { return [] }
@@ -606,7 +612,8 @@ struct RaceTiming: View {
                     let group = standings.filter { $0.car.classId == raceClass }
                     let rows = group.filter { !store.favorites.contains($0.car.number) }
                     if !rows.isEmpty {
-                        let leader = group.first { $0.standing?.position == 1 }
+                        let whole = RaceTiming.unbroken(group.compactMap { $0.standing?.position })
+                        let leader = whole ? group.first { $0.standing?.position == 1 } : nil
                         ClassHeading(raceClass: raceClass, leader: leader.map {
                             (number: $0.car.number, name: $0.standing?.driver ?? $0.car.drivers.first ?? $0.car.team)
                         }, stale: stale)
