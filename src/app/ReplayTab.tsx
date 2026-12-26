@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { firstLapIndex, type Replay, type ReplayFrame } from '../data/replay';
-import { EN_DASH } from '../format/format';
+import { EN_DASH, shortDay } from '../format/format';
 import { api } from './api';
 import { CarNumber as NascarNumber } from './CarNumber';
 import { CarNumber as ImsaNumber, ClassFilters, classStyle } from './ImsaLive';
 import { useOnce } from './useOnce';
 
-const dayFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
 const PLAY_STEP_MS = 1000;
-const day = (date: string) => dayFmt.format(Date.parse(`${date}T12:00:00Z`));
 const FLAG: Record<ReplayFrame['flag'], string> = { green: 'Green', yellow: 'Yellow', red: 'Red', white: 'White', checkered: 'Checkered', none: '' };
 
 function Board({ replay, frame, classId }: { replay: Replay; frame: ReplayFrame; classId: string }) {
@@ -123,7 +121,7 @@ export function ReplayTab({ seriesId }: { seriesId: string }) {
             <label className="replay-controls">
               <span className="visually-hidden">Race</span>
               <select value={race!.id} onChange={(e) => setPicked(e.target.value)}>
-                {races.map((r) => <option key={r.id} value={r.id}>{day(r.date)} · {r.name}</option>)}
+                {races.map((r) => <option key={r.id} value={r.id}>{shortDay(r.date)} · {r.name}</option>)}
               </select>
             </label>
           )}

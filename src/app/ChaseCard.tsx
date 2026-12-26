@@ -1,7 +1,7 @@
 import type { ChaseView } from '../cards/chase.model';
 import { api } from './api';
 import { CarNumber } from './CarNumber';
-import { GapBar } from './DriverCell';
+import { GapBar, pointsSpread } from './DriverCell';
 import { useSeriesApi } from './useApi';
 import { usePositionChanges } from './usePositionChanges';
 import { useOnce } from './useOnce';
@@ -30,8 +30,7 @@ export function ChaseStandingsCard({ seriesId }: { seriesId: string }) {
 }
 
 function ChasePanel({ view }: { view: ChaseView }) {
-  const lead = Math.max(...view.rows.map((r) => Number(r.points)));
-  const trail = lead - Math.min(...view.rows.map((r) => Number(r.points)));
+  const { lead, trail } = pointsSpread(view.rows.map((r) => Number(r.points)));
   const moved = usePositionChanges(view.mode === 'live' ? view.rows.map((r) => [r.carNumber || r.lastName, r.rank] as const) : [], view.title);
   return (
     <section className="panel chase-card">

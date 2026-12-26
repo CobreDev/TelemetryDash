@@ -8,8 +8,8 @@ import { type FeedRace, type FeedRaceResult, type FeedWeekendRace, stageLengths,
 import { parseDriverName } from '../data/nascar/names';
 import type { OverviewEntry } from '../data/nascar/overview';
 import type { FeedLivePoints } from '../data/nascar/points';
-import { weathertech } from '../series/profiles';
-import { plural } from '../format/format';
+import { weathertech, classNameOf } from '../series/profiles';
+import { plural, shortDay } from '../format/format';
 import { buildScheduleView } from './weekend.model';
 
 export interface Fact { label: string; value: string }
@@ -54,11 +54,7 @@ export interface RaceRecap {
   notes: string[];
 }
 
-const classNameOf = (id: string) => weathertech.classes.find((c) => c.id === id)?.name ?? id;
-
-const dayFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
 /** "Nov 8, 2026" for "2026-11-08…". */
-const shortDay = (date: string) => dayFmt.format(Date.parse(date.slice(0, 10)));
 
 const nameOf = (full: string) => {
   const { firstName, lastName } = parseDriverName(full);

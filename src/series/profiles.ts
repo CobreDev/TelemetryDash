@@ -89,6 +89,9 @@ export const weathertech: SeriesProfile = {
   enabledTemplates: [],
 };
 
+/** An IMSA class id's name, or the id itself. */
+export const classNameOf = (id: string) => weathertech.classes.find((c) => c.id === id)?.name ?? id;
+
 export const profiles = { cup, oreilly, craftsman, weathertech } satisfies Record<string, SeriesProfile>;
 export const seriesList: SeriesProfile[] = Object.values(profiles);
 

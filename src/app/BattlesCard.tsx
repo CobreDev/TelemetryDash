@@ -2,7 +2,9 @@
 import { useEffect, useState } from 'react';
 import type { BattlesView } from '../data/battles';
 import { api } from './api';
-import { classNameOf, classStyle } from './ImsaLive';
+import { classStyle } from './ImsaLive';
+import { newestOnly } from './freshness';
+import { classNameOf } from '../series/profiles';
 
 const EVERY_MS = 10_000;
 
@@ -12,14 +14,11 @@ function useBattles() {
   useEffect(() => {
     let active = true;
     // A slow first load can still be out when the next is asked: only a newer one replaces what's shown.
-    let asked = 0;
-    let shown = 0;
+    const ask = newestOnly();
     const load = () => {
-      const mine = ++asked;
+      const request = ask();
       const take = (next?: BattlesView) => {
-        if (!active || mine < shown) return;
-        shown = mine;
-        setView(next);
+        if (active && request.take()) setView(next);
       };
       void api.battles().then(take, () => take(undefined));
     };

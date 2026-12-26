@@ -2,9 +2,10 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { SAME_SESSION, type ImsaBattle, type ImsaCarHistory, type ImsaLiveCar } from '../data/imsa/types';
 import { api } from './api';
-import { CarNumber, classNameOf, classStyle } from './ImsaLive';
+import { CarNumber, classStyle } from './ImsaLive';
 import { driverColor, liveTimeline, Timeline } from './ImsaTimeline';
 import { load, store } from './storage';
+import { classNameOf } from '../series/profiles';
 
 const REFRESH = 30_000;
 
@@ -46,12 +47,19 @@ export function useCarHistory(number: string, session: HistorySession | undefine
     && Math.abs(history.updatedAt - session.updatedAt) < SAME_SESSION ? history : undefined;
 }
 
+const clocks = new Map<string, { time: (at: number) => string; name: string }>();
+
 /** Times at the track, with the zone to label them: "5:22 PM" and "ET". */
 export function trackClock(zone: string) {
-  const time = new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit' });
-  const name = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortGeneric' })
-    .formatToParts(Date.now()).find((part) => part.type === 'timeZoneName')!.value;
-  return { time: (at: number) => time.format(at), name };
+  let clock = clocks.get(zone);
+  if (!clock) {
+    const time = new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit' });
+    const name = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortGeneric' })
+      .formatToParts(Date.now()).find((part) => part.type === 'timeZoneName')!.value;
+    clock = { time: (at: number) => time.format(at), name };
+    clocks.set(zone, clock);
+  }
+  return clock;
 }
 
 /**

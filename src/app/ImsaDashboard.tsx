@@ -5,14 +5,14 @@ import {
 } from '../data/imsa/calendar';
 import { officialEntries } from '../data/imsa/entries';
 import type { ImsaEntry, ImsaGuide, ImsaLive, ImsaLiveCar, ImsaWeekend } from '../data/imsa/types';
-import { weathertech } from '../series/profiles';
+import { weathertech, classNameOf } from '../series/profiles';
 import { themeVars } from '../tokens/tokens';
 import { api, calendarFile } from './api';
 import { BattlesCard } from './BattlesCard';
 import { useImsaCatchUp } from './CatchUp';
 import { CarPicture, guideFor, guideLink, pictureGuide, useImsaGuides } from './ImsaGuides';
 import { CarStatus, ClassBattle, Stints, trackClock, type HistorySession } from './ImsaStints';
-import { CarNumber, ClassFilters, classNameOf, classStyle, ImsaLiveBoard, ImsaTimingStatus, sectorText, useImsaLive } from './ImsaLive';
+import { CarNumber, ClassFilters, classStyle, ImsaLiveBoard, ImsaTimingStatus, sectorText, useImsaLive } from './ImsaLive';
 import { driverColor, reportTimeline, Timeline } from './ImsaTimeline';
 import { MyDriversTab } from './MyDriversTab';
 import { countdown, NextUp } from './NextUp';
@@ -27,7 +27,7 @@ import { WeatherCard } from './WeatherCard';
 import { imsaFlag } from '../data/imsa/live';
 import { imsaWatch, watchSource } from '../data/imsa/watch';
 import './imsa.css';
-import { RETRY, useOnce } from './useOnce';
+import { useOnce } from './useOnce';
 const timingUrl = 'https://scoring.imsa.com/';
 const alKamelUrl = 'https://livetiming.alkamelsystems.com/IMSA';
 const streamUrl = 'https://direct-radioshow.sharp-stream.com/radioshow2.mp3';
@@ -37,7 +37,6 @@ type View = typeof views[number];
 type CarSelection = {
   number: string;
   eventId?: string;
-  source: 'live' | 'entry';
   guide?: ImsaGuide;
   lastTiming?: ImsaLiveCar;
   liveSession?: string;
@@ -123,14 +122,13 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
 
   function openCar(selection: CarSelection) {
     returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const fromLive = liveBoard && selection.eventId === liveEvent?.id;
-    const board = fromLive ? liveBoard : undefined;
+    const board = selection.eventId === liveEvent?.id ? liveBoard : undefined;
     setCar({
       ...selection,
       lastTiming: board?.cars.find(({ number }) => number === selection.number),
-      liveSession: fromLive ? liveSession ?? undefined : undefined,
-      updatedAt: fromLive ? liveBoard.updatedAt : undefined,
-      opened: fromLive ? { age: live.tableAge, at: live.now } : undefined,
+      liveSession: board ? liveSession ?? undefined : undefined,
+      updatedAt: board?.updatedAt,
+      opened: board ? { age: live.tableAge, at: live.now } : undefined,
     });
   }
 
@@ -185,7 +183,7 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
               <ClassFilters value={classFilter} onChange={setClassFilter} />
               <BattlesCard seriesId="weathertech" classId={classFilter} />
               <ImsaLiveBoard data={liveBoard} classFilter={classFilter}
-                onOpen={(number) => openCar({ number, source: 'live', eventId: liveEvent?.id })} />
+                onOpen={(number) => openCar({ number, eventId: liveEvent?.id })} />
             </> : <>
               {nextEvent ? <NextEvent event={nextEvent} now={live.now} /> : <EventHeader title="WeatherTech timing" />}
               <div className="imsa-empty">
@@ -275,22 +273,14 @@ export async function lastRecordedRace(): Promise<LastRace> {
   }
 }
 
+/** An empty answer means the server couldn't be read, so it's asked for again. */
+const unread = (last: LastRace) => !last.race && !last.none;
+
 /** Class winners of the most recent race this server recorded, if it saw the finish. */
 export function LastRecordedRace() {
-  const [state, setState] = useState<LastRace>({});
-  useEffect(() => {
-    let active = true;
-    let retry: ReturnType<typeof setTimeout> | undefined;
-    const load = () => void lastRecordedRace().then((next) => {
-      if (!active) return;
-      setState(next);
-      // Empty means the server couldn't be read.
-      if (!next.race && !next.none) retry = setTimeout(load, RETRY);
-    });
-    load();
-    return () => { active = false; clearTimeout(retry); };
-  }, []);
-  const { race, none } = state;
+  // Nothing about it depends on a series.
+  const { data } = useOnce(lastRecordedRace, '', unread);
+  const { race, none } = data ?? {};
   if (none) return <p className="secondary imsa-no-winner">No last winner to show. This server has no recording of the last race’s finish.</p>;
   if (!race) return null;
   const winners = weathertech.classes.flatMap(({ id }) => race.cars.find((car) => car.classId === id && car.classPosition === 1) ?? []);
@@ -415,7 +405,7 @@ function CarsView({ contextId, setContextId, event, installed, guides, weekend, 
         const classId = entry?.classId ?? row?.classId;
         return <li key={number}>
           <button type="button" style={classId ? classStyle(classId) : undefined}
-            onClick={() => onOpen({ number, source: 'entry', eventId: contextId || undefined, guide })}>
+            onClick={() => onOpen({ number, eventId: contextId || undefined, guide })}>
             {guide?.cars.includes(number) ? <CarPicture guide={guide} number={number} />
               : <span className="imsa-card-blank" aria-hidden="true">{number}</span>}
             <span className="imsa-car-card-label">

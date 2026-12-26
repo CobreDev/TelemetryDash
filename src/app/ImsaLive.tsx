@@ -2,7 +2,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { imsaFlag, liveState, STALE_AFTER, type LiveState } from '../data/imsa/live';
 import type { ImsaLive, ImsaLiveCar } from '../data/imsa/types';
-import { weathertech } from '../series/profiles';
+import { weathertech, classNameOf } from '../series/profiles';
 import { api } from './api';
 import { newestOnly } from './freshness';
 import { IMSA_PINS, usePins } from './pins';
@@ -65,7 +65,6 @@ export function useImsaLive() {
   return { loaded: !!last, failed, data, now, age, state, tableAge, tableState, boardAt };
 }
 
-export const classNameOf = (id: string) => weathertech.classes.find((c) => c.id === id)?.name ?? id;
 export const sectorText = (sectors: string[] | undefined) => sectors?.map((time, i) => `S${i + 1} ${time}`).join(' · ');
 
 export const classStyle = (id: string) => {
@@ -201,16 +200,16 @@ export function ImsaLiveBoard({ data, classFilter, onOpen }: {
 
 function Row({ car, moved, starred, sectioned, overall, showSectors, showBattle, showPit, onToggle, onOpen }: {
   car: ImsaLiveCar; moved: boolean; starred: boolean; sectioned: boolean; overall: boolean; showSectors: boolean; showBattle: boolean; showPit: boolean;
-  onToggle?: (number: string) => void; onOpen: (number: string) => void;
+  onToggle: (number: string) => void; onOpen: (number: string) => void;
 }) {
   const name = car.driver ?? car.team ?? car.vehicle ?? `Car ${car.number}`;
   const team = car.team ?? car.vehicle;
   return <tr className={moved ? 'imsa-row is-moved' : 'imsa-row'} style={classStyle(car.classId)}>
-    {onToggle && <td className="imsa-favorite-cell">
+    <td className="imsa-favorite-cell">
       <button type="button" className="imsa-star" aria-pressed={starred} aria-label={`Pin car ${car.number}`} onClick={() => onToggle(car.number)}>
         {starred ? '★' : '☆'}
       </button>
-    </td>}
+    </td>
     <td className="imsa-pos">{(overall ? car.position : car.classPosition) ?? '—'}</td>
     <th scope="row" className="imsa-car-cell">
       <button type="button" className="imsa-entry-button imsa-car" onClick={() => onOpen(car.number)}>

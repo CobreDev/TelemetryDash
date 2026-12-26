@@ -47,3 +47,9 @@ export function GapBar({ gap, max }: { gap: number; max: number }) {
 }
 
 export const rowClass = (r: { highlight?: boolean }) => (r.highlight ? 'is-highlight' : undefined);
+
+/** The leader's points and how far the last car is behind, which scale the gap bars. */
+export function pointsSpread(points: number[]) {
+  const lead = Math.max(...points);
+  return { lead, trail: lead - Math.min(...points) };
+}

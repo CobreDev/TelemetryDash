@@ -3,20 +3,21 @@ import { useState } from 'react';
 import type { StandingsGroup, StandingsView } from '../cards/standings.model';
 import { api } from './api';
 import { CarNumber } from './CarNumber';
-import { DriverName, GapBar } from './DriverCell';
-import { CarNumber as ImsaNumber, classNameOf } from './ImsaLive';
+import { DriverName, GapBar, pointsSpread } from './DriverCell';
+import { CarNumber as ImsaNumber } from './ImsaLive';
 import { useSeriesApi } from './useApi';
+import { classNameOf } from '../series/profiles';
+import { shortDay } from '../format/format';
 
 const KIND: Record<StandingsGroup['kind'], string> = { drivers: 'Drivers', teams: 'Teams', manufacturers: 'Manufacturers' };
-const day = (date: string) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }).format(Date.parse(date));
 
 function subtitle(view: StandingsView, group: StandingsGroup) {
   if (view.mode === 'live') return `As they run in the ${group.after}`;
-  if (view.seriesId !== 'weathertech') return `After the ${group.after}, ${day(view.date)}`;
+  if (view.seriesId !== 'weathertech') return `After the ${group.after}, ${shortDay(view.date)}`;
   // A copy kept from before each table carried its own has only the view's.
   const own = group.issued ? { status: group.status, date: group.issued } : view;
   const status = own.status === 'official' ? 'Official' : own.status === 'provisional' ? 'Provisional' : '';
-  return [`After ${group.after}`, [status, `issued ${day(own.date)}`].filter(Boolean).join(', ')].join(' · ');
+  return [`After ${group.after}`, [status, `issued ${shortDay(own.date)}`].filter(Boolean).join(', ')].join(' · ');
 }
 
 const unique = <T,>(list: T[]) => [...new Set(list)];
@@ -37,7 +38,7 @@ export function StandingsTab({ seriesId }: { seriesId: string }) {
   const nascar = !group.classId;
   const numbered = group.rows.some((r) => r.carNumber !== null);
   const points = group.rows.map((r) => Number(r.points));
-  const trail = Math.max(...points) - Math.min(...points);
+  const { lead, trail } = pointsSpread(points);
   return (
     <section className="panel standings">
       <div className="panel-head">
@@ -85,7 +86,7 @@ export function StandingsTab({ seriesId }: { seriesId: string }) {
                 )}
                 <td className="left tower-name">
                   <DriverName first={r.firstName ?? undefined} last={r.lastName} />
-                  <GapBar gap={Math.max(...points) - Number(r.points)} max={trail} />
+                  <GapBar gap={lead - Number(r.points)} max={trail} />
                 </td>
                 <td className="num tower-gap">{r.points}</td>
                 <td className="num muted">{r.gap}</td>

@@ -1,15 +1,13 @@
 import { useState } from 'react';
 import { CALENDAR_LABEL } from '../data/calendar';
 import type { DriverSeries } from '../data/drivers';
-import { weathertech } from '../series/profiles';
+import { classNameOf } from '../series/profiles';
 import { api } from './api';
 import { DRIVER_PINS, usePins } from './pins';
 import { clockET } from './time';
 import { useOnce } from './useOnce';
+import { shortDay } from '../format/format';
 
-const dayFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
-const day = (date: string) => dayFmt.format(Date.parse(`${date}T12:00:00Z`));
-const classNameOf = (id: string) => weathertech.classes.find((c) => c.id === id)?.name ?? id;
 /** Matches listed while searching. */
 const SHOWN = 12;
 const fold = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/[.'’]/g, '').toLowerCase();
@@ -26,19 +24,19 @@ function SeriesFacts({ s }: { s: DriverSeries }) {
         <div>
           <dt>Standing</dt>
           <dd>{standing
-            ? <>P{standing.position} · {standing.points} pts<small>After the {standing.after}, {day(standing.date)}</small></>
+            ? <>P{standing.position} · {standing.points} pts<small>After the {standing.after}, {shortDay(standing.date)}</small></>
             : s.seriesId === 'weathertech' ? <span className="muted">No IMSA points here</span> : <span className="muted">Not in the points</span>}</dd>
         </div>
         <div>
           <dt>Last finish</dt>
           <dd>{last
-            ? <>P{last.position}{last.classId && ` in ${classNameOf(last.classId)}`}{last.status && ` · ${last.status}`}<small>{last.race}, {day(last.date)}{!last.official && ' · Unofficial'}</small></>
+            ? <>P{last.position}{last.classId && ` in ${classNameOf(last.classId)}`}{last.status && ` · ${last.status}`}<small>{last.race}, {shortDay(last.date)}{!last.official && ' · Unofficial'}</small></>
             : <span className="muted">None found</span>}</dd>
         </div>
         <div>
           <dt>{next?.entered ? 'Next race' : 'Series’ next race'}</dt>
           <dd>{next
-            ? <>{next.name}<small>{day(next.date)} · {next.startsAt === null ? 'Time TBA' : clockET(next.startsAt)} · {next.venue}
+            ? <>{next.name}<small>{shortDay(next.date)} · {next.startsAt === null ? 'Time TBA' : clockET(next.startsAt)} · {next.venue}
               {next.entered && ' · On the entry list'}{next.entered === false && ' · Not on the entry list'}</small></>
             : <span className="muted">Not published</span>}</dd>
         </div>

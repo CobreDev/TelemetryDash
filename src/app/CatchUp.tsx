@@ -2,11 +2,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { catchUp, imsaFlagLines, imsaLook, nascarLook, track, type FlagNews, type Look, type Tracked } from '../data/catchUp';
 import { api, isNoLive } from './api';
-import { classNameOf, type useImsaLive } from './ImsaLive';
+import type { useImsaLive } from './ImsaLive';
 import { IMSA_PINS, nascarPins, usePins } from './pins';
 import { load, store } from './storage';
 import { ago, clockET } from './time';
 import { useSeriesApi } from './useApi';
+import { classNameOf } from '../series/profiles';
 
 const key = (scope: string) => `td.look.${scope}`;
 

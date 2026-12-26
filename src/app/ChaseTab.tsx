@@ -3,7 +3,7 @@ import type { ChaseSeasonView } from '../cards/chaseSeason.model';
 import { api } from './api';
 import { CarNumber } from './CarNumber';
 import { endLabels, useWidth } from './chart';
-import { DriverName, GapBar } from './DriverCell';
+import { DriverName, GapBar, pointsSpread } from './DriverCell';
 import { DataError } from './NoLive';
 import { useSeriesApi } from './useApi';
 
@@ -33,8 +33,7 @@ function Summary({ view }: { view: ChaseSeasonView }) {
 function Standings({ view, picked, toggle }: { view: ChaseSeasonView; picked: Picked[]; toggle: (car: string) => void }) {
   const live = view.races.some((r) => r.state === 'live');
   const slotOf = (car: string) => picked.find((p) => p.carNumber === car)?.slot;
-  const lead = Math.max(...view.drivers.map((d) => Number(d.points)));
-  const trail = lead - Math.min(...view.drivers.map((d) => Number(d.points)));
+  const { lead, trail } = pointsSpread(view.drivers.map((d) => Number(d.points)));
   return (
     <section className="panel span-2">
       <div className="panel-head">
