@@ -190,6 +190,23 @@ describe('sending alerts', () => {
     expect(tries).toBe(1);
   }, 10_000);
 
+  it('does not try a failed red again once its session is over', async () => {
+    let tries = 0;
+    let state = race();
+    const fetcher = (async () => {
+      tries++;
+      state = race({ session: 'Daytona/Practice', isRace: false, flag: null });
+      void tick(10_000);
+      return new Response('', { status: 503 });
+    }) as unknown as typeof fetch;
+    const tick = alertWatcher(() => [state], fetcher);
+    await saveAlertSettings(pinned);
+    await tick(0);
+    state = race({ flag: 'red' });
+    await tick(5_000);
+    expect(tries).toBe(1);
+  }, 10_000);
+
   it('drops a car alert that has waited too long', async () => {
     const { sent, fetcher, release } = stuckOn('#10 is in the pits');
     let state = race();

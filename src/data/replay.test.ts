@@ -78,6 +78,18 @@ describe('IMSA replay', () => {
     expect(rows.map((row) => [row.pos, row.classPos])).toEqual([[1, 1], [null, undefined]]);
   });
 
+  it('keeps a left-out car’s class lead when other cars have no overall place', () => {
+    const builder = imsaReplayBuilder();
+    const full = update(1, '10');
+    const [first] = full.results.B!;
+    const unplaced = (N: string, C: string, PIC: number) => ({ ...first!, A: undefined as unknown as number, N, C, PIC });
+    builder.add({ ...full, results: { ...full.results, B: [first!, unplaced('99', 'GTD', 1)] } });
+    builder.add({ ...full, at: full.at + 1000, results: { ...full.results, B: [first!, unplaced('7', 'GTP', 2)] } });
+    const replay = builder.build({ ...head, seriesId: 'weathertech' });
+    const left = replay.frames.at(-1)!.rows.find((row) => replay.cars[row.car]!.number === '99');
+    expect(left).toMatchObject({ classPos: 1 });
+  });
+
   it('deletes no laps when only the leader’s count is missing', () => {
     const builder = imsaReplayBuilder();
     for (let lap = 1; lap <= 50; lap++) builder.add(update(lap, '10'));

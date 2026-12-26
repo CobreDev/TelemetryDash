@@ -254,6 +254,8 @@ export function alertWatcher(sessions: () => AlertState[] = onTrack, fetcher: ty
         ? other || now - red.seenAt > SAME_RED
         : red.offSince !== undefined && now - red.offSince > REPEAT);
       if (red && (red.session !== state.session || over)) {
+        // A send of it may still be waiting to try again.
+        red.offSince ??= now;
         delete sent.reds[id];
         red = undefined;
         save(sent);

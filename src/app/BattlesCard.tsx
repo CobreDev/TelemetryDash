@@ -11,10 +11,18 @@ function useBattles() {
   const [view, setView] = useState<BattlesView>();
   useEffect(() => {
     let active = true;
-    const load = () => void api.battles().then(
-      (next) => { if (active) setView(next); },
-      () => { if (active) setView(undefined); },
-    );
+    // A slow first load can still be out when the next is asked: only a newer one replaces what's shown.
+    let asked = 0;
+    let shown = 0;
+    const load = () => {
+      const mine = ++asked;
+      const take = (next?: BattlesView) => {
+        if (!active || mine < shown) return;
+        shown = mine;
+        setView(next);
+      };
+      void api.battles().then(take, () => take(undefined));
+    };
     load();
     const timer = setInterval(load, EVERY_MS);
     return () => { active = false; clearInterval(timer); };
