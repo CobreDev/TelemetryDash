@@ -113,7 +113,7 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
     const live = { ...trackers.keep(toLive(results, session, updatedAt)), flagHeardAt: session ? lastSession?.heardAt : undefined, feedChangedAt: changedAt };
     shown = recordingName(results);
     const finished = isFinished(live.flag);
-    snapshot = { ...live, cars: live.cars.map((car) => ({ ...car, pit: trackers.stints.info(car.number, finished) })) };
+    snapshot = { ...live, cars: live.cars.map((car) => trackers.stints.withPit(car, finished)) };
   }
 
   /** After a restart the last recorded update is shown, at its real age, even if IMSA can't be reached. */

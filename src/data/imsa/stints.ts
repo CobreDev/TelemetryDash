@@ -377,6 +377,12 @@ export function stintTracker() {
   }
 
   return {
+    /** The car with its stops and stints, its stop count the checked one rather than the feed's latest. */
+    withPit<T extends { number: string; pitStops: number | null }>(car: T, finished = false): T & { pit?: ImsaPitInfo } {
+      const pit = this.info(car.number, finished);
+      return { ...car, ...(pit && { pitStops: pit.stops }), pit };
+    },
+
     /**
      * `at` is when the leaderboard changed and `sessionAt` when the clock did: a stalled
      * leaderboard is a gap, however recently the clock ticked.
@@ -405,7 +411,8 @@ export function stintTracker() {
           const added: Car = {
             feedStops: row.stops, stops: row.stops, lowSince: null, inPit: row.inPit, visit: null, candidate: null,
             held: null, owed: null, gapAt: null, at, isNew: true,
-            stints: [newStint(row.stops + 1, at, { opening: race && row.stops === 0, driver: row.inPit ? null : row.name })],
+            // Stops made before the car was first seen can't be taken back.
+            stints: [newStint(row.stops + 1, at, { opening: race && row.stops === 0, driver: row.inPit ? null : row.name, base: row.stops })],
           };
           cars.set(entry.N, added);
           update(added, { ...row, contiguous: true });

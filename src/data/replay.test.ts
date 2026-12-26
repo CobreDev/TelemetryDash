@@ -40,6 +40,15 @@ describe('IMSA replay', () => {
     session: { R: 1, F: flag, TT: '00:10:00' },
   });
 
+  it('shows the tracker’s checked stop count, not one bad update', () => {
+    const builder = imsaReplayBuilder();
+    for (const [L, PS] of [[1, 1], [2, 1], [3, 8], [4, 1]]) {
+      const next = update(L!, '10');
+      builder.add({ ...next, results: { ...next.results, B: [{ ...next.results.B[0]!, PS }] } });
+    }
+    expect(builder.build({ ...head, seriesId: 'weathertech' }).frames.map((f) => f.rows[0]!.stops)).toEqual([1, 1, 1, 1]);
+  });
+
   it('keeps each lap as first seen and the last one as last seen, and says what’s missing', () => {
     const builder = imsaReplayBuilder();
     for (const next of [update(2, '10'), update(2, '31'), update(900, '10'), update(4, '10'), update(4, '31', 'Checkered')]) builder.add(next);
