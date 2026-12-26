@@ -71,7 +71,7 @@ struct SavedDataTests {
                                         // Named back with its tag, the server answers that it's unchanged.
                                         if held?.file == destination { return held?.tag }
                                         fetched.append(name)
-                                        try Data("%PDF-".utf8).write(to: destination)
+                                        try Data("%PDF-%%EOF".utf8).write(to: destination)
                                         return "\"v1\""
                                     })
         }
@@ -104,7 +104,7 @@ struct SavedDataTests {
                                                 try FileManager.default.copyItem(at: held.file, to: destination)
                                             }
                                         } else {
-                                            try Data(edition.utf8).write(to: destination)
+                                            try Data("%PDF-\(edition)%%EOF".utf8).write(to: destination)
                                         }
                                         return tag
                                     })
@@ -116,7 +116,7 @@ struct SavedDataTests {
         try await save()
         let map = try #require(VenueMap.saved(in: folder).first)
         for name in map.files {
-            #expect(try String(contentsOf: map.file(name, in: folder), encoding: .utf8) == "v2")
+            #expect(try String(contentsOf: map.file(name, in: folder), encoding: .utf8) == "%PDF-v2%%EOF")
         }
     }
 

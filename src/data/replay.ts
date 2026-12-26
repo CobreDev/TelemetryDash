@@ -114,7 +114,13 @@ export function nascarReplay(head: Head, lapTimes: FeedLapTimes, pits: FeedPitSt
     const final = distance > end.lap ? { ...end, lap: distance, flag: flagFromFeed(flags.get(distance)) } : end;
     if (final !== end) frames.push(final);
     const official = new Map(results.filter((r) => r.finishing_position > 0).map((r) => [r.car_number, r]));
-    final.rows = end.rows
+    // A finisher the lap file has nothing on still belongs in the result.
+    const filed = new Set(cars.map((car) => car.number));
+    const unfiled = [...official.values()].filter((r) => !filed.has(r.car_number)).map((r): ReplayRow => {
+      cars.push({ number: r.car_number, name: r.driver_fullname, classId: null, badge: `/api/v1/series/${head.seriesId}/car-badges/${r.car_number}.png` });
+      return { car: cars.length - 1, pos: null, laps: r.laps_completed };
+    });
+    final.rows = [...end.rows, ...unfiled]
       .map((row) => {
         const r = official.get(cars[row.car]!.number);
         if (!r) return { ...row, pos: null };

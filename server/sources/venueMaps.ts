@@ -4,10 +4,21 @@ import { open, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { VenueMap } from '../../src/data/imsa/types';
 import { config } from '../config';
+import { isWhole } from './guides';
 
 const MAP_ID = /^([a-z0-9-]+)-(20[0-9]{2})$/;
 const NAME = /^[a-z0-9-]+$/;
 const root = () => join(config.dataDir, 'imsa', 'maps');
+
+async function whole(path: string) {
+  const file = await open(path).catch(() => null);
+  if (!file) return false;
+  try {
+    return await isWhole(file, (await file.stat()).size);
+  } finally {
+    await file.close();
+  }
+}
 
 export async function listMaps(): Promise<VenueMap[]> {
   const ids = (await readdir(root()).catch(() => [])).sort();
@@ -16,7 +27,9 @@ export async function listMaps(): Promise<VenueMap[]> {
     if (!track) return null;
     const files = (await readdir(join(root(), id)).catch(() => []))
       .filter((file) => file.endsWith('.pdf')).map((file) => file.slice(0, -4)).filter((name) => NAME.test(name)).sort();
-    return files.length ? { id, track, year: Number(year), files } : null;
+    // Not listed at all while one is still being copied: a phone would swap part of a map in.
+    const ready = await Promise.all(files.map((name) => whole(join(root(), id, `${name}.pdf`))));
+    return files.length && ready.every(Boolean) ? { id, track, year: Number(year), files } : null;
   }));
   return maps.filter((map): map is VenueMap => !!map);
 }

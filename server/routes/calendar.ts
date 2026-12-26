@@ -7,7 +7,7 @@ import { FEED_SERIES, seasonRaces } from '../sources/nascarReplay';
 /** `?series=cup,weathertech`; all of them without it. Null for a name that isn't one. */
 function wanted(query: string | undefined): CalendarSeries[] | null {
   if (!query) return [...CALENDAR_SERIES];
-  const ids = query.split(',');
+  const ids = [...new Set(query.split(','))];
   return ids.every((id): id is CalendarSeries => (CALENDAR_SERIES as readonly string[]).includes(id)) ? ids : null;
 }
 

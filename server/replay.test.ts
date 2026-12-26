@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { Replay } from '../src/data/replay';
+import type { FeedRaceResult } from '../src/data/nascar/feed';
+import { nascarReplay, type Replay } from '../src/data/replay';
 import { app } from './app';
 import { config } from './config';
 
@@ -68,5 +69,15 @@ describe('race replay', () => {
     const replay = (await get(`weathertech/replays/${listed.id}`)) as Replay;
     expect(replay.frames.map((f) => [f.lap, f.flag])).toEqual([[1, 'green'], [2, 'green'], [3, 'checkered']]);
     expect((await request('weathertech/replays/nope')).status).toBe(404);
+  });
+});
+
+describe('a finisher missing from the lap file', () => {
+  it('is still in the result', () => {
+    const finisher = (car_number: string, finishing_position: number) =>
+      ({ car_number, finishing_position, driver_fullname: `Driver ${car_number}`, laps_completed: 1, finishing_status: 'Running' }) as FeedRaceResult;
+    const lapTimes = { laps: [{ Number: '5', FullName: 'Kyle Larson', Laps: [{ Lap: 1, RunningPos: 1, LapTime: 30 }] }], flags: [] };
+    const replay = nascarReplay({ seriesId: 'cup', id: '1', name: 'Made-up 400', venue: 'Track', date: '2026-11-08' }, lapTimes, [], [finisher('9', 1), finisher('5', 2)]);
+    expect(replay.frames.at(-1)!.rows.map((row) => replay.cars[row.car]!.number)).toEqual(['9', '5']);
   });
 });

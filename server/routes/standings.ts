@@ -31,9 +31,8 @@ export function standingsRoutes(api: Hono) {
       let missing: string | undefined;
       if (b?.isRace && isPointsRace(b.race) && b.atLap > 0) {
         if (b.over || b.atLap >= raceLength(b)) {
-          // The finish has been seen, so don't wait the 5 hours the schedule's lookup does.
-          const published = await racePoints(s.feedSeries, b.race);
-          if (published?.length) return c.json(nascarStandings({ profile: s.profile, race: b.race, points: published }));
+          // A cached points file may be from mid-race, so only what the collector read after
+          // the finish is shown (below).
           missing = 'This race’s final points aren’t in yet.';
         } else {
           const feed = livePointsState();
@@ -46,7 +45,7 @@ export function standingsRoutes(api: Hono) {
       const seen = seenFinish(s.feedSeries);
       const race = seen && (await raceById(s.feedSeries, seen.raceId));
       if (race && isPointsRace(race) && Date.now() < easternToEpoch(race.race_date) + SCHEDULE_WAITS_MS) {
-        const points = (await racePoints(s.feedSeries, race)) ?? seen!.points;
+        const points = seen!.points;
         return c.json(nascarStandings({ profile: s.profile, race, points }));
       }
       for (const race of await finishedRaces(s.feedSeries, RACES_BACK, new Date(), raceIsOver)) {

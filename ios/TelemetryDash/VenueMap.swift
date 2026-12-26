@@ -78,6 +78,12 @@ struct VenueMap: Codable, Equatable, Identifiable {
                                          held) { part in
                 Task { @MainActor in progress((Double(index) + part) / count) }
             }
+            // Cut short on the server or on the way: dropped, so the next try asks afresh.
+            guard GuideDownload.isReadable(arrived) else {
+                try? files.removeItem(at: arrived)
+                try? files.removeItem(at: arrivedTag)
+                throw URLError(.cannotDecodeContentData)
+            }
             if let tag { try Data(tag.utf8).write(to: arrivedTag) } else { try? files.removeItem(at: arrivedTag) }
         }
         try JSONEncoder().encode(map).write(to: staging.appending(path: "map.json"))

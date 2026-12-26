@@ -165,6 +165,7 @@ function onTrack(): AlertState[] {
       // The last-lap white flag leaves the flag as it was.
       flag: flag === 'white' ? null : flag,
       changedAt: imsaLive.changedAt(),
+      confirmed: imsaLive.confirmed(),
       cars: imsa.cars.map(({ number, classId, classPosition, inPit }) => ({ number, classId, classPosition, inPit })),
     });
   }
@@ -288,7 +289,7 @@ export function alertWatcher(sessions: () => AlertState[] = onTrack, fetcher: ty
           flags = flags.then(async () => { if (await wanted(alert)) await deliver(alert); }).catch(failed);
         }
       }
-      if (red && !red.done && state.flag === 'red' && now >= (nextTry.get(red) ?? -Infinity)) sendRed(sent, red, id);
+      if (red && !red.done && state.flag === 'red' && state.confirmed !== false && now >= (nextTry.get(red) ?? -Infinity)) sendRed(sent, red, id);
     }
     await Promise.all([flags, cars]);
     await saved;

@@ -242,6 +242,19 @@ describe('sending alerts', () => {
     expect(sent).toHaveLength(4);
   });
 
+  it('sends no red from a saved session until the feed confirms it', async () => {
+    const { sent, fetcher } = ntfy();
+    await saveAlertSettings({ enabled: true });
+    let state = race({ flag: 'red', confirmed: false });
+    const tick = alertWatcher(() => [state], fetcher);
+    await tick(0);
+    await tick(RED_RETRY);
+    expect(sent).toEqual([]);
+    state = race({ flag: 'red', confirmed: true });
+    await tick(2 * RED_RETRY);
+    expect(sent.map((a) => a.message)).toEqual(['Red flag']);
+  });
+
   it('retries a red that never got through, also after a restart, until it has', async () => {
     let down = true;
     let tries = 0;

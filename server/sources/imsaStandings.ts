@@ -103,7 +103,10 @@ async function look(now: number) {
 /** The latest published standings; an old copy while IMSA can't be reached. Throws with neither. */
 export async function imsaStandings(now = Date.now()): Promise<StandingsView> {
   // A damaged copy is read as none, and replaced.
-  kept ??= await readFile(file(), 'utf8').then((text) => JSON.parse(text) as Kept).catch(() => null);
+  kept ??= await readFile(file(), 'utf8').then((text) => {
+    const saved = JSON.parse(text) as Partial<Kept> | null;
+    return typeof saved?.lookedAt === 'number' && Array.isArray(saved.view?.groups) ? (saved as Kept) : null;
+  }).catch(() => null);
   if (now - (kept?.lookedAt ?? 0) >= LOOK_EVERY && now - failedAt >= RETRY_AFTER) {
     looking ??= look(now)
       .catch((e: Error) => {

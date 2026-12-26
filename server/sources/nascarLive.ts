@@ -45,12 +45,16 @@ let pointsAt = 0;
 let finishAt = 0;
 /** Each series' last race seen to finish, with NASCAR's points as read after it. */
 let finals: Partial<Record<number, { raceId: number; points: FeedLivePoints[] }>> = {};
+/** A write of `finals` that hasn't succeeded yet. */
+let finalsUnsaved = false;
 let backfillAt = 0;
 let lastFeedChange = 0;
 /** Scheduled start of the race being recorded (from the schedule; ms epoch). */
 let scheduled: { raceId: number; startsAt: number } | undefined;
 /** Last time NASCAR answered (a fresh copy, or 304 = unchanged). */
 let lastPolledOk = 0;
+/** Whether the feed has been read since this run started: a saved session alone may be a day old. */
+let confirmed = false;
 /** Last time anything served changed: laps, flags, car status, pits, points or notes. */
 let dataAt = 0;
 let started = false;
@@ -75,9 +79,10 @@ async function save() {
 async function clearIfFinished() {
   if (!state || !isFinished(state)) return;
   const race = await raceById(state.seriesId, state.raceId).catch(() => undefined);
-  if (race && Date.now() < weekendEndsAt(race.race_date)) return;
+  // Without the schedule there's no saying the weekend is over, so it's kept.
+  if (!race || Date.now() < weekendEndsAt(race.race_date)) return;
   // Short of its distance it may yet resume: only NASCAR's results say it won't.
-  if (state.lap < state.lapsInRace && !(race && (await officialResults(state.seriesId, race)))) return;
+  if (state.lap < state.lapsInRace && !(await officialResults(state.seriesId, race))) return;
   console.log(`live: race ${state.raceId} finished; clearing the saved session`);
   state = null;
   pits = [];
@@ -97,14 +102,21 @@ async function keepFinal() {
   finishAt ||= state.lap >= state.lapsInRace ? Date.now() : state.updatedAt;
   if (!points?.length || pointsAt < finishAt) return;
   const kept = { raceId: state.raceId, points };
-  if (JSON.stringify(finals[state.seriesId]) === JSON.stringify(kept)) return;
-  finals[state.seriesId] = kept;
+  if (JSON.stringify(finals[state.seriesId]) !== JSON.stringify(kept)) {
+    finals[state.seriesId] = kept;
+    finalsUnsaved = true;
+  }
+  if (!finalsUnsaved) return;
   await writeJson(finalsFile(), finals);
+  finalsUnsaved = false;
 }
 
 async function load() {
   // A missing or damaged file mustn't stop the collector.
-  finals = await readFile(finalsFile(), 'utf8').then((text) => JSON.parse(text) as typeof finals).catch(() => ({}));
+  finals = await readFile(finalsFile(), 'utf8')
+    .then((text) => Object.fromEntries(Object.entries(JSON.parse(text) as typeof finals)
+      .filter(([, kept]) => typeof kept?.raceId === 'number' && Array.isArray(kept.points))) as typeof finals)
+    .catch(() => ({}));
   try {
     const saved = JSON.parse(await readFile(stateFile(), 'utf8'));
     state = saved.state;
@@ -178,6 +190,7 @@ async function poll(): Promise<number> {
     }
     if (next !== state && next.updatedAt !== state?.updatedAt) lastFeedChange = dataAt = Date.now();
     state = next;
+    confirmed = true;
   } else if (res.status !== 304) {
     throw new Error(`live feed ${res.status}`);
   }
@@ -298,6 +311,7 @@ export function nascarOnTrack() {
     isRace: isRaceState(s),
     flag: s.flag,
     asOf: s.updatedAt,
+    confirmed,
     // The feed is rewritten while a session runs; a saved session is only as new as its last change.
     changedAt: Date.parse(lastModified ?? '') || s.updatedAt,
     cars: Object.entries(s.cars).map(([number, car]) => ({

@@ -53,13 +53,15 @@ describe('NASCAR standings', () => {
     expect(view.notes.join()).not.toMatch(/can’t be read/);
   });
 
-  it('takes a finished race’s published points, never the ones read during it', async () => {
+  it('takes a finished race’s points from after the finish only', async () => {
     Object.assign(now, { bundle: running(200), feed: 'idle' });
     const waiting = await get();
     expect(waiting).toMatchObject({ mode: 'after-race', groups: [{ after: 'The last race' }] });
     expect(waiting.notes[0]).toMatch(/aren’t in yet/);
-    now.posted = [driver(1, 91, 11), driver(2, 125, 55)];
-    expect(await get()).toMatchObject({ groups: [{ after: 'This race', rows: [{ points: '125' }, { points: '91' }] }] });
+    // A cached file may be from mid-race; what the collector read after the finish isn't.
+    now.posted = [driver(1, 91, 11)];
+    now.seen = { raceId: 3, points: [driver(1, 99, 9)] };
+    expect(await get()).toMatchObject({ groups: [{ after: 'Seen to finish', rows: [{ points: '99' }] }] });
   });
 
   it('remembers a finish after another series takes the feed', async () => {

@@ -15,6 +15,8 @@ export interface AlertCar {
 
 /** One series' session as it stands now. */
 export interface AlertState {
+  /** False while this is only what was saved before a restart: no red is sent from it. */
+  confirmed?: boolean;
   seriesId: string;
   /** Changes with the session. */
   session: string;

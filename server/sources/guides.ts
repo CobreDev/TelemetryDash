@@ -21,7 +21,7 @@ function isEntry(entry: unknown): entry is ImsaEntry {
 const missing = (err: NodeJS.ErrnoException) => err.code === 'ENOENT';
 
 /** A whole PDF says so in its last kilobyte; a half-copied one doesn't. */
-async function isWhole(file: FileHandle, size: number) {
+export async function isWhole(file: FileHandle, size: number) {
   const end = Buffer.alloc(Math.min(size, 1024));
   await file.read(end, 0, end.length, size - end.length);
   return end.includes('%%EOF');

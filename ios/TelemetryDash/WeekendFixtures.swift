@@ -529,7 +529,7 @@ enum GuideDownload {
     }
 
     /// Whether a picture opens, or a PDF starts and ends like one: a half-copied one has no end.
-    private static func isReadable(_ file: URL) -> Bool {
+    static func isReadable(_ file: URL) -> Bool {
         guard file.pathExtension == "pdf" else { return UIImage(contentsOfFile: file.path) != nil }
         let handle = try? FileHandle(forReadingFrom: file)
         defer { try? handle?.close() }

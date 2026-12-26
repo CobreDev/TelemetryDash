@@ -67,7 +67,7 @@ describe('venue maps', () => {
     config.dataDir = dir;
     for (const [id, file] of [['daytona-2026', 'facility.pdf'], ['notes', 'x.pdf'], ['sebring-2027', 'readme.txt']] as [string, string][]) {
       await mkdir(join(dir, 'imsa', 'maps', id), { recursive: true });
-      await writeFile(join(dir, 'imsa', 'maps', id, file), 'pdf bytes');
+      await writeFile(join(dir, 'imsa', 'maps', id, file), 'pdf bytes %%EOF');
     }
     await writeFile(join(dir, 'secret.pdf'), 'no');
   });
@@ -79,7 +79,9 @@ describe('venue maps', () => {
   it('lists maps with their year and serves only those', async () => {
     expect(await listMaps()).toEqual([{ id: 'daytona-2026', track: 'daytona', year: 2026, files: ['facility'] }]);
     const got = await app.request('/api/v1/series/weathertech/maps/daytona-2026/facility.pdf');
-    expect([got.status, got.headers.get('content-type'), await got.text()]).toEqual([200, 'application/pdf', 'pdf bytes']);
+    expect([got.status, got.headers.get('content-type'), await got.text()]).toEqual([200, 'application/pdf', 'pdf bytes %%EOF']);
+    await writeFile(join(dir, 'imsa', 'maps', 'daytona-2026', 'team-maps.pdf'), 'half a pd');
+    expect(await listMaps()).toEqual([]);
     for (const path of ['daytona-2026/other.pdf', 'daytona-2026/..%2F..%2F..%2Fsecret.pdf', '..%2F../secret.pdf']) {
       expect((await app.request(`/api/v1/series/weathertech/maps/${path}`)).status).toBe(404);
     }

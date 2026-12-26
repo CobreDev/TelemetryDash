@@ -170,7 +170,7 @@ struct TracksideTests {
         try await VenueMap.save(for: daytona, into: folder, get: { _ in (Data(listing.utf8), 200) },
                                 download: { path, destination, _, _ in
                                     asked.append(path)
-                                    try Data("pdf".utf8).write(to: destination)
+                                    try Data("%PDF-1 %%EOF".utf8).write(to: destination)
                                     return "\"v1\""
                                 })
         #expect(asked == ["series/weathertech/maps/daytona-2026/facility.pdf"])
@@ -182,7 +182,7 @@ struct TracksideTests {
                                     download: { _, _, _, _ in throw URLError(.networkConnectionLost) })
         }
         let map = try #require(VenueMap.saved(in: folder).first)
-        #expect(try String(contentsOf: map.file("facility", in: folder), encoding: .utf8) == "pdf")
+        #expect(try String(contentsOf: map.file("facility", in: folder), encoding: .utf8) == "%PDF-1 %%EOF")
     }
 
     @Test func aNameThatLeavesTheFolderIsRefused() {

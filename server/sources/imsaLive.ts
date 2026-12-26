@@ -86,6 +86,8 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
   let shownBoard: { data: FeedResults; modified: number } | null = null;
   let recordedFlag: string | undefined;
   let tracking = '';
+  /** Whether IMSA's flag file has answered since this run started. */
+  let confirmed = false;
   let restoring: Promise<void> | undefined;
   // A recording per server run: a write cut off by a restart can't spoil what comes after.
   const run = new Date(now()).toISOString().replace(/[^0-9]/g, '').slice(0, 14);
@@ -166,6 +168,7 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
     /** The current or just-finished session; null when nothing has run lately. */
     current: () => (snapshot && !gone(snapshot) ? snapshot : null),
     changedAt: () => changedAt,
+    confirmed: () => confirmed,
     /** The flags seen in the current session. */
     flags: () => trackers.flags.periods(),
     /** Returns how long to wait before the next poll. Failures keep the last snapshot. */
@@ -225,6 +228,7 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
           trackers.stints.observe(board.data, usable?.data ?? null, board.modified, usable?.modified);
           show(board.data, usable?.data ?? null, board.modified);
         }
+        confirmed ||= !!info?.answered;
         const active = now() - newest < ACTIVE_FOR;
         // A flag that changes over an empty board is recorded with the board still shown.
         const table = empty
