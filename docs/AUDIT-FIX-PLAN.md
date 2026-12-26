@@ -18,8 +18,7 @@ Covers every open item from `AUDIT.md` (IDs S and P are from `BUG-HUNT.md`). Bra
 Owner: sign in to Xcode before Jan 1, 6:44 PM; approve the push and copy files to Unraid in stage 2;
 use the Roar (Jan 22 to 24) to check red flags, alerts, widgets, radio and battery.
 
-Not in any stage (after the Rolex 24): track map and "coming around" timer; race log, share cards and
-photo helper; Siri and car-screen controls; IndyCar.
+The features not in any stage here are planned in `NEXT-FEATURES-PLAN.md`.
 
 ## Rules
 

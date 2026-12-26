@@ -63,7 +63,7 @@ describe('preview', () => {
       previous: {
         year: '2026',
         entries: [{ number: '7', classId: 'GTP', team: 'Penske', vehicle: '', drivers: [] }],
-        results: { id: 'race-final', label: '', sources: [], results: [{ number: '7', position: 1, classPosition: 1, classGap: null, laps: 1, bestLap: null }] },
+        results: [{ number: '7', position: 1, classPosition: 1, classGap: null, laps: 1, bestLap: null }],
       },
     });
     expect(preview.groups[0]!.rows).toEqual([{ label: '2026', number: '7', name: 'Penske', value: 'GTP' }]);

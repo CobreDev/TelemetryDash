@@ -2,7 +2,7 @@
 // the iPhone draw both the same way. Everything here is published or recorded; nothing is filled in.
 import { calendar, trackDate, type ImsaEvent } from '../data/imsa/calendar';
 import { imsaFlag } from '../data/imsa/live';
-import type { ImsaEntry, ImsaLive, ImsaSnapshot } from '../data/imsa/types';
+import type { ImsaEntry, ImsaLive, ImsaResult } from '../data/imsa/types';
 import { imsaWatch, NOT_ANNOUNCED } from '../data/imsa/watch';
 import { easternToEpoch, type FeedRace, type FeedRaceResult, type FeedWeekendRace } from '../data/nascar/feed';
 import { parseDriverName } from '../data/nascar/names';
@@ -204,7 +204,7 @@ const teamOf = (entries: ImsaEntry[] | undefined, number: string, classId?: stri
 export function imsaPreview(event: ImsaEvent, { entries, previous }: {
   entries?: ImsaEntry[];
   /** Last year's official results at this event, where they've been imported. */
-  previous?: { year: string; results: ImsaSnapshot; entries: ImsaEntry[] };
+  previous?: { year: string; results: ImsaResult[]; entries: ImsaEntry[] };
 }): RacePreview {
   const race = event.sessions?.find((s) => s.race);
   const startsAt = race && 'startsAt' in race ? Date.parse(race.startsAt) : null;
@@ -216,7 +216,7 @@ export function imsaPreview(event: ImsaEvent, { entries, previous }: {
     return count ? [`${classNameOf(id)} ${count}`] : [];
   });
   const winners = !previous ? [] : weathertech.classes.flatMap(({ id }) => {
-    const won = previous.results.results.find((r) => r.classPosition === 1 && previous.entries.some((e) => e.number === r.number && e.classId === id));
+    const won = previous.results.find((r) => r.classPosition === 1 && previous.entries.some((e) => e.number === r.number && e.classId === id));
     return won ? [{ label: previous.year, number: won.number, name: teamOf(previous.entries, won.number) ?? `Car ${won.number}`, value: classNameOf(id) }] : [];
   });
   return {

@@ -7,7 +7,7 @@ import { nextImsaRace } from '../../src/cards/raceDay.model';
 import { archiveId, calendar, trackDate } from '../../src/data/imsa/calendar';
 import rosters from '../../src/data/imsa/daytona-2027-entries.json';
 import { imsaFlag } from '../../src/data/imsa/live';
-import type { ImsaEntry, ImsaSnapshot } from '../../src/data/imsa/types';
+import type { ImsaEntry } from '../../src/data/imsa/types';
 import { raceIsOver } from '../bundle';
 import timing from '../data/imsa/daytona-timing.json';
 import weekend from '../data/imsa/daytona-weekend.json';
@@ -62,7 +62,7 @@ function nascarData() {
 const entries: Record<string, ImsaEntry[]> = rosters;
 const archive: ImsaDriverData['races'][number] = {
   eventId: archiveId, name: weekend.name, date: '2026-01-25', official: true,
-  entries: weekend.entries, results: (timing as Record<string, ImsaSnapshot>)['race-final']!.results,
+  entries: weekend.entries, results: timing.results,
 };
 
 async function imsaData(now: number): Promise<ImsaDriverData> {

@@ -24,13 +24,6 @@ export interface ImsaCarReport {
   pitStops: { number: number; time: string; duration: string; driverOut: string }[];
 }
 
-export interface ImsaSnapshot {
-  id: string;
-  label: string;
-  sources: { label: string; url: string }[];
-  results: ImsaResult[];
-}
-
 export interface ImsaWeekend {
   id: string;
   name: string;

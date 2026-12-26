@@ -5,7 +5,7 @@ import { imsaPreview, imsaRecap, nascarPreview, nascarRecap, nextImsaRace } from
 import { BATTLE_WITHIN, imsaBattles, nascarBattles, type BattleBoard, type BattlesView } from '../../src/data/battles';
 import { archiveId, calendar } from '../../src/data/imsa/calendar';
 import rosters from '../../src/data/imsa/daytona-2027-entries.json';
-import type { ImsaEntry, ImsaSnapshot } from '../../src/data/imsa/types';
+import type { ImsaEntry } from '../../src/data/imsa/types';
 import { flagFromFeed } from '../../src/data/nascar/feed';
 import { parseDriverName } from '../../src/data/nascar/names';
 import { buildFinish } from '../../src/data/nascar/overview';
@@ -48,7 +48,7 @@ const entries: Record<string, ImsaEntry[]> = rosters;
 
 /** Last year's imported official results for the same event: only the 2026 Rolex 24 so far. */
 const previousAt = (eventId: string) => (eventId === 'daytona-2027'
-  ? { year: archiveId.slice(-4), results: (timing as Record<string, ImsaSnapshot>)['race-final']!, entries: weekend.entries }
+  ? { year: archiveId.slice(-4), results: timing.results, entries: weekend.entries }
   : undefined);
 
 export function raceDayRoutes(api: Hono) {

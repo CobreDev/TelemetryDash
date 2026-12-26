@@ -1,5 +1,5 @@
 {
-  "race-final": {"id": "race-final", "label": "Official race results", "sources": [{"label": "IMSA results page", "url": "https://www.imsa.com/weathertech/results?event_id=322&season_id=2026"}, {"url": "https://imsa.results.alkamelcloud.com/Results/26_2026/02_Daytona%20International%20Speedway/01_IMSA%20WeatherTech%20SportsCar%20Championship/202601241340_Race/24_Hour%2024/05_Results%20by%20Class_Race_Official.PDF", "label": "Al Kamel class classification"}], "results": [
+  "sources": [{"label": "IMSA results page", "url": "https://www.imsa.com/weathertech/results?event_id=322&season_id=2026"}, {"url": "https://imsa.results.alkamelcloud.com/Results/26_2026/02_Daytona%20International%20Speedway/01_IMSA%20WeatherTech%20SportsCar%20Championship/202601241340_Race/24_Hour%2024/05_Results%20by%20Class_Race_Official.PDF", "label": "Al Kamel class classification"}], "results": [
     {"number": "7", "position": 1, "classPosition": 1, "classGap": "Leader", "laps": 705, "bestLap": "1:36.414", "pitStops": 25},
     {"number": "31", "position": 2, "classPosition": 2, "classGap": "+1.569", "laps": 705, "bestLap": "1:36.236", "pitStops": 30},
     {"number": "24", "position": 3, "classPosition": 3, "classGap": "+21.386", "laps": 705, "bestLap": "1:36.584", "pitStops": 28},
@@ -60,5 +60,5 @@
     {"number": "120", "position": 58, "classPosition": 20, "classGap": "574 Laps", "laps": 87, "bestLap": "1:47.812", "pitStops": 3, "status": "Not running"},
     {"number": "62", "position": 59, "classPosition": 15, "classGap": "600 Laps", "laps": 62, "bestLap": "1:47.298", "pitStops": 1, "status": "Not running"},
     {"number": "28", "position": 60, "classPosition": 21, "classGap": "656 Laps", "laps": 5, "bestLap": "1:48.794", "pitStops": 0, "status": "Not running"}
-  ]}
+  ]
 }

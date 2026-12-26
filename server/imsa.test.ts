@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { ImsaCarReport, ImsaSnapshot, ImsaWeekend } from '../src/data/imsa/types';
+import type { ImsaCarReport, ImsaWeekend } from '../src/data/imsa/types';
 import timing from './data/imsa/daytona-timing.json';
 import { app } from './app';
 
 const get = async <T>(path: string) => (await app.request(`/api/v1/series/weathertech${path}`)).json() as Promise<T>;
-
-const snapshots = timing as Record<string, ImsaSnapshot>;
 
 describe('IMSA Daytona archive', () => {
   it('serves 60 entries with text car numbers and a guide page each', async () => {
@@ -19,7 +17,7 @@ describe('IMSA Daytona archive', () => {
   it('has a finish with one leader per class and only known cars', async () => {
     const { entries } = await get<ImsaWeekend>('/weekend');
     const classOf = new Map(entries.map((e) => [e.number, e.classId]));
-    const { results } = snapshots['race-final']!;
+    const { results } = timing;
     expect(results.every((r) => classOf.has(r.number))).toBe(true);
     for (const classId of ['GTP', 'LMP2', 'GTDPRO', 'GTD']) {
       const inClass = results.filter((r) => classOf.get(r.number) === classId);
@@ -28,7 +26,7 @@ describe('IMSA Daytona archive', () => {
   });
 
   it('matches the published finish: overall order and class gaps in seconds and laps', async () => {
-    const { results } = snapshots['race-final']!;
+    const { results } = timing;
     expect(results.slice(0, 3).map((r) => [r.number, r.classGap, r.laps])).toEqual([
       ['7', 'Leader', 705], ['31', '+1.569', 705], ['24', '+21.386', 705],
     ]);
@@ -50,7 +48,7 @@ describe('IMSA Daytona archive', () => {
   });
 
   it('marks the cars that did not finish', async () => {
-    const { results } = snapshots['race-final']!;
+    const { results } = timing;
     expect(results.filter((r) => r.status === 'Not running')).toHaveLength(11);
   });
 
