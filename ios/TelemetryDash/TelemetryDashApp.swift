@@ -656,11 +656,8 @@ final class RaceStore {
             defer { background.end() }
             await sendCurrentAlerts()
             // The current server first, so an old address that can't be reached delays nothing.
-            if await retireAlerts(), alertsOn {
-                // It may have been this server under another address.
-                defaults.set(true, forKey: Self.alertsUnsentKey)
-                await sendCurrentAlerts()
-            }
+            // It may have been this server under another address.
+            if await retireAlerts(), alertsOn { await sendCurrentAlerts() }
         }
         alertSync = task
         await task.value
@@ -680,18 +677,20 @@ final class RaceStore {
         }
     }
 
-    /// True when any server left behind took its "off".
+    /// True when any server left behind was sent its "off", which it may have taken even if the
+    /// reply was lost. Alerts that are on count as unsent from then until they are sent again.
     private func retireAlerts() async -> Bool {
-        var told = false
+        var tried = false
         for address in alertsRetired {
             guard address != server?.base.absoluteString, let old = RaceServer(address) else { continue }
             var off = alertChoices
             off.enabled = false
+            tried = true
+            if alertsOn { defaults.set(true, forKey: Self.alertsUnsentKey) }
             guard (try? await sendChoices(old, off)) != nil else { continue }
             alertsRetired.removeAll { $0 == address }
-            told = true
         }
-        return told
+        return tried
     }
 
     /// Another server has its own topic, which ntfy has to be told about.

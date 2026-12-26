@@ -834,8 +834,8 @@ is unknown. A stint is only dropped when nothing but a since-corrected count or 
 - **Pit stops:** every count shown is this checked one: IMSA's own, used once two updates agree. A visit to pit road that doesn't
   raise it (a drive-through, a flickering flag) isn't a stop. A lower count is believed only if it
   takes back just the latest stop and holds 3 minutes; a bigger drop is a feed fault, and stops
-  counted afterwards from the lower number add to the old total. Stops made before a car was first
-  seen are never taken back.
+  counted afterwards from the lower number add to the old total. Of the stops made before a car was first
+  seen, only the latest can be taken back, unless the first count lasted under 3 minutes.
 - **Stop taken back:** its stint goes if only the count said it began. Otherwise it stays: with
   its times if a different driver got in, without them if not.
 - **Stint:** from pit exit to the next pit entry, within one 10-second poll. The first stint

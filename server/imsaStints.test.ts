@@ -103,6 +103,17 @@ describe('IMSA stints', () => {
     expect(info.stops).toBe(7);
   });
 
+  it('takes back one stop from the first count seen, then counts the next real one', () => {
+    const corrected: Parameters<typeof run>[0] = [[120, 7, 0, 'Ann'], [130, 6, 0, 'Ann'], [140, 6, 0, 'Ann']];
+    expect(run(corrected).stops).toBe(6);
+    expect(run([...corrected, [150, 7, 1, 'Ann'], [151, 7, 0, 'Bo'], [152, 7, 0, 'Bo']]).stops).toBe(7);
+  });
+
+  it('corrects a first count that was wrong for only a moment', () => {
+    const info = run([[120, 8, 0, 'Ann'], [120.2, 8, 0, 'Ann'], [120.5, 3, 0, 'Ann'], [125, 3, 0, 'Ann']]);
+    expect(info.stops).toBe(3);
+  });
+
   it('ignores a stop count that only one update reports', () => {
     const info = run([[0, 0, 0, 'Ann'], [20, 9, 0, 'Ann'], [20.5, 0, 0, 'Ann'], [30, 0, 0, 'Ann']]);
     expect(info).toMatchObject({ stops: 0, missedStints: 0, driverChangesComplete: true, stint: { since: START, text: '30m' } });

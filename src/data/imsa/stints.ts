@@ -269,8 +269,16 @@ export function stintTracker() {
     if (car.feedStops >= car.stops) car.lowSince = null;
     else {
       car.lowSince ??= at;
-      // IMSA may take back the latest stop, but a car can't lose the ones before it.
-      if (at - car.lowSince >= SETTLE && car.feedStops >= car.stints.at(-1)!.base) takeBack(car);
+      // IMSA may take back the latest stop, but a car can't lose the ones before it. The count first
+      // seen may be one too high, or anything at all if it lasted only a moment.
+      const last = car.stints.at(-1)!;
+      const first = car.stints.length === 1;
+      const moment = first && car.lowSince - last.openedAt < SETTLE;
+      const floor = moment ? 0 : first ? last.base - 1 : last.base;
+      if (at - car.lowSince >= SETTLE && car.feedStops >= floor) {
+        if (moment) last.base = car.feedStops;
+        takeBack(car);
+      }
     }
   }
 

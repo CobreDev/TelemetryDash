@@ -118,6 +118,28 @@ struct WeakSignalTests {
         #expect(sent.contains("second false") && sent.last == "first true")
     }
 
+    // P8: both addresses may be one server, and an "off" it took can lose its reply.
+    @Test func aLostReplyToTheOldOffStillLeavesAlertsOn() async throws {
+        let (first, second) = (host(), host())
+        let store = store()
+        var sent: [String] = []
+        store.sendChoices = { server, choices in
+            let name = server.base.host() ?? ""
+            if let choices { sent.append("\(name == first ? "first" : "second") \(choices.enabled)") }
+            if choices?.enabled == false { throw URLError(.timedOut) }
+            return AlertsAnswer(topic: "same")
+        }
+        await store.connect(to: first)
+        store.alertsOn = true
+        await store.syncAlerts()
+
+        sent = []
+        await store.connect(to: second)
+        await store.syncAlerts()
+        #expect(sent.contains("first false"))
+        #expect(sent.last == "second true")
+    }
+
     private func season(_ id: String) -> Data {
         Data(#"""
         {"version":1,"radio":{},"events":[{"id":"\#(id)","name":"X","track":"T","starts":"2027-04-16",
