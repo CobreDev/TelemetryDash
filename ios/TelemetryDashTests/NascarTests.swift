@@ -30,6 +30,20 @@ struct NascarTests {
         #expect(store.series == .truck)
     }
 
+    @Test @MainActor func aSeriesPickedInTheMenuStaysUntilChanged() throws {
+        let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        let store = RaceStore(defaults: defaults)
+        store.chooseNascar(.truck)
+        store.showHome("cup")
+        #expect(store.series == .truck)
+        store.sport = .imsa
+        store.sport = .nascar
+        #expect(store.series == .truck && RaceStore(defaults: defaults).nascarChoice == .truck)
+        store.chooseNascar(nil)
+        store.showHome("cup")
+        #expect(store.series == .cup)
+    }
+
     @Test @MainActor func alertChoicesCarryPinsForEverySeries() throws {
         let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
         let store = RaceStore(defaults: defaults)

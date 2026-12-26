@@ -136,6 +136,8 @@ Series profiles ship in the bundle, so the bar has its colors on the first paint
 
 The only choice is the sport (NASCAR or IMSA). Which NASCAR series shows is the server's pick: the
 live race's; Friday to Sunday the next race's; else Cup.
+On the iPhone, NASCAR in that menu opens Automatic (the server's pick), Cup, O'Reilly and Truck; a
+series picked there stays until changed.
 
 ```
 CUP SERIES                                                       [ NASCAR ▾ ]

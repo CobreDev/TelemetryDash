@@ -156,8 +156,15 @@ struct RaceBrowser<Item: Hashable, Primary: View, Detail: View>: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
-                        Picker("Sport", selection: $store.sport) {
-                            ForEach(Sport.allCases, id: \.self) { Text($0.title).tag($0) }
+                        Toggle(Sport.imsa.title, isOn: Binding(get: { store.sport == .imsa }, set: { _ in store.sport = .imsa }))
+                        // The series are a level down, so the list that opens first stays short.
+                        Menu(Sport.nascar.title) {
+                            Picker("NASCAR series", selection: Binding(
+                                get: { store.sport == .nascar ? store.nascarChoice?.rawValue ?? "auto" : "" },
+                                set: { store.chooseNascar(Series(rawValue: $0)) })) {
+                                Text("Automatic").tag("auto")
+                                ForEach([Series.cup, .oreilly, .truck], id: \.self) { Text($0.title).tag($0.rawValue) }
+                            }
                         }
                     } label: {
                         HStack(spacing: 4) {

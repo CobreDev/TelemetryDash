@@ -66,9 +66,21 @@ final class RaceStore {
         get { series == .imsa ? .imsa : .nascar }
         set {
             guard newValue != sport else { return }
-            series = newValue == .imsa ? .imsa : nascarSeries
+            series = newValue == .imsa ? .imsa : nascarChoice ?? nascarSeries
         }
     }
+    /// The NASCAR series picked in the menu; nil leaves the pick to the server.
+    private(set) var nascarChoice: Series? {
+        didSet { defaults.set(nascarChoice?.rawValue, forKey: Self.choiceKey) }
+    }
+
+    /// From the menu's NASCAR list, which also switches over from IMSA.
+    func chooseNascar(_ choice: Series?) {
+        nascarChoice = choice
+        series = choice ?? (series == .imsa ? nascarSeries : series)
+        if choice == nil { Task { await followHome() } }
+    }
+
     /// The NASCAR series last shown, for going back to it before the server answers.
     private var nascarSeries: Series {
         defaults.string(forKey: Self.nascarKey).flatMap(Series.init) ?? .cup
@@ -185,6 +197,7 @@ final class RaceStore {
     private static let favoritesKey = "favoriteCars"
     private static let seriesKey = "series"
     private static let nascarKey = "nascarSeries"
+    private static let choiceKey = "nascarChoice"
     private static let overallKey = "timingOverall"
     private static let serverKey = "serverAddress"
     private static let alertsKey = "alertsOn"
@@ -199,6 +212,7 @@ final class RaceStore {
     init(defaults: UserDefaults = .standard, bundled: [RaceWeekend] = [], radioStream: URL? = nil) {
         self.defaults = defaults
         series = defaults.string(forKey: Self.seriesKey).flatMap(Series.init) ?? .imsa
+        nascarChoice = defaults.string(forKey: Self.choiceKey).flatMap(Series.init)
         timingOverall = defaults.bool(forKey: Self.overallKey)
         self.bundled = (bundled, radioStream)
         weekends = bundled
@@ -634,7 +648,7 @@ final class RaceStore {
 
     func showHome(_ id: String) {
         // Not while something is being read: changing series closes it.
-        guard sport == .nascar, nascarPath.isEmpty, nascarTimingPath.isEmpty, nascarDriversPath.isEmpty,
+        guard sport == .nascar, nascarChoice == nil, nascarPath.isEmpty, nascarTimingPath.isEmpty, nascarDriversPath.isEmpty,
               nascarQuery.isEmpty, let next = Series(rawValue: id), next != .imsa else { return }
         series = next
     }
