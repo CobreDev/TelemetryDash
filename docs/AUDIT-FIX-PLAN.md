@@ -1,4 +1,4 @@
-# Audit fix plan (December 25, 2026, waiting for approval)
+# Audit fix plan (approved December 25, 2026)
 
 Covers every open item from `AUDIT.md` (IDs S and P are from `BUG-HUNT.md`). Branch
 `race-features`. Line numbers move; search by name.
