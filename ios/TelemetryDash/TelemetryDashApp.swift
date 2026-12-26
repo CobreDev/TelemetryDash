@@ -138,6 +138,12 @@ final class RaceStore {
     private(set) var reminders: Set<String> = []
     private(set) var reminderProblem: String?
     let radio = Radio()
+    // Replaced by tests, which have no server.
+    @ObservationIgnored var request: (RaceServer, _ path: String, _ persistent: Bool) async throws -> (Data, Int)
+        = { try await $0.fetch($1, download: $2) }
+    @ObservationIgnored var sendChoices: (RaceServer, AlertChoices?) async throws -> AlertsAnswer
+        = { try await $0.alerts($1) }
+    @ObservationIgnored var clock: () -> Date = { .now }
     private let bundled: (weekends: [RaceWeekend], radio: URL?)
     var schedulePath: [String] = []
     var carsPath: [CarsRoute] = []
@@ -358,15 +364,16 @@ final class RaceStore {
         return await task.value
     }
 
+    /// `persistent`, as by Save weekend, takes as long as the answer keeps arriving.
     @discardableResult
-    func refresh() async -> Bool {
-        await once("events") { await self.fetchSeason() }
+    func refresh(persistent: Bool = false) async -> Bool {
+        await once("events", forced: persistent) { await self.fetchSeason(persistent: persistent) }
     }
 
-    private func fetchSeason() async -> Bool {
+    private func fetchSeason(persistent: Bool) async -> Bool {
         guard let server else { return false }
         do {
-            let data = try await server.data("events")
+            let data = try await read("events", from: server, persistent: persistent)
             let season = try Season(feed: data)
             guard server == self.server else { return false }
             apply(season)
@@ -386,6 +393,12 @@ final class RaceStore {
         }
     }
 
+    private func read(_ path: String, from server: RaceServer, persistent: Bool = false) async throws -> Data {
+        let (data, status) = try await request(server, "series/\(Series.imsa.rawValue)/\(path)", persistent)
+        guard status == 200 else { throw URLError(.badServerResponse) }
+        return data
+    }
+
     /// One poll of live timing. A failure keeps the last standings on screen.
     func pollLive() async {
         _ = await once("live") { await self.fetchLive() }
@@ -393,10 +406,17 @@ final class RaceStore {
 
     private func fetchLive() async -> Bool {
         guard let server else { return false }
+        let asked = clock()
         do {
-            let data = try await server.data("live")
+            let data = try await read("live", from: server)
             guard server == self.server else { return false }
-            try showLive(data)
+            // A very late answer is no longer news; the next poll asks again.
+            guard clock().timeIntervalSince(asked) <= LiveFeed.lateAfter else {
+                missedLive()
+                return false
+            }
+            // Aged from the asking: the time on the way counts too.
+            try showLive(data, at: asked)
             return true
         } catch {
             if server == self.server { missedLive() }
@@ -408,13 +428,16 @@ final class RaceStore {
     func showLive(_ data: Data, at date: Date = .now) throws {
         var feed = try JSONDecoder().decode(LiveFeed.self, from: data)
         feed.received(at: date)
-        live = LiveFeed.following(live, with: feed, at: date)
+        let next = LiveFeed.following(live, with: feed, at: date)
+        live = next
         liveKept = false
         liveMisses = 0
         liveChecked = date
         // Only a session with cars replaces the standings kept for no signal.
         if let server, feed.live?.cars.isEmpty == false {
-            server.keep(data, at: server.folder().appending(path: "live.json"), received: date)
+            // With the flag carried over from an earlier answer, so a relaunch still knows it.
+            let kept = next.live?.flag == feed.live?.flag ? data : LiveFeed.marking(data, as: next.live)
+            server.keep(kept, at: server.folder().appending(path: "live.json"), received: date)
         }
     }
 
@@ -488,17 +511,18 @@ final class RaceStore {
 
     /// Weather and coverage. False when the server couldn't be reached.
     @discardableResult
-    func loadConditions(_ series: Series, forced: Bool = false) async -> Bool {
+    func loadConditions(_ series: Series, forced: Bool = false, persistent: Bool = false) async -> Bool {
         await once("conditions/\(series.rawValue)", forced: forced) {
-            await self.fetchConditions(series, watchAfter: forced ? 0 : 3 * 3600)
+            await self.fetchConditions(series, watchAfter: forced ? 0 : 3 * 3600, persistent: persistent)
         }
     }
 
-    private func fetchConditions(_ series: Series, watchAfter: TimeInterval) async -> Bool {
+    private func fetchConditions(_ series: Series, watchAfter: TimeInterval, persistent: Bool) async -> Bool {
         guard let server else { return false }
+        let request = request
         let (next, failure) = await RaceServer.conditions(series, after: conditions[series] ?? TrackConditions(),
                                                           watchAfter: watchAfter) {
-            try await server.fetch($0)
+            try await request(server, $0, persistent)
         }
         guard server == self.server else { return false }
         conditions[series] = next
@@ -681,8 +705,8 @@ final class RaceStore {
         // The guide's share of the bar; the venue map can be as large.
         let guideShare = 0.6
         do {
-            try await Retry.run { guard await refresh() else { throw URLError(.cannotConnectToHost) } }
-            try await Retry.run { guard await loadConditions(.imsa, forced: true) else { throw URLError(.networkConnectionLost) } }
+            try await Retry.run { guard await refresh(persistent: true) else { throw URLError(.cannotConnectToHost) } }
+            try await Retry.run { guard await loadConditions(.imsa, forced: true, persistent: true) else { throw URLError(.networkConnectionLost) } }
             await pollLive()
             if try await GuideDownload.save(
                 for: weekend.id, from: server,

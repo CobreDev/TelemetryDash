@@ -282,8 +282,21 @@ struct LiveFeed: Decodable {
         if let changedAt = live?.feedChangedAt { live?.changed = date.addingTimeInterval(-max(0, now - changedAt) / 1000) }
     }
 
+    /// An answer longer than this on the way is dropped.
+    static let lateAfter: TimeInterval = 20
+
     /// How long a final result stays up after its session, once the server has dropped it.
     static let finalShownFor: TimeInterval = 24 * 3600
+
+    /// The answer as it came, with the flag and elapsed time of `shown`.
+    static func marking(_ data: Data, as shown: Session?) -> Data {
+        guard var answer = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              var live = answer["live"] as? [String: Any], let shown else { return data }
+        live["flag"] = shown.flag
+        live["elapsed"] = shown.elapsed
+        answer["live"] = live
+        return (try? JSONSerialization.data(withJSONObject: answer, options: .sortedKeys)) ?? data
+    }
 
     /// What to show after `next` arrives over `held`. A final result stays until another
     /// session has cars, or for a day.
