@@ -6,10 +6,11 @@ import SwiftUI
 extension RaceClass {
     var color: Color {
         switch self {
-        case .gtp: Color(red: 0.71, green: 0.15, blue: 0.21)
-        case .lmp2: Color(red: 0.17, green: 0.36, blue: 0.66)
-        case .gtdPro: Color(red: 0.60, green: 0.26, blue: 0.11)
-        case .gtd: Color(red: 0.45, green: 0.80, blue: 0.58)
+        // The web's, sampled from the 2026 Petit Le Mans spotter guide's number plates.
+        case .gtp: Color(red: 0x23 / 255, green: 0x1F / 255, blue: 0x20 / 255)
+        case .lmp2: Color(red: 0x38 / 255, green: 0x53 / 255, blue: 0xA2 / 255)
+        case .gtdPro: Color(red: 0xCD / 255, green: 0x36 / 255, blue: 0x3D / 255)
+        case .gtd: Color(red: 0x01 / 255, green: 0xAE / 255, blue: 0x43 / 255)
         }
     }
 

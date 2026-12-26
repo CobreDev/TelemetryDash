@@ -156,13 +156,27 @@ struct WeekendTests {
         #expect(RaceServer("ftp://example.com") == nil)
     }
 
+    @Test @MainActor func theLatestRaceGuideIsTheNewestOneAlreadyRun() async throws {
+        let listing = Data(#"""
+        [{"id":"daytona-2026","label":"A","cars":["04"],"pdf":true},
+         {"id":"road-atlanta-2026","label":"B","cars":["04"],"pdf":true,"raceDate":"2026-10-03","revision":"r1"},
+         {"id":"sebring-2027","label":"C","cars":["04"],"pdf":true,"raceDate":"2027-03-20"},
+         {"id":"empty","label":"D","cars":[],"pdf":true,"raceDate":"2026-12-01"}]
+        """#.utf8)
+        let latest = try await GuideDownload.latestRace(before: "2026-12-26", ends: [:]) { _ in (listing, 200) }
+        #expect(latest?.event == "road-atlanta-2026")
+        #expect(latest?.revision == "r1")
+    }
+
     @Test @MainActor func oldArtStandsInOnlyForTheSameTeam() throws {
         let daytona = try #require(weekends().first)
         let car = try #require(daytona.cars(matching: "04").first)
         let sebring = try #require(weekends().last)
         #expect(GuideAssets.sources(for: car, weekend: sebring, archive: daytona) == ["sebring-2027", "daytona-2026"])
-        let other = CarEntry(number: "04", classId: .lmp2, team: "Another team", vehicle: "V", drivers: [])
+        let other = CarEntry(number: "04", classId: .lmp2, team: "Another team", vehicle: car.vehicle, drivers: [])
         #expect(GuideAssets.sources(for: other, weekend: sebring, archive: daytona) == ["sebring-2027"])
+        let newCar = CarEntry(number: "04", classId: .lmp2, team: car.team, vehicle: "V", drivers: [])
+        #expect(GuideAssets.sources(for: newCar, weekend: sebring, archive: daytona) == ["sebring-2027"])
     }
 }
 

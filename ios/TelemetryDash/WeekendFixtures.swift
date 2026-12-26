@@ -397,6 +397,8 @@ struct SavedGuide: Codable, Equatable {
     let pictures: Int
     let hasPDF: Bool
     let bytes: Int
+    /// The server's mark for the guide as saved; nil for copies saved before it was kept.
+    var revision: String?
 }
 
 enum GuideDownload {
@@ -408,6 +410,8 @@ enum GuideDownload {
         let revision: String?
         let eventId: String?
         let entries: [Lossy<CarEntry>]?
+        /// The day of the race the guide was drawn for.
+        var raceDate: String?
 
         var event: String { eventId ?? id }
     }
@@ -421,6 +425,22 @@ enum GuideDownload {
     static func saved(_ id: String, in folder: URL) -> SavedGuide? {
         let file = folder.appending(path: "guides/\(id)/info.json")
         return (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(SavedGuide.self, from: $0) }
+    }
+
+    /// The newest guide with pictures for a race before `today` ("2026-12-26"), by the web's rule.
+    /// `ends` gives the last day of each weekend the app knows, for a guide without a race date.
+    static func latestRace(before today: String, ends: [String: String], get: RaceGet) async throws
+        -> (event: String, revision: String?)? {
+        let (listing, status) = try await get("series/\(Series.imsa.rawValue)/guides")
+        guard status == 200 else { throw URLError(.badServerResponse) }
+        return try JSONDecoder().decode([Guide].self, from: listing)
+            .compactMap { guide -> (date: String, guide: Guide)? in
+                let date = guide.raceDate ?? (guide.event == "daytona-2026" ? "2026-01-25" : ends[guide.event])
+                guard let date, date < today, !guide.cars.isEmpty else { return nil }
+                return (date, guide)
+            }
+            .max { $0.date < $1.date }
+            .map { ($0.guide.event, $0.guide.revision) }
     }
 
     /// What the files in a half-finished download belong to.
@@ -446,7 +466,8 @@ enum GuideDownload {
     /// Downloads the weekend's guide, or the 2026 one it borrows art from, then swaps it in whole,
     /// so a dropped signal leaves the previous copy usable. Finished files wait for the next try.
     static func save(for weekendID: String, from server: RaceServer,
-                     in root: URL = URL.applicationSupportDirectory, get: RaceGet, download: RaceDownload,
+                     in root: URL = URL.applicationSupportDirectory, withPDF: Bool = true,
+                     get: RaceGet, download: RaceDownload,
                      progress: @escaping @MainActor (Double) -> Void) async throws -> String? {
         let path = "series/\(Series.imsa.rawValue)/guides"
         let (listing, status) = try await get(path)
@@ -469,11 +490,12 @@ enum GuideDownload {
 
         let cars = guide.cars.filter(RaceServer.isSafeNumber)
         var names = cars.map { "cars/\($0).jpg" }
-        if guide.pdf { names.append("guide.pdf") }
+        let pdf = withPDF && guide.pdf
+        if pdf { names.append("guide.pdf") }
         let entries = (guide.entries ?? []).compactMap(\.value)
         // A server that can't read its guide lists less of it, which mustn't replace a good copy.
         let held = saved(guide.event, in: folder)
-        if cars.isEmpty && (held?.pictures ?? 0) > 0 || !guide.pdf && held?.hasPDF == true
+        if cars.isEmpty && (held?.pictures ?? 0) > 0 || withPDF && !guide.pdf && held?.hasPDF == true
             || entries.isEmpty && !Self.entries(guide.event, in: folder).isEmpty {
             throw URLError(.badServerResponse)
         }
@@ -520,7 +542,8 @@ enum GuideDownload {
             progress(Double(index + 1) / Double(names.count))
         }
         try JSONEncoder().encode(entries).write(to: staging.appending(path: "entries.json"))
-        let info = SavedGuide(label: guide.label, savedAt: .now, pictures: cars.count, hasPDF: guide.pdf, bytes: bytes)
+        let info = SavedGuide(label: guide.label, savedAt: .now, pictures: cars.count, hasPDF: pdf, bytes: bytes,
+                              revision: guide.revision)
         try JSONEncoder().encode(info).write(to: staging.appending(path: "info.json"))
         try files.removeItem(at: note)
 

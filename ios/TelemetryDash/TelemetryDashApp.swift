@@ -231,6 +231,7 @@ final class RaceStore {
     private static let alertTopicChangedKey = "alertTopicChanged"
     private static let activityKey = "lockScreenActivity"
     private static let followedKey = "followedDrivers"
+    private static let latestArtKey = "latestRaceArt"
     let defaults: UserDefaults
     /// The address until one is saved in Settings. A saved empty one stays empty.
     private let defaultServer: String
@@ -323,6 +324,7 @@ final class RaceStore {
         published = bundled.weekends
         radioStream = bundled.radio
         GuideAssets.savedFolder = server?.folder()
+        GuideAssets.latestRace = defaults.string(forKey: Self.latestArtKey)
         // The last copy from this server works without a signal.
         if let file = server?.folder().appending(path: "season.json"),
            let data = SavedCopies.read(file), let season = try? Season(feed: data) {
@@ -416,11 +418,47 @@ final class RaceStore {
             // Not waited for: a slow send mustn't hold up the season or a save.
             Task { await syncAlerts() }
             Task { await readServerMaps() }
+            Task { await readLatestRaceArt() }
             return true
         } catch {
             guard server == self.server else { return false }
             seasonFailed = true
             serverStatus = RaceServer.problem(error)
+            return false
+        }
+    }
+
+    /// Saves the newest finished race's car pictures, which the web shows for returning cars.
+    /// A failure keeps what was saved; the next refresh tries again.
+    func readLatestRaceArt() async {
+        _ = await once("raceArt") { await self.fetchLatestRaceArt() }
+    }
+
+    private func fetchLatestRaceArt() async -> Bool {
+        guard let server else { return false }
+        let days = Date.ISO8601FormatStyle(timeZone: TimeZone(identifier: "America/New_York")!)
+            .year().month().day()
+        let ends = Dictionary(published.map { ($0.id, $0.ends.formatted(days)) }) { first, _ in first }
+        do {
+            guard let latest = try await GuideDownload.latestRace(
+                before: clock().formatted(days), ends: ends, get: { try await server.fetch($0) }),
+                server == self.server else { return false }
+            let held = GuideDownload.saved(latest.event, in: server.folder())
+            // The 2026 pictures are built in, and a save the user started owns its own files.
+            if latest.event != "daytona-2026", downloading?.weekend != latest.event,
+               held == nil || held?.revision != latest.revision {
+                guard try await GuideDownload.save(
+                    for: latest.event, from: server, withPDF: held?.hasPDF == true,
+                    get: { try await server.fetch($0) },
+                    download: { try await server.persistentDownload($0, to: $1, unless: $2, progress: $3) },
+                    progress: { _ in }) != nil, server == self.server else { return false }
+            }
+            defaults.set(latest.event, forKey: Self.latestArtKey)
+            GuideAssets.latestRace = latest.event
+            GuideAssets.clearCache()
+            savedRevision += 1
+            return true
+        } catch {
             return false
         }
     }

@@ -473,7 +473,7 @@ private struct CarCard: View {
                     NumberPlate(number: car.number, raceClass: car.classId, style: .title3)
                         .frame(minHeight: 36)
                         .padding(.trailing, 44)
-                    LiveryThumbnail(car: car, weekend: weekend, archive: archive)
+                    LiveryThumbnail(car: car, weekend: weekend, archive: archive, revision: store.savedRevision)
                     Text(car.team)
                         .font(.tower(.headline, .bold))
                         .fixedSize(horizontal: false, vertical: true)

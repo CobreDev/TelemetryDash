@@ -229,6 +229,8 @@ struct LiveryThumbnail: View {
     let car: CarEntry
     let weekend: RaceWeekend
     let archive: RaceWeekend?
+    /// Changes when files are saved, so the picture is looked for again.
+    var revision = 0
     /// Room for a full grid's worth; the oldest go first.
     static let cache: NSCache<NSString, UIImage> = limitedCache(40_000_000)
 
@@ -294,14 +296,31 @@ enum GuideAssets {
         return entries
     }
 
-    /// Last year's art stands in only for the same number run by the same team.
+    /// The newest finished race's guide saved from the server, whose art stands in as on the web.
+    static var latestRace: String?
+
+    /// The weekend's own guide, then newer to older ones listing the same number, team and car.
     static func sources(for car: CarEntry, weekend: RaceWeekend, archive: RaceWeekend?) -> [String] {
-        guard weekend.id != "daytona-2026",
-              archive?.entries.contains(where: {
-                  $0.number == car.number && $0.team.caseInsensitiveCompare(car.team) == .orderedSame
-              }) == true
-        else { return [weekend.id] }
-        return [weekend.id, "daytona-2026"]
+        // As the web compares them: no accents, case or punctuation.
+        func key(_ text: String) -> [Substring] {
+            text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+                .split { !$0.isLetter && !$0.isNumber }
+        }
+        var guides = [weekend.id]
+        for guide in [latestRace, "daytona-2026"].compactMap(\.self) where !guides.contains(guide) {
+            let entries = guide == "daytona-2026" ? archive?.entries ?? [] : savedEntries(guide)
+            if entries.contains(where: {
+                $0.number == car.number && key($0.team) == key(car.team) && key($0.vehicle) == key(car.vehicle)
+            }) { guides.append(guide) }
+        }
+        return guides
+    }
+
+    /// What to call a guide that stands in for the weekend's own.
+    static func label(_ guide: String, archive: RaceWeekend?) -> String {
+        if guide == "daytona-2026" { return archive?.name ?? "Earlier" }
+        return savedFolder.flatMap { GuideDownload.saved(guide, in: $0) }?.label
+            ?? "Earlier"
     }
 
     private static func file(_ name: String, guide: String) -> URL? {
@@ -328,7 +347,8 @@ enum GuideAssets {
                     archive: RaceWeekend?) -> (url: URL, page: Int?)? {
         for guide in sources(for: car, weekend: weekend, archive: archive) {
             if let url = file("guide.pdf", guide: guide) {
-                let entries = savedEntries(guide) + (guide == weekend.id ? weekend.entries : archive?.entries ?? [])
+                let entries = savedEntries(guide)
+                    + (guide == weekend.id ? weekend.entries : guide == "daytona-2026" ? archive?.entries ?? [] : [])
                 return (url, entries.first { $0.number == car.number && $0.guidePage != nil }?.guidePage)
             }
         }
@@ -348,7 +368,7 @@ struct CarDetail: View {
             let _ = store.savedRevision
             CarHero(car: car, store: store,
                     art: GuideAssets.image(for: car, weekend: weekend, archive: store.archive).map {
-                        ($0.image, $0.guide == weekend.id ? weekend.name : store.archive?.name ?? "Earlier")
+                        ($0.image, $0.guide == weekend.id ? weekend.name : GuideAssets.label($0.guide, archive: store.archive))
                     })
 
             if let standing {
