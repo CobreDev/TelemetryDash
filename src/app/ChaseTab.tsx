@@ -3,6 +3,7 @@ import type { ChaseSeasonView } from '../cards/chaseSeason.model';
 import { api } from './api';
 import { CarNumber } from './CarNumber';
 import { endLabels, useWidth } from './chart';
+import { DriverName, GapBar, pointsSpread } from './DriverCell';
 import { DataError } from './NoLive';
 import { useSeriesApi } from './useApi';
 
@@ -32,14 +33,15 @@ function Summary({ view }: { view: ChaseSeasonView }) {
 function Standings({ view, picked, toggle }: { view: ChaseSeasonView; picked: Picked[]; toggle: (car: string) => void }) {
   const live = view.races.some((r) => r.state === 'live');
   const slotOf = (car: string) => picked.find((p) => p.carNumber === car)?.slot;
+  const { lead, trail } = pointsSpread(view.drivers.map((d) => Number(d.points)));
   return (
     <section className="panel span-2">
       <div className="panel-head">
         <h2>{live ? 'Standings as they run' : 'Standings'}</h2>
-        <span className="panel-meta">Click a driver to show them on the chart</span>
+        <span className="panel-meta">Select a driver to chart</span>
       </div>
       <div className="table-scroll">
-        <table className="dash-table chase-season-table">
+        <table className="dash-table tower chase-season-table">
           <thead>
             <tr className="group-row">
               <th colSpan={live ? 9 : 8} />
@@ -47,7 +49,7 @@ function Standings({ view, picked, toggle }: { view: ChaseSeasonView; picked: Pi
               <th colSpan={4} className="group">Season</th>
             </tr>
             <tr>
-              <th className="shrink">Pos</th>
+              <th className="shrink tower-pos">Pos</th>
               <th className="shrink" title={live ? 'Move from where they entered this race' : 'Move in the last race'}>±</th>
               <th className="shrink">Car</th>
               <th className="left">Driver</th>
@@ -70,17 +72,18 @@ function Standings({ view, picked, toggle }: { view: ChaseSeasonView; picked: Pi
               const slot = slotOf(d.carNumber);
               return (
                 <tr key={d.carNumber} className={['clickable', slot !== undefined && 'is-picked', d.rank === 1 && 'is-leader'].filter(Boolean).join(' ')} onClick={() => toggle(d.carNumber)}>
-                  <td className="num">{d.rank}</td>
+                  <td className="num tower-pos">{d.rank}</td>
                   <td className={`num change-${d.changeDir}`}>{d.change}</td>
                   <td className="car">
                     <CarNumber number={d.carNumber} badge={d.carBadge} />
                   </td>
-                  <td className="left">
-                    {slot !== undefined && <i className="pick-dot" style={{ background: `var(--line-${slot})` }} aria-hidden />}
-                    <span className="dash-first">{d.firstName}</span>
-                    <span className="dash-last">{d.lastName}</span>
+                  <td className="left tower-name chase-driver">
+                    <DriverName first={d.firstName} last={d.lastName}>
+                      {slot !== undefined && <i className="pick-dot" style={{ background: `var(--line-${slot})` }} aria-hidden />}
+                    </DriverName>
+                    <GapBar gap={lead - Number(d.points)} max={trail} />
                   </td>
-                  <td className="num">{d.points}</td>
+                  <td className="num tower-gap">{d.points}</td>
                   <td className="num muted">{d.gap}</td>
                   <td className="num muted">{d.gapAhead}</td>
                   <td className="num chase-gain">{d.earned}</td>
@@ -113,7 +116,7 @@ function RaceGrid({ view }: { view: ChaseSeasonView }) {
         </span>
       </div>
       <div className="table-scroll">
-        <table className="dash-table chase-grid">
+        <table className="dash-table tower chase-grid">
           <thead>
             <tr>
               <th className="shrink">Car</th>
@@ -132,8 +135,8 @@ function RaceGrid({ view }: { view: ChaseSeasonView }) {
                 <td className="car">
                   <CarNumber number={d.carNumber} badge={d.carBadge} />
                 </td>
-                <td className="left">
-                  <span className="dash-last">{d.lastName}</span>
+                <td className="left tower-name">
+                  <span className="tower-last">{d.lastName}</span>
                 </td>
                 {d.results.map((r, i) => (
                   <td key={view.races[i]!.raceId} className={`num race-cell state-${view.races[i]!.state}`} title={r ? `${view.races[i]!.short}: ${r.state === 'live' ? 'running ' : 'finished '}${r.finish}, ${r.points} pts` : undefined}>
@@ -252,7 +255,7 @@ function PointsChart({ view, picked, toggle }: { view: ChaseSeasonView; picked: 
           </div>
         )}
       </div>
-      <p className="chart-axis-label">Points after each race. Start is the reset when the Chase began.</p>
+      <p className="chart-axis-label">Start is the points reset for the Chase.</p>
     </section>
   );
 }
@@ -277,7 +280,7 @@ export function ChaseTab({ seriesId }: { seriesId: string }) {
       return [...kept, { carNumber: car, slot }];
     });
 
-  if (error) return <DataError error={error} />;
+  if (error) return <DataError error={error} seriesId={seriesId} />;
   if (!view) return null;
   if (view.status === 'not-started') {
     return (
@@ -305,6 +308,7 @@ export function ChaseTab({ seriesId }: { seriesId: string }) {
         {view.notes.map((n) => (
           <li key={n}>{n}</li>
         ))}
+        <li>Bars show the gap to the leader.</li>
       </ul>
     </div>
   );

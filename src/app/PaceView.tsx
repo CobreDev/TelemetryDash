@@ -1,20 +1,21 @@
 import type { PaceRankingsCard as Model } from '../cards/paceRankings.model';
 import { CarNumber } from './CarNumber';
 import { TopSpeedCard } from './TopSpeedCard';
-import { useUniformNameWrap } from './useUniformNameWrap';
+import { DriverName, GapBar } from './DriverCell';
 
 export function PaceView({ card }: { card: Model }) {
-  const { tableRef, wrapped } = useUniformNameWrap([card]);
+  // Bars are scaled to the slowest ranked car.
+  const slowest = Math.max(0, ...card.rows.filter((r) => !r.excluded).map((r) => parseFloat(r.gapPercent) || 0));
   return (
     <div className="pace-view">
       <section className="panel">
         <div className="panel-head">
           <h2>Pace rankings</h2>
         </div>
-        <table ref={tableRef} className={`dash-table${wrapped ? ' names-wrapped' : ''}`}>
+        <table className="dash-table tower">
           <thead>
             <tr>
-              <th className="shrink" title="Position">
+              <th className="shrink tower-pos" title="Position">
                 {card.columns.pos}
               </th>
               <th className="shrink">{card.columns.car}</th>
@@ -30,19 +31,18 @@ export function PaceView({ card }: { card: Model }) {
                 className={[r.isLeader && 'is-leader', r.excluded && 'is-excluded', r.highlight && 'is-highlight'].filter(Boolean).join(' ') || undefined}
                 title={r.excluded ? `Not ranked: ${r.excluded}` : undefined}
               >
-                <td className="num">{r.rank ?? '\u2013'}</td>
+                <td className="num tower-pos">{r.rank ?? '\u2013'}</td>
                 <td className="car">
                   <CarNumber number={r.carNumber} badge={r.carBadge} />
                 </td>
-                <td className="left">
-                  <span className="dash-first">{r.firstName}</span>
-                  <span className="dash-last">
-                    {r.lastName}
-                    {r.markers.length > 0 && <span className="dash-marker"> {r.markers.join(' ')}</span>}
-                  </span>
+                <td className="left tower-name">
+                  <DriverName first={r.firstName} last={r.lastName} markers={r.markers} />
                 </td>
-                <td className="num">{r.score}</td>
-                <td className={`num${r.isLeader ? ' good' : ''}`}>{r.gapPercent}</td>
+                <td className="num tower-gap">{r.score}</td>
+                <td className={`num pace-gap${r.isLeader ? ' good' : ''}`}>
+                  {r.gapPercent}
+                  {!r.excluded && <GapBar gap={parseFloat(r.gapPercent) || 0} max={slowest} />}
+                </td>
               </tr>
             ))}
           </tbody>

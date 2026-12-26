@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { isNoLive } from './api';
+import { ApiError, isNoLive } from './api';
+import { newestOnly, setFailing } from './freshness';
 
 /**
  * A live session: views refresh as soon as the server reports new data (`liveDataAt`), with
@@ -19,7 +20,7 @@ export const LiveContext = createContext<{ liveSeriesId: string | null; liveData
  * that fails (the server restarting, a network blip) also keeps it, and the next one catches
  * up; only "nothing live" replaces it.
  */
-export function useSeriesApi<T>(fetcher: (seriesId: string) => Promise<T>, seriesId: string) {
+export function useSeriesApi<T>(fetcher: ((seriesId: string) => Promise<T>) & { timing?: boolean }, seriesId: string) {
   const { liveSeriesId, liveDataAt } = useContext(LiveContext);
   const isLiveSeries = liveSeriesId === seriesId;
   const refreshMs = isLiveSeries ? LIVE_REFRESH_MS : IDLE_REFRESH_MS;
@@ -27,14 +28,39 @@ export function useSeriesApi<T>(fetcher: (seriesId: string) => Promise<T>, serie
   const [error, setError] = useState<unknown>(null);
   const keyRef = useRef(seriesId);
   const hasData = useRef(false);
-  /** When this view last loaded; the fallback timer skips a refresh that just happened. */
+  /** When the data on screen was asked for; the fallback timer skips a refresh that just happened. */
   const loadedAt = useRef(0);
+  const [ask] = useState(newestOnly);
+  const [view] = useState(() => ({}));
+  useEffect(() => () => setFailing(view, null), [view, seriesId]);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => void (mounted.current = false);
+  }, []);
 
-  const load = (key: string, isCurrent: () => boolean) =>
-    fetcher(key).then(
-      (d) => isCurrent() && ((hasData.current = true), (loadedAt.current = Date.now()), setData(d), setError(null)),
-      (e) => isCurrent() && (!hasData.current || isNoLive(e)) && setError(e),
+  const load = (key: string, isCurrent: () => boolean) => {
+    const request = ask();
+    const askedAt = Date.now();
+    return fetcher(key).then(
+      (d) => {
+        if (!isCurrent() || !request.take()) return;
+        hasData.current = true;
+        loadedAt.current = askedAt;
+        setFailing(view, null);
+        setData(d);
+        setError(null);
+      },
+      (e) => {
+        // "Nothing live" takes its place like data: an older answer must not undo it.
+        if (!isCurrent() || !(isNoLive(e) ? request.take() : request.matters())) return;
+        // "Nothing live" and "none" are answers; any other failure leaves what's on screen to age.
+        const answered = isNoLive(e) || (e instanceof ApiError && e.status === 404);
+        setFailing(view, hasData.current && !answered && fetcher.timing ? loadedAt.current : null);
+        if (!hasData.current || isNoLive(e)) setError(e);
+      },
     );
+  };
 
   useEffect(() => {
     // A new series starts empty; a change of refresh rate (a session starting or ending)
@@ -65,7 +91,8 @@ export function useSeriesApi<T>(fetcher: (seriesId: string) => Promise<T>, serie
     }
     if (!isLiveSeries || !liveDataAt) return;
     const key = seriesId;
-    void load(key, () => keyRef.current === key);
+    // Not after the view has gone: a late failure would leave it counted as behind for good.
+    void load(key, () => mounted.current && keyRef.current === key);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveDataAt]);
 

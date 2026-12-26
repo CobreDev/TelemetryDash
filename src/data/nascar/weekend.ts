@@ -29,18 +29,24 @@ export function weekendEndsAt(raceDateET: string): number {
   return easternToEpoch(`${end.toISOString().slice(0, 10)}T00:00:00`);
 }
 
-export type HomeReason = 'live' | 'next-race' | 'weekday';
+export type HomeReason = 'live' | 'raced-today' | 'next-race' | 'weekday';
 
 /**
- * The series to open to: a live race's series; else Friday-Sunday the series whose next race
+ * The series to open to: a live race's series; else one that raced earlier today (ET), so its
+ * result doesn't vanish while it's being read; else Friday-Sunday the series whose next race
  * starts soonest (or has started and isn't over); else (Monday-Thursday, or nothing scheduled) Cup.
  */
 export function homeSeries(opts: {
   now: number;
   liveSeriesId?: string | null;
+  /** The last race the live feed showed, and when it last changed. */
+  lastRace?: { seriesId: string; updatedAt: number } | null;
   nextStarts: { seriesId: string; startsAt: number }[];
 }): { seriesId: string; reason: HomeReason } {
   if (opts.liveSeriesId) return { seriesId: opts.liveSeriesId, reason: 'live' };
+  if (opts.lastRace && etDateKey(opts.lastRace.updatedAt) === etDateKey(opts.now)) {
+    return { seriesId: opts.lastRace.seriesId, reason: 'raced-today' };
+  }
   const dow = etDayOfWeek(opts.now);
   if (dow === 5 || dow === 6 || dow === 0) {
     // Starts in the past are races still running (the caller drops finished ones).

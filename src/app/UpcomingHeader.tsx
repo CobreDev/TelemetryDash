@@ -1,30 +1,20 @@
-import { useEffect, useState } from 'react';
-import { api, type UpcomingRace } from './api';
+import { api, isNoRace } from './api';
 import { etParts } from './NoLive';
 import { TrackLogo } from './TrackLogo';
 import { TvLogo } from './TvLogo';
+import { useOnce } from './useOnce';
 
 /**
  * Header for a series with nothing live: its next race, laid out like the live header
  * (logo, name, location) with start time, length and stages where the lap counter goes.
  */
 export function UpcomingHeader({ seriesId }: { seriesId: string }) {
-  const [race, setRace] = useState<UpcomingRace | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    setRace(null);
-    setFailed(false);
-    api.upcoming(seriesId).then(setRace, () => setFailed(true));
-  }, [seriesId]);
+  const { data: race, failed, error } = useOnce(api.upcoming, seriesId);
 
-  if (failed) return <span className="race-location">No upcoming race on the schedule</span>;
+  if (failed) return <span className="race-location">{isNoRace(error) ? 'No upcoming race on the schedule' : 'Schedule unavailable'}</span>;
   if (!race) return null;
   const { day, time } = etParts(race.startsET);
-  const lines: [string, string][] = [
-    [day, time],
-    [`${race.laps} laps`, race.miles ? `${race.miles} mi` : ''],
-  ];
-  if (race.stageLaps.length) lines.push(['Stages', race.stageLaps.join(' | ')]);
+  const length = [`${race.laps} laps`, race.miles ? `${race.miles} mi` : '', race.stageLaps.length ? `Stages ${race.stageLaps.join(' | ')}` : ''];
   return (
     <>
       <div className="race-summary">
@@ -34,23 +24,15 @@ export function UpcomingHeader({ seriesId }: { seriesId: string }) {
             <span className="race-name">{race.raceName}</span>
             {race.location && <span className="race-location">{race.location}</span>}
           </div>
-          <div className="race-status is-upcoming" role="group" aria-label="Upcoming race">
-            <div className="race-status-lines">
-              {lines.map(([label, value], i) => (
-                <div key={i} className={`race-status-line${i === 0 ? ' is-primary' : ''}`}>
-                  <span className="race-status-label">{label}</span>
-                  <span className="race-status-value upcoming-value">{value}</span>
-                </div>
-              ))}
-            </div>
-          </div>
         </div>
+      </div>
+      <div className="upcoming-when" role="group" aria-label="Upcoming race">
+        <p><b>{day}</b> {time}</p>
+        <p className="race-location">{length.filter(Boolean).join(' · ')}</p>
       </div>
       <div className="race-badges">
         {race.tv && <TvLogo network={race.tv} />}
-        <span className="chip upcoming-chip" title="Not running yet">
-          Upcoming
-        </span>
+        <span className="chip upcoming-chip">Upcoming</span>
       </div>
     </>
   );

@@ -1,0 +1,577 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A10000000000000000000007 /* TelemetryWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000002 /* TelemetryWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		226DB815A466F510EA53F864 /* GuideAssets in Resources */ = {isa = PBXBuildFile; fileRef = 5D1A98089599486E4CCBDB8C /* GuideAssets */; };
+		A22D8A4FF42AC3D67805DB3A /* daytona-weekend.json in Resources */ = {isa = PBXBuildFile; fileRef = 4F7FEBBFB04F9E60F5DCBDF8 /* daytona-weekend.json */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A10000000000000000000009 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 2513DB554910718CD0742B1D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000001;
+			remoteInfo = TelemetryWidgets;
+		};
+		DCB2D1F78C337D05030282F5 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 2513DB554910718CD0742B1D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E23954A4C866FD302CBEDE1C;
+			remoteInfo = TelemetryDash;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A10000000000000000000006 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A10000000000000000000007 /* TelemetryWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		A10000000000000000000002 /* TelemetryWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TelemetryWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		4F7FEBBFB04F9E60F5DCBDF8 /* daytona-weekend.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "daytona-weekend.json"; sourceTree = "<group>"; };
+		5D1A98089599486E4CCBDB8C /* GuideAssets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = GuideAssets; sourceTree = SOURCE_ROOT; };
+		93C26E7AB11A315BF72F45D6 /* TelemetryDashTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TelemetryDashTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		BE9A8C3241D08B69924C5A92 /* TelemetryDash.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TelemetryDash.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		A10000000000000000000013 /* Exceptions for "TelemetryWidgets" folder in "TelemetryWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = A10000000000000000000001 /* TelemetryWidgets */;
+		};
+		0FF73F4B30DED07B00773F34 /* Exceptions for "TelemetryDash" folder in "TelemetryDash" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = E23954A4C866FD302CBEDE1C /* TelemetryDash */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		A10000000000000000000003 /* TelemetryWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				A10000000000000000000013 /* Exceptions for "TelemetryWidgets" folder in "TelemetryWidgets" target */,
+			);
+			path = TelemetryWidgets;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000004 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		0F0F21E530DE00CB007C7B2C /* TelemetryDash */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				0FF73F4B30DED07B00773F34 /* Exceptions for "TelemetryDash" folder in "TelemetryDash" target */,
+			);
+			path = TelemetryDash;
+			sourceTree = "<group>";
+		};
+		0F0F21EC30DE00CF007C7B2C /* TelemetryDashTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TelemetryDashTests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXGroup section */
+		1B464F5EEB5F995F5CCB1934 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				BE9A8C3241D08B69924C5A92 /* TelemetryDash.app */,
+				A10000000000000000000002 /* TelemetryWidgets.appex */,
+				93C26E7AB11A315BF72F45D6 /* TelemetryDashTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		CBDF1DBCF3E97240405C28CF /* imsa */ = {
+			isa = PBXGroup;
+			children = (
+				4F7FEBBFB04F9E60F5DCBDF8 /* daytona-weekend.json */,
+			);
+			name = imsa;
+			path = ../server/data/imsa;
+			sourceTree = "<group>";
+		};
+		EB6E958B84BC792F58B1D8D3 = {
+			isa = PBXGroup;
+			children = (
+				5D1A98089599486E4CCBDB8C /* GuideAssets */,
+				CBDF1DBCF3E97240405C28CF /* imsa */,
+				0F0F21E530DE00CB007C7B2C /* TelemetryDash */,
+				0F0F21EC30DE00CF007C7B2C /* TelemetryDashTests */,
+				A10000000000000000000003 /* TelemetryWidgets */,
+				A10000000000000000000004 /* Shared */,
+				1B464F5EEB5F995F5CCB1934 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A10000000000000000000001 /* TelemetryWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000010 /* Build configuration list for PBXNativeTarget "TelemetryWidgets" */;
+			buildPhases = (
+				A10000000000000000000005 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000003 /* TelemetryWidgets */,
+				A10000000000000000000004 /* Shared */,
+			);
+			name = TelemetryWidgets;
+			packageProductDependencies = (
+			);
+			productName = TelemetryWidgets;
+			productReference = A10000000000000000000002 /* TelemetryWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		DEBDC7FEFE7DF15741EAA644 /* TelemetryDashTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5EE5B685BACE5B3EE2B0B156 /* Build configuration list for PBXNativeTarget "TelemetryDashTests" */;
+			buildPhases = (
+				9ED2A89A9A1A1C0666701F95 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7877B125BC9ED7A7101D93C9 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				0F0F21EC30DE00CF007C7B2C /* TelemetryDashTests */,
+			);
+			name = TelemetryDashTests;
+			packageProductDependencies = (
+			);
+			productName = TelemetryDashTests;
+			productReference = 93C26E7AB11A315BF72F45D6 /* TelemetryDashTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		E23954A4C866FD302CBEDE1C /* TelemetryDash */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FDDC139AA0541AB36D25FAF1 /* Build configuration list for PBXNativeTarget "TelemetryDash" */;
+			buildPhases = (
+				C009BCC0C142F59DA2382ED4 /* Sources */,
+				E21811DE55D8E1541D612371 /* Resources */,
+				A10000000000000000000006 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A10000000000000000000008 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				0F0F21E530DE00CB007C7B2C /* TelemetryDash */,
+				A10000000000000000000004 /* Shared */,
+			);
+			name = TelemetryDash;
+			packageProductDependencies = (
+			);
+			productName = TelemetryDash;
+			productReference = BE9A8C3241D08B69924C5A92 /* TelemetryDash.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		2513DB554910718CD0742B1D /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = 0BC66C05784C7EE208CD7C1A /* Build configuration list for PBXProject "TelemetryDash" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = EB6E958B84BC792F58B1D8D3;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 1B464F5EEB5F995F5CCB1934 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				E23954A4C866FD302CBEDE1C /* TelemetryDash */,
+				A10000000000000000000001 /* TelemetryWidgets */,
+				DEBDC7FEFE7DF15741EAA644 /* TelemetryDashTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		E21811DE55D8E1541D612371 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				226DB815A466F510EA53F864 /* GuideAssets in Resources */,
+				A22D8A4FF42AC3D67805DB3A /* daytona-weekend.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A10000000000000000000005 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9ED2A89A9A1A1C0666701F95 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C009BCC0C142F59DA2382ED4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A10000000000000000000008 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000001 /* TelemetryWidgets */;
+			targetProxy = A10000000000000000000009 /* PBXContainerItemProxy */;
+		};
+		7877B125BC9ED7A7101D93C9 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E23954A4C866FD302CBEDE1C /* TelemetryDash */;
+			targetProxy = DCB2D1F78C337D05030282F5 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		A10000000000000000000011 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = TelemetryWidgets.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 4BN7V65X8J;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TelemetryWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = TelemetryDash;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.telemetrydash.TelemetryDash.widget;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		A10000000000000000000012 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = TelemetryWidgets.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 4BN7V65X8J;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TelemetryWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = TelemetryDash;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.telemetrydash.TelemetryDash.widget;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		588D35F2A673D882640C4EC7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				APP_GROUP = group.com.telemetrydash.TelemetryDash;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		767296A9F7822A0A215985EC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = TelemetryDash.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 4BN7V65X8J;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TelemetryDash/Info.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.telemetrydash.TelemetryDash;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		9968632FF2EB753BF932A1AF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.telemetrydash.TelemetryDashTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/TelemetryDash.app/TelemetryDash";
+			};
+			name = Debug;
+		};
+		BD89D91FDC156A7008A6E95A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = TelemetryDash.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 4BN7V65X8J;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TelemetryDash/Info.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.telemetrydash.TelemetryDash;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		E31DA59DC8F9BC0D5C600552 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.telemetrydash.TelemetryDashTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/TelemetryDash.app/TelemetryDash";
+			};
+			name = Release;
+		};
+		F7532F380DD3133EB44E46B2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				APP_GROUP = group.com.telemetrydash.TelemetryDash;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A10000000000000000000010 /* Build configuration list for PBXNativeTarget "TelemetryWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000011 /* Debug */,
+				A10000000000000000000012 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		0BC66C05784C7EE208CD7C1A /* Build configuration list for PBXProject "TelemetryDash" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F7532F380DD3133EB44E46B2 /* Debug */,
+				588D35F2A673D882640C4EC7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		5EE5B685BACE5B3EE2B0B156 /* Build configuration list for PBXNativeTarget "TelemetryDashTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9968632FF2EB753BF932A1AF /* Debug */,
+				E31DA59DC8F9BC0D5C600552 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		FDDC139AA0541AB36D25FAF1 /* Build configuration list for PBXNativeTarget "TelemetryDash" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BD89D91FDC156A7008A6E95A /* Debug */,
+				767296A9F7822A0A215985EC /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 2513DB554910718CD0742B1D /* Project object */;
+}

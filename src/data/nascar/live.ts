@@ -1,4 +1,4 @@
-import type { FeedLapTimes } from './feed';
+import { NO_TIME, type FeedLapTimes } from './feed';
 
 // NASCAR's live feed (cf.nascar.com/live/feeds/live-feed.json) is a snapshot of the current
 // session, not a history. The collector turns successive snapshots into the same lap-by-lap
@@ -156,7 +156,7 @@ export function applySnapshot(prev: LiveState | null, snap: FeedLiveSnapshot, no
         const isLast = i === missed;
         laps.push({
           lap: done + i,
-          time: exact ? v.last_lap_time || span : span / missed,
+          time: exact ? (v.last_lap_time < NO_TIME && v.last_lap_time) || span : span / missed,
           speed: exact && isLast ? v.last_lap_speed || null : null,
           pos: v.running_position,
           at: (last?.at ?? 0) + (span * i) / missed,
@@ -226,7 +226,8 @@ export function toLapTimes(state: LiveState): FeedLapTimes {
 /**
  * Swaps estimated laps (time split evenly over a recording gap, e.g. a server restart) for
  * NASCAR's official lap-times.json, which is published live during races, and fills in flags
- * for laps the collector never saw. Laps recorded exactly are left as they are.
+ * for laps the collector never saw. Laps recorded exactly are left as they are, and so is a lap
+ * NASCAR has no time for.
  */
 export function backfillFromLapTimes(state: LiveState, official: FeedLapTimes): LiveState {
   const flags = { ...state.flags };
@@ -238,14 +239,18 @@ export function backfillFromLapTimes(state: LiveState, official: FeedLapTimes): 
     if (!mine?.laps.some((l) => l.estimated)) continue;
     const byLap = new Map(c.Laps.map((l) => [l.Lap, l]));
     let prevAt = 0;
-    const laps = mine.laps.map((l) => {
+    const laps = mine.laps.map((l, i) => {
       const o = byLap.get(l.lap);
-      if (!l.estimated || !o || o.LapTime == null || !(o.LapTime > 0)) {
+      if (!l.estimated || !o || o.LapTime == null || !(o.LapTime > 0) || o.LapTime >= NO_TIME) {
         prevAt = l.at;
         return l;
       }
-      // Crossing times rebuilt from the official lap times, chained from the last known one.
-      prevAt += o.LapTime;
+      // Crossing times rebuilt from the official lap times, chained from the last known one. The
+      // gap's last crossing came from the live feed; past it, new laps would look old and be
+      // dropped (a lap time can include a red flag that the feed's clock doesn't).
+      let end = i;
+      while (mine.laps[end + 1]?.estimated) end++;
+      prevAt = Math.min(prevAt + o.LapTime, mine.laps[end]!.at);
       return { ...l, time: o.LapTime, speed: o.LapSpeed ? Number(o.LapSpeed) || null : null, pos: o.RunningPos || l.pos, at: prevAt, estimated: false };
     });
     cars[c.Number] = { ...mine, laps };

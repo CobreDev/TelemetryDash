@@ -11,3 +11,9 @@ const clock = new Intl.DateTimeFormat('en-US', {
 
 /** "3:00 PM ET", or "15:00 ET" in a 24-hour browser. */
 export const clockET = (ms: number) => `${clock.format(ms)} ET`;
+
+/** A data age in ms as "4s ago", "3m ago" or "8h ago". */
+export const ago = (ms: number) =>
+  ms < 90_000 ? `${Math.max(0, Math.round(ms / 1000))}s ago`
+  : ms < 90 * 60_000 ? `${Math.round(ms / 60_000)}m ago`
+  : `${Math.round(ms / 3600_000)}h ago`;

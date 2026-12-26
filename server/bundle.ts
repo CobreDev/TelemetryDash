@@ -3,9 +3,9 @@
 // ends, stage results, lap flags.
 import type { Context } from 'hono';
 import type { StageResult } from '../src/cards/raceControl.model';
-import { easternToEpoch, flagFromFeed, type FeedRace } from '../src/data/nascar/feed';
+import { easternToEpoch, flagFromFeed, type FeedRace, stageLengths } from '../src/data/nascar/feed';
 import { parseDriverName } from '../src/data/nascar/names';
-import { buildOverview } from '../src/data/nascar/overview';
+import { buildFinish, buildOverview } from '../src/data/nascar/overview';
 import { chaseStandings } from '../src/data/nascar/points';
 import type { TrackFlag } from '../src/data/types';
 import { profiles } from '../src/series/profiles';
@@ -24,10 +24,40 @@ export function seriesOf(c: Context): { profile: SeriesProfile; feedSeries: numb
 }
 
 export const isLive = (b: Bundle): b is LiveBundle => 'live' in b;
+
+/** Which session a data view was built from, so an ended or held one is never taken for another. */
+export interface SessionLabel {
+  race: string;
+  /** Practice or qualifying's own name; null for a race. */
+  run: string | null;
+  /**
+   * `stopped`: the feed isn't moving, which a paused practice or qualifying also looks like.
+   * `ended`: a practice or qualifying that showed the checkered flag and then went quiet.
+   */
+  state: 'live' | 'stopped' | 'ended' | 'final';
+  /**
+   * Seconds old the figures are: since NASCAR last answered, or once it's stopped or ended,
+   * since its feed last moved. An age, so the client's clock doesn't matter.
+   */
+  age: number;
+}
+
+export function sessionLabel(b: Bundle, status = liveStatus(), now = Date.now()): SessionLabel {
+  const race = b.race.race_name;
+  if (!isLive(b)) return { race, run: null, state: 'final', age: 0 };
+  const run = b.isRace ? null : b.runName;
+  if (b.isRace && b.over) return { race, run, state: 'final', age: 0 };
+  const moving = !!status?.active && !b.over;
+  // Quiet alone isn't the end: a session held for weather or cleanup goes quiet too.
+  const ended = !b.isRace && flagFromFeed(b.currentFlag) === 'checkered';
+  const state = moving ? 'live' : ended ? 'ended' : 'stopped';
+  const at = moving ? status.polledAt || status.dataAt : status?.dataAt || b.updatedAt;
+  return { race, run, state, age: Math.max(0, Math.round((now - at) / 1000)) };
+}
 export const raceLength = (b: Bundle) => b.race.actual_laps ?? b.race.scheduled_laps;
 
 /** The collector saw the finish, or (it wasn't recording that race) 5 hours have passed. */
-export function raceIsOver(race: FeedRace): boolean {
+export function raceIsOver(race: Pick<FeedRace, 'race_id' | 'race_date'>): boolean {
   const seen = raceFinishedLive(race.race_id);
   if (seen !== undefined) return seen;
   const status = liveStatus();
@@ -42,7 +72,7 @@ export function raceIsOver(race: FeedRace): boolean {
  */
 async function bundleFor(c: Context, profile: SeriesProfile): Promise<Bundle | Response> {
   const b = await liveBundle(profile.id);
-  if (b && !(b.isRace && b.atLap >= raceLength(b))) return b;
+  if (b && !b.over) return b;
   const fin = await finishedRaceBundle(profile.id, raceIsOver).catch(() => undefined);
   if (fin) return fin;
   if (b) return b; // official files not out yet: keep the recorded finish
@@ -52,6 +82,10 @@ async function bundleFor(c: Context, profile: SeriesProfile): Promise<Bundle | R
     409,
   );
 }
+
+/** A real "nothing scheduled", which clients act on; the code tells it from a failure. */
+export const noRace = (c: Context, error = 'no upcoming race on the schedule') => c.json({ error, code: 'no-race' }, 404);
+export const scheduleDown = (c: Context) => c.json({ error: "couldn't reach NASCAR for the schedule", code: 'schedule-unavailable' }, 503);
 
 /** Wraps a series route: resolves the profile and its data, and maps failures to 503. */
 export const withBundle =
@@ -67,20 +101,21 @@ export const withBundle =
     }
   };
 
-/** Running order at the bundle's lap. Live, it's NASCAR's: its order, gaps and who's out. */
+/** Running order at the bundle's lap, NASCAR's own: its live order, gaps and who's out, or its results. */
 export const orderOf = (b: Bundle) => {
+  if (!isLive(b)) return buildFinish(b.lapTimes, b.pits, b.atLap, b.results);
   const info = Object.entries(b.carInfo ?? {});
   const out = new Set(info.filter(([, c]) => c.out).map(([n]) => n));
-  const feed = new Map(isLive(b) ? info.filter(([, c]) => c.position).map(([n, c]) => [n, { position: c.position!, gap: c.gap }]) : []);
-  return buildOverview(b.lapTimes, b.pits, b.atLap, isLive(b), out, feed);
+  const feed = new Map(info.filter(([, c]) => c.position).map(([n, c]) => [n, { position: c.position!, gap: c.gap }]));
+  return buildOverview(b.lapTimes, b.pits, b.atLap, out, feed);
 };
 
-/** Running position by car number, for cars still running. */
-export const runningOrder = (b: Bundle) => new Map(orderOf(b).filter((r) => !r.out).map((r) => [r.carNumber, r.position]));
+/** Position by car number: cars still running, or once it's over everyone (a car out is paid for its finish too). */
+export const runningOrder = (b: Bundle) => new Map(orderOf(b).filter((r) => !r.out || !isLive(b)).map((r) => [r.carNumber, r.position]));
 
 /** Laps each stage (but the last) ends on; empty unless the stage lengths add up to the race. */
 export function stageEndsOf(b: Bundle): number[] {
-  const lengths = [b.race.stage_1_laps, b.race.stage_2_laps, b.race.stage_3_laps, b.race.stage_4_laps].filter((n): n is number => !!n && n > 0);
+  const lengths = stageLengths(b.race);
   if (lengths.reduce((a, n) => a + n, 0) !== raceLength(b)) return [];
   return lengths.slice(0, -1).map((_, i) => lengths.slice(0, i + 1).reduce((a, n) => a + n, 0));
 }

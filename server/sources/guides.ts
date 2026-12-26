@@ -1,7 +1,8 @@
 // Spotter guides kept in DATA_DIR/imsa/guides/<id>/ (guide.json, guide.pdf, cars/<number>.jpg).
 // The artwork isn't ours, so it lives only there: never in git or the image.
 // scripts/cut-spotter-guide.swift makes these folders.
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { open, readdir, readFile, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ImsaEntry, ImsaGuide } from '../../src/data/imsa/types';
 import { config } from '../config';
@@ -17,29 +18,65 @@ function isEntry(entry: unknown): entry is ImsaEntry {
     && Array.isArray(drivers) && drivers.every((driver) => typeof driver === 'string');
 }
 
-const exists = (path: string) => stat(path).then(() => true, () => false);
+const missing = (err: NodeJS.ErrnoException) => err.code === 'ENOENT';
+
+/** A whole PDF says so in its last kilobyte; a half-copied one doesn't. */
+export async function isWhole(file: FileHandle, size: number) {
+  const end = Buffer.alloc(Math.min(size, 1024));
+  await file.read(end, 0, end.length, size - end.length);
+  return end.includes('%%EOF');
+}
+
+/** What identifies this version of a file, or undefined if there is none. Throws if it is empty, cut short or can't be read. */
+async function mark(path: string): Promise<string | undefined> {
+  const file = await open(path).catch((err) => { if (missing(err)) return null; throw err; });
+  if (!file) return undefined;
+  try {
+    const { size, mtimeMs, ctimeMs } = await file.stat();
+    if (!size || !(await file.read(Buffer.alloc(1), 0, 1, 0)).bytesRead) throw new Error(`empty: ${path}`);
+    if (path.endsWith('.pdf') && !(await isWhole(file, size))) throw new Error(`cut short: ${path}`);
+    return `${size}:${mtimeMs}:${ctimeMs}`;
+  } finally {
+    await file.close();
+  }
+}
+
+/** Throws rather than listing part of a guide: a phone would swap that in over its good copy. */
+async function readGuide(id: string): Promise<ImsaGuide | null> {
+  const dir = join(root(), id);
+  const meta: { label?: unknown; eventId?: unknown; entries?: unknown; sourceUrl?: unknown } = await readFile(join(dir, 'guide.json'), 'utf8')
+    .then((s) => JSON.parse(s) ?? {}, (err) => { if (missing(err)) return {}; throw err; });
+  const files = await readdir(join(dir, 'cars')).catch((err) => { if (missing(err)) return []; throw err; });
+  const cars = files.filter((f) => f.endsWith('.jpg')).map((f) => f.slice(0, -4)).filter((n) => CAR.test(n)).sort();
+  const names = ['guide.json', 'guide.pdf', ...cars.map((n) => `cars/${n}.jpg`)];
+  const marks = await Promise.all(names.map((name) => mark(join(dir, name))));
+  const pdf = marks[names.indexOf('guide.pdf')] !== undefined;
+  if (!pdf && !cars.length) return null;
+  return {
+    id,
+    label: typeof meta.label === 'string' ? meta.label : id,
+    cars,
+    pdf,
+    // Changes with any file, so a half-finished download of an earlier edition starts over.
+    revision: createHash('sha1').update(names.map((name, i) => `${name}:${marks[i]}`).join('\n')).digest('hex').slice(0, 16),
+    eventId: typeof meta.eventId === 'string' && GUIDE_ID.test(meta.eventId) ? meta.eventId : undefined,
+    entries: Array.isArray(meta.entries) ? meta.entries.filter(isEntry) : undefined,
+    sourceUrl: typeof meta.sourceUrl === 'string' && /^https:\/\//.test(meta.sourceUrl) ? meta.sourceUrl : undefined,
+  };
+}
 
 export async function listGuides(): Promise<ImsaGuide[]> {
   const ids = (await readdir(root()).catch(() => [])).filter((id) => GUIDE_ID.test(id)).sort();
-  return Promise.all(ids.map(async (id) => {
-    const dir = join(root(), id);
-    const meta: { label?: unknown; eventId?: unknown; entries?: unknown; sourceUrl?: unknown } = await readFile(join(dir, 'guide.json'), 'utf8')
-      .then((s) => JSON.parse(s) ?? {}).catch(() => ({}));
-    const files = await readdir(join(dir, 'cars')).catch(() => []);
-    return {
-      id,
-      label: typeof meta.label === 'string' ? meta.label : id,
-      cars: files.filter((f) => f.endsWith('.jpg')).map((f) => f.slice(0, -4)).filter((n) => CAR.test(n)),
-      pdf: await exists(join(dir, 'guide.pdf')),
-      eventId: typeof meta.eventId === 'string' && GUIDE_ID.test(meta.eventId) ? meta.eventId : undefined,
-      entries: Array.isArray(meta.entries) ? meta.entries.filter(isEntry) : undefined,
-      sourceUrl: typeof meta.sourceUrl === 'string' && /^https:\/\//.test(meta.sourceUrl) ? meta.sourceUrl : undefined,
-    };
-  }));
+  const guides = await Promise.all(ids.map((id) => readGuide(id).catch((err) => {
+    console.warn(`guide ${id} not listed:`, err.message);
+    return null;
+  })));
+  return guides.filter((guide) => guide !== null);
 }
 
-const read = (id: string, ...path: string[]) =>
-  GUIDE_ID.test(id) ? readFile(join(root(), id, ...path)).catch(() => null) : Promise.resolve(null);
+/** Opened rather than read: a PDF can be many megabytes. */
+const openIn = (id: string, ...path: string[]) =>
+  GUIDE_ID.test(id) ? open(join(root(), id, ...path)).catch(() => null) : Promise.resolve(null);
 
-export const guidePdf = (id: string) => read(id, 'guide.pdf');
-export const guideCar = (id: string, number: string) => (CAR.test(number) ? read(id, 'cars', `${number}.jpg`) : Promise.resolve(null));
+export const openGuidePdf = (id: string) => openIn(id, 'guide.pdf');
+export const openGuideCar = (id: string, number: string) => (CAR.test(number) ? openIn(id, 'cars', `${number}.jpg`) : Promise.resolve(null));

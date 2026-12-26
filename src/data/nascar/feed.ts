@@ -13,6 +13,9 @@ export interface FeedLap {
   Estimated?: boolean;
 }
 
+/** NASCAR stores 9999.999 for a lap it has no time for (some laps a red flag stopped). */
+export const NO_TIME = 9000;
+
 export interface FeedDriverLaps {
   Number: string;
   /** Name with markers appended, e.g. "Austin Hill(i)" or "Brent Crews # (C)". */
@@ -69,6 +72,10 @@ export interface FeedRace {
   stage_4_laps?: number | null;
   /** The weekend's events; on-track sessions have run_type 1 practice, 2 qualifying, 3 race. */
   schedule?: FeedScheduleEvent[];
+  /** 1 for a points race; 2 for exhibitions (the Clash, the Duels). */
+  race_type_id?: number;
+  /** NASCAR's own mark on races with limited engines: Daytona, Talladega, Atlanta and a few Truck races. */
+  restrictor_plate?: boolean;
   /** Non-zero for races in the Chase (playoffs). */
   playoff_round?: number | null;
 }
@@ -98,12 +105,17 @@ export interface FeedRaceResult {
   starting_position: number;
   car_number: string;
   driver_fullname: string;
+  team_name?: string;
   laps_led: number;
   laps_completed: number;
   /** "Running", "Accident", "Engine", "DVP", ... */
   finishing_status: string;
   /** Laps behind the winner. */
   diff_laps: number;
+  /** Milliseconds behind the winner on the lead lap; 0 when NASCAR gives none. */
+  diff_time?: number;
+  disqualified?: boolean;
+  car_make?: string;
   points_earned: number;
 }
 
@@ -122,6 +134,19 @@ export interface FeedWeekendRace {
   results: FeedRaceResult[];
 }
 
+/** The last lap any car has a record of. */
+export const lapsIn = (lapTimes: FeedLapTimes) => Math.max(0, ...lapTimes.laps.map((c) => c.Laps.at(-1)?.Lap ?? 0));
+
+/** The stage lengths a race has, in order. */
+export const stageLengths = (race: FeedRace) =>
+  [race.stage_1_laps, race.stage_2_laps, race.stage_3_laps, race.stage_4_laps].filter((n): n is number => !!n && n > 0);
+
+/** Exhibitions pay no points. */
+export const isPointsRace = (race: Pick<FeedRace, 'race_type_id'>) => (race.race_type_id ?? 1) === 1;
+
+/** The race's start, or null while the schedule's midnight stands in for an unpublished time. */
+export const publishedStart = (race: FeedRace) => (race.race_date.endsWith('T00:00:00') ? null : easternToEpoch(race.race_date));
+
 export const FLAG_GREEN = 1;
 
 /**
@@ -137,15 +162,21 @@ export const flagFromFeed = (code: number | undefined): TrackFlag => (code === u
  */
 export function easternToEpoch(s: string): number {
   const asUtc = Date.parse(`${s}Z`);
-  // Offset of New York at that instant: format the UTC guess in ET and compare.
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/New_York',
-    hourCycle: 'h23',
-    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
-  }).formatToParts(new Date(asUtc));
+  // Near a clock change the guess can sit on the other side of it, so ask again at the answer.
+  return asUtc + easternOffset(asUtc + easternOffset(asUtc));
+}
+
+const EASTERN = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York',
+  hourCycle: 'h23',
+  year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+});
+
+/** How far New York is behind UTC at that instant, in ms. */
+function easternOffset(at: number): number {
+  const parts = EASTERN.formatToParts(new Date(at));
   const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
-  const shown = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
-  return asUtc + (asUtc - shown);
+  return at - Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
 }
 
 /**

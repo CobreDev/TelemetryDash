@@ -6,6 +6,10 @@ export const MINUS = '\u2212';
 export const EN_DASH = '\u2013';
 const MIDDOT = '\u00b7';
 
+const DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
+/** "Nov 8, 2026" for a calendar date, with or without a time after it. */
+export const shortDay = (date: string) => DAY.format(Date.parse(date.slice(0, 10)));
+
 /** 1 lap, 2 laps */
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 

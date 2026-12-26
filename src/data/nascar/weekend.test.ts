@@ -36,3 +36,13 @@ describe('race weekends (US Eastern)', () => {
     expect(homeSeries({ now: et('2026-10-13T10:00:00'), nextStarts })).toEqual({ seriesId: 'cup', reason: 'weekday' }); // Tuesday
   });
 });
+
+describe('the series after a race', () => {
+  it('stays on the one that raced until the day is over', () => {
+    const now = Date.parse('2027-02-22T01:00:00Z'); // Sunday 8 PM ET
+    const nextStarts = [{ seriesId: 'craftsman', startsAt: now + 5 * 86_400_000 }];
+    const lastRace = { seriesId: 'cup', updatedAt: now - 3600_000 };
+    expect(homeSeries({ now, lastRace, nextStarts })).toEqual({ seriesId: 'cup', reason: 'raced-today' });
+    expect(homeSeries({ now, lastRace: { seriesId: 'cup', updatedAt: now - 30 * 3600_000 }, nextStarts }).seriesId).toBe('craftsman');
+  });
+});

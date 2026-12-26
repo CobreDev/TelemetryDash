@@ -14,6 +14,8 @@ export interface ChaseRaceInput {
   race: { race_id: number; race_name: string; track_name: string; race_date: string };
   livePoints?: FeedLivePoints[];
   results?: FeedRaceResult[];
+  /** True while the results aren't NASCAR's posted official ones. */
+  provisional?: boolean;
 }
 
 /** The Chase race running now: NASCAR's points file and the standings as they run. */
@@ -108,7 +110,7 @@ export function buildChaseSeasonView(profile: SeriesProfile, races: ChaseRaceInp
       status: 'not-started',
       summary: first ? [{ label: 'Starts', value: shortTrack(first.race.track_name), detail: shortDate(first.race.race_date) }] : [],
       drivers: [],
-      notes: first ? [`The Chase starts at ${first.race.track_name} on ${shortDate(first.race.race_date)}: ${plural(races.length, 'race')}.`] : ['No Chase races on this season’s schedule.'],
+      notes: first ? [`The Chase is ${plural(races.length, 'race')}, starting ${shortDate(first.race.race_date)} at ${first.race.track_name}.`] : ['No Chase races on this season’s schedule.'],
     };
   }
 
@@ -202,10 +204,10 @@ export function buildChaseSeasonView(profile: SeriesProfile, races: ChaseRaceInp
     status: left === 0 && !live ? 'complete' : 'running',
     summary: [
       { label: live ? 'Racing' : 'Races run', value: `${run} of ${races.length}`, detail: live ? raceRows[liveIdx]?.short : latest ? shortTrack(latest.race.track_name) : undefined },
-      { label: live ? 'Leader as they run' : 'Leader', value: `#${leader.carNumber} ${leader.lastName}`, detail: second ? `by ${Number(leader.points) - Number(second.points)} pts` : undefined },
+      { label: live ? 'Leader as they run' : left === 0 && !races.at(-1)?.provisional ? 'Champion' : 'Leader', value: `#${leader.carNumber} ${leader.lastName}`, detail: second ? `by ${Number(leader.points) - Number(second.points)} pts` : undefined },
       { label: 'To go', value: plural(left, 'race'), detail: left > 0 ? raceRows.filter((r) => r.state === 'next' || r.state === 'upcoming').map((r) => r.short).join(', ') : undefined },
     ],
     drivers,
-    notes: [live ? 'Standings if the race ended now; ± is the move from where they started it.' : `After the ${latest!.race.race_name}.`],
+    notes: [live ? 'If the race ended now. ± is the move since the start.' : `After the ${latest!.race.race_name}.`],
   };
 }

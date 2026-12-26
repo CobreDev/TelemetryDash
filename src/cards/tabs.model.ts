@@ -7,20 +7,20 @@ import { parseDriverName } from '../data/nascar/names';
 import type { OverviewEntry } from '../data/nascar/overview';
 import type { CarInfo } from '../data/nascar/cars';
 import { crewAverages, stints, stopsUpTo, type Stint, type StopKind } from '../data/nascar/stops';
-import { type Direction, direction, EN_DASH, lapTime, pitTime, positionChange } from '../format/format';
+import { type Direction, direction, EN_DASH, lapTime, pitTime, plural, positionChange } from '../format/format';
 import { markerHighlight } from '../series/markers';
 import type { SeriesProfile } from '../series/types';
 
 const KIND_LABEL: Record<StopKind, string> = { four: '4 tires', two: '2 tires', fuel: 'Fuel only' };
 
-interface Who {
+export interface Who {
   carNumber: string;
   carBadge: string;
   firstName: string;
   lastName: string;
   highlight: boolean;
 }
-const who = (profile: SeriesProfile, carNumber: string, fullName: string): Who => {
+export const who = (profile: SeriesProfile, carNumber: string, fullName: string): Who => {
   const n = parseDriverName(fullName);
   return {
     carNumber,
@@ -166,7 +166,7 @@ export function buildFuelView({ profile, lapTimes, pits, atLap, totalLaps, stage
       if (range !== null) {
         if (range >= toFinish) [reaches, reachesStatus] = ['The finish', 'good'];
         else if (toStage !== null && range >= toStage) [reaches, reachesStatus] = [`Stage end (${toStage} to go)`, 'mid'];
-        else [reaches, reachesStatus] = [`Short ${Math.ceil((toStage ?? toFinish) - range)} laps`, 'bad'];
+        else [reaches, reachesStatus] = [`Short ${plural(Math.ceil((toStage ?? toFinish) - range), 'lap')}`, 'bad'];
       }
       return {
         ...who(profile, e.carNumber, e.fullName),
@@ -180,8 +180,7 @@ export function buildFuelView({ profile, lapTimes, pits, atLap, totalLaps, stage
       };
     }),
     notes: [
-      `Modeled, not measured: NASCAR publishes no fuel data. Assumes every stop fills the tank, a caution lap burns ${Math.round(CAUTION_BURN * 100)}% of a green lap, and a tank lasts ${model.tankLaps.toFixed(0)} green laps (the longest run so far).`,
-      'Laps left and Reaches assume green from here; cautions stretch fuel further.',
+      `Estimate; NASCAR publishes no fuel data. Assumes full tanks at each stop, caution laps at ${Math.round(CAUTION_BURN * 100)}%, ${model.tankLaps.toFixed(0)} green laps a tank (longest run so far) and green from here.`,
     ],
   };
 }
@@ -246,6 +245,6 @@ export function buildTopSpeedView({ profile, lapTimes, atLap, order }: Inputs, l
       lap: String(b.top.lap),
       time: lapTime(b.top.time),
     })),
-    notes: ['Each car\'s fastest lap. NASCAR publishes no speed-trap data, so this isn\'t top speed.'],
+    notes: ['Average speed on each car\'s fastest lap, not top speed.'],
   };
 }

@@ -1,0 +1,78 @@
+/*
+ * Big-screen mode: a fixed stage, at least 1180 by 660, scaled to fill the screen. Sizes here are
+ * stage pixels (a 1920x1080 TV shows them 1.6x larger). Dark in both themes, like the scoreboards.
+ */
+
+/* The "Big screen" button beside the sport picker. Too small to be any use on a phone. */
+.bar-controls { display: flex; align-items: center; gap: 8px; }
+.big-button, .big-exit {
+  height: 30px; padding: 0 10px; cursor: pointer; white-space: nowrap;
+  background: transparent; color: var(--bar-fg, var(--text-primary));
+  border: 1px solid var(--bar-muted, var(--border)); border-radius: 6px;
+  font: 550 13px var(--font-sans);
+}
+@media (max-width: 699px) { .big-button { display: none; } }
+
+.dash.big { position: fixed; inset: 0; min-height: 0; overflow: hidden; display: block; }
+.big-stage { display: flex; flex-direction: column; transform-origin: 0 0; overflow: hidden; }
+.big main { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 0 20px 10px; }
+
+/* NASCAR header: the dashboard's top bar and scoreboard, larger. */
+.big .topbar, .big .topbar:not(.imsa-header) { padding: 6px 20px 10px; }
+.big .series-name { font-size: 17px; }
+.big .race-meta { margin-top: 2px; min-height: 108px; }
+.big .race-meta.is-scoreboard { grid-template-columns: minmax(0, 1fr) minmax(420px, 520px) auto; }
+.big .race-name { font-size: 27px; }
+.big .race-location, .big .race-age { font-size: 16px; }
+.big .flag-band { font-size: 20px; }
+.big .scoreboard .score-clock b { font-size: 68px; }
+.big .score-unit, .big .score-lap { font-size: 22px; }
+
+/* IMSA header. */
+.big-bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 20px; background: var(--surface-1); font-size: 17px; font-weight: 650; }
+.big .imsa-scoreboard { flex: none; margin: 8px 0; }
+.big .imsa-scoreboard .flag-band { font-size: 20px; }
+.big .imsa-scoreboard .score-panel { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 6px 16px 8px; }
+.big .imsa-scoreboard h1 { flex: 1; min-width: 0; font-size: 28px; }
+.big .imsa-scoreboard .score-clock { flex: none; flex-wrap: nowrap; align-items: center; }
+.big .imsa-scoreboard .score-clock p:first-child { display: flex; align-items: baseline; gap: 10px; }
+.big .imsa-scoreboard .score-clock b { margin: 0; font-size: 68px; }
+.big .imsa-scoreboard .score-unit { font-size: 18px; }
+.big .imsa-scoreboard .score-meta { font-size: 16px; }
+
+/* The running order. */
+.big-title { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-top: 6px; border-bottom: 3px solid var(--text-primary); font-family: var(--font-tower); }
+.big-title h2 { margin: 0; font-size: 22px; font-weight: 900; }
+.big-title p { margin: 0; font-size: 16px; color: var(--text-secondary); }
+.big-field { flex: 1; min-height: 0; overflow: hidden; font-family: var(--font-tower); font-variant-numeric: tabular-nums; }
+.big-columns { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: 0 22px; height: 100%; }
+.big-columns section { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.big-columns ol { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(var(--rows), minmax(0, 44px)); align-content: start; flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; }
+.big-columns li { display: flex; align-items: center; gap: 8px; min-height: 0; padding: 0 4px; border-bottom: 1px solid var(--grid); }
+.big-columns li.is-highlight { background: var(--row-highlight); }
+.big-columns li.is-pinned { box-shadow: inset 0 0 0 2px var(--text-primary); }
+.big-columns li.is-excluded { opacity: 0.55; }
+.big-columns li.is-moved { animation: moved 2s ease-out; }
+.big-pos { flex: none; min-width: 28px; font-size: 21px; font-weight: 900; text-align: right; }
+.big-columns .car-badge { flex: none; width: 36px; height: 26px; margin: 0; object-fit: contain; }
+.big-columns .car-text { flex: none; min-width: 36px; text-align: center; font-size: 19px; font-weight: 700; }
+.big-columns .imsa-number { min-width: 40px; height: 24px; font-size: 17px; }
+.big-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 20px; font-weight: 700; }
+.big-value { flex: none; font-size: 17px; font-weight: 700; color: var(--text-secondary); }
+.big-columns .tag { flex: none; font-size: 12px; color: var(--text-primary); }
+.big-columns .tag.is-alert { color: var(--danger); }
+.big-class { flex: none; margin: 0 0 2px; padding: 2px 8px; border-bottom: 3px solid var(--class, var(--border)); background: var(--class, #49494c); color: #fff; font-size: 17px; font-weight: 900; }
+.big-more { flex: none; margin: 2px 0 0; text-align: right; font-size: 14px; color: var(--text-secondary); }
+
+/* Between races. */
+.big .next-up { flex: none; margin: 10px 0 4px; }
+.big .next-up-kicker { padding-block: 3px; font-size: 17px; }
+.big .next-up-body { padding-block: 6px; }
+.big .next-up h1, .big .next-up h2 { font-size: 32px; }
+.big .next-up-detail { font-size: 18px; line-height: 1.3; }
+.big .next-up-count b { font-size: 68px; }
+.big .next-up-count span { font-size: 17px; }
+.big-status { margin: 8px 0; font-size: 22px; }
+.big-imsa .imsa-winners ul { font-size: 20px; }
+
+@media (prefers-reduced-motion: reduce) { .big-columns li.is-moved { animation: none; } }
