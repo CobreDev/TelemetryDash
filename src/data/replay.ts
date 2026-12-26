@@ -202,7 +202,10 @@ export function imsaReplayBuilder() {
       if (last) {
         // A lap count above where the race ended was a feed fault.
         for (const lap of byLap.keys()) if (lap > last.lap) byLap.delete(lap);
-        byLap.set(last.lap, frame(last.lap, last.live));
+        const end = frame(last.lap, last.live);
+        // A part board at the end mustn't drop the cars that lap already had.
+        const missing = byLap.get(last.lap)?.rows.filter((held) => !end.rows.some((row) => row.car === held.car)) ?? [];
+        byLap.set(last.lap, { ...end, rows: [...end.rows, ...missing].sort((a, b) => (a.pos ?? Infinity) - (b.pos ?? Infinity)) });
       }
       const frames = [...byLap.values()].sort((a, b) => a.lap - b.lap);
       const first = frames[0]?.lap ?? 0;

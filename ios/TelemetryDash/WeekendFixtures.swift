@@ -447,6 +447,11 @@ enum GuideDownload {
         let (listing, status) = try await get(path)
         guard status == 200 else { throw URLError(.badServerResponse) }
         let guides = try JSONDecoder().decode([Guide].self, from: listing)
+        // A guide saved for this weekend but no longer listed is one the server can't read, which
+        // mustn't pass for an update by way of the 2026 one.
+        if !guides.contains(where: { $0.event == weekendID }), saved(weekendID, in: server.folder(in: root)) != nil {
+            throw URLError(.badServerResponse)
+        }
         guard let guide = guides.first(where: { $0.event == weekendID })
             ?? guides.first(where: { $0.event == "daytona-2026" }),
             isSafeGuide(guide) else { return nil }

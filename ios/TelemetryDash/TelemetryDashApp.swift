@@ -677,6 +677,9 @@ final class RaceStore {
         }
     }
 
+    /// Failures that mean a request never reached any server.
+    private static let neverSent: Set<URLError.Code> = [.cannotFindHost, .cannotConnectToHost, .dnsLookupFailed, .notConnectedToInternet]
+
     /// True when any server left behind was sent its "off", which it may have taken even if the
     /// reply was lost. Alerts that are on count as unsent from then until they are sent again.
     private func retireAlerts() async -> Bool {
@@ -685,10 +688,17 @@ final class RaceStore {
             guard address != server?.base.absoluteString, let old = RaceServer(address) else { continue }
             var off = alertChoices
             off.enabled = false
-            tried = true
+            let unsent = alertsUnsent
             if alertsOn { defaults.set(true, forKey: Self.alertsUnsentKey) }
-            guard (try? await sendChoices(old, off)) != nil else { continue }
-            alertsRetired.removeAll { $0 == address }
+            do {
+                _ = try await sendChoices(old, off)
+                alertsRetired.removeAll { $0 == address }
+            } catch let error as URLError where Self.neverSent.contains(error.code) {
+                // It can't have taken the "off", so there is nothing to send again.
+                defaults.set(unsent, forKey: Self.alertsUnsentKey)
+                continue
+            } catch {}
+            tried = true
         }
         return tried
     }

@@ -293,6 +293,16 @@ private nonisolated final class Stub: URLProtocol, @unchecked Sendable {
         }
     }
 
+    // P5: the server leaves out a guide it can't read.
+    @Test @MainActor func aGuideNoLongerListedIsNotCalledUpdated() async throws {
+        let guide = Guide(in: folder)
+        guide.list()
+        try await guide.save()
+        guide.listing = "[]"
+        await #expect(throws: URLError.self) { try await guide.save() }
+        #expect(guide.holds("cars/5.jpg", "a") && guide.holds("guide.pdf", "a"))
+    }
+
     // P6
     @Test @MainActor func aResumedDownloadOfANewEditionStartsOver() async throws {
         let guide = Guide(in: folder)

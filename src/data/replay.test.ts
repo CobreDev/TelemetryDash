@@ -59,6 +59,15 @@ describe('IMSA replay', () => {
     expect(frames.at(-1)).toMatchObject({ lap: 50, flag: 'checkered', rows: [{ laps: 50 }] });
   });
 
+  it('keeps the cars a part board at the end leaves out', () => {
+    const builder = imsaReplayBuilder();
+    const full = update(1, '10');
+    const [first] = full.results.B!;
+    builder.add({ ...full, results: { ...full.results, B: [first!, { ...first!, A: 2, N: '99', PIC: 2 }] } });
+    builder.add({ ...full, at: full.at + 1000, results: { ...full.results, B: [first!] } });
+    expect(builder.build({ ...head, seriesId: 'weathertech' }).frames.at(-1)!.rows.map((row) => row.pos)).toEqual([1, 2]);
+  });
+
   it('deletes no laps when only the leader’s count is missing', () => {
     const builder = imsaReplayBuilder();
     for (let lap = 1; lap <= 50; lap++) builder.add(update(lap, '10'));

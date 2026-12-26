@@ -140,6 +140,29 @@ struct WeakSignalTests {
         #expect(sent.last == "second true")
     }
 
+    // P8: an old address nothing answers mustn't keep the current server being sent to again.
+    @Test func anOldServerThatCannotBeReachedCausesNoResends() async throws {
+        let (first, second) = (host(), host())
+        let store = store()
+        var sent: [String] = []
+        store.sendChoices = { server, choices in
+            let name = server.base.host() ?? ""
+            if name == first, choices?.enabled == false { throw URLError(.cannotFindHost) }
+            if let choices { sent.append("\(name == first ? "first" : "second") \(choices.enabled)") }
+            return AlertsAnswer(topic: name)
+        }
+        await store.connect(to: first)
+        store.alertsOn = true
+        await store.syncAlerts()
+        await store.connect(to: second)
+        await store.syncAlerts()
+
+        sent = []
+        await store.syncAlerts()
+        #expect(sent == ["second true"])
+        #expect(!store.alertsUnsent && store.alertsPending)
+    }
+
     private func season(_ id: String) -> Data {
         Data(#"""
         {"version":1,"radio":{},"events":[{"id":"\#(id)","name":"X","track":"T","starts":"2027-04-16",
