@@ -272,6 +272,8 @@ struct AgeNote: View {
     var reason: String?
     /// The screen already says "Out of date" above this.
     var marked = false
+    /// Read back from the phone, which is said instead of "Out of date".
+    var saved = false
 
     var body: some View {
         Label(text, systemImage: failed ? "wifi.slash" : "clock")
@@ -282,7 +284,7 @@ struct AgeNote: View {
     private var text: String {
         let age = date.map { "updated \(Stamp.text($0))" } ?? "age not known"
         guard failed else { return "\(what) \(age)" }
-        let line = marked ? age.prefix(1).uppercased() + age.dropFirst() : "Out of date · \(age)"
+        let line = marked ? age.prefix(1).uppercased() + age.dropFirst() : "\(saved ? "Saved copy" : "Out of date") · \(age)"
         return reason.map { "\(line). \($0)" } ?? line
     }
 }

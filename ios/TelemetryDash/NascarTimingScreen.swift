@@ -66,7 +66,7 @@ struct NascarTimingScreen: View {
     }
 
     private func isStale(_ status: NascarStatus, at now: Date) -> Bool {
-        timing?.problem != nil || (!status.final && timing?.isStale(at: now) == true)
+        timing?.isOld == true || (!status.final && timing?.isStale(at: now) == true)
     }
 
     private func liveHeader(_ status: NascarStatus, at now: Date) -> some View {
@@ -75,13 +75,15 @@ struct NascarTimingScreen: View {
         let lost = stale && timing?.running != false
         let figure = status.figure
         // A kept copy can be days old, so it carries its date.
-        let updated = status.final ? nil : (timing?.asOf).map { asOf in
+        // A finished order read back from the phone says so, and when it is from.
+        let saved = status.final && timing?.cached == true
+        let updated = status.final && !saved ? nil : (timing?.asOf).map { asOf in
             "Updated \(stale ? Stamp.text(asOf, now: now) : asOf.formatted(date: .omitted, time: .standard))"
         }
         let details = (figure == nil ? [status.lapTitle] : status.details) + [updated].compactMap { $0 }
-        return ScoreHeader(label: lost ? "" : stale ? "Out of date" : status.final ? "Final" : "Live",
+        return ScoreHeader(label: saved || lost ? "" : stale ? "Out of date" : status.final ? "Final" : "Live",
                     title: status.header.raceName,
-                    flag: TowerFlag(status.flag), band: lost ? "Out of date" : status.flagTitle, stale: stale,
+                    flag: TowerFlag(status.flag), band: saved ? "Saved copy" : lost ? "Out of date" : status.flagTitle, stale: stale,
                     figure: figure?.value,
                     figureLabel: figure.map { stale ? "\($0.label) · last seen" : $0.label },
                     details: details)

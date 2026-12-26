@@ -33,7 +33,8 @@ struct NascarDriversScreen: View {
                     }
                 } else {
                     if let timing = store.nascarTiming[store.series] {
-                        AgeNote(what: "Drivers", date: timing.asOf, failed: timing.problem != nil)
+                        AgeNote(what: "Drivers", date: timing.asOf, failed: timing.isOld, reason: timing.problem,
+                                saved: timing.cached == true)
                     }
                     MyDriversRow(store: store, open: store.nascarDriversPath.last == Self.mine && mode != .single) {
                         select(Self.mine)
