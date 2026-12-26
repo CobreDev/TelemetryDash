@@ -4,7 +4,7 @@ import SwiftUI
 enum RacePalette {
     /// Warnings only. A screen's accent is its series color.
     static let critical = adaptive(UIColor(red: 0.68, green: 0.09, blue: 0.13, alpha: 1),
-                                   UIColor(red: 229 / 255, green: 30 / 255, blue: 37 / 255, alpha: 1))
+                                   UIColor(red: 1, green: 0.52, blue: 0.54, alpha: 1))
     static let background = adaptive(UIColor(white: 0.96, alpha: 1),
                                      UIColor(red: 0.035, green: 0.043, blue: 0.055, alpha: 1))
     static let panel = adaptive(.white, UIColor(red: 0.082, green: 0.098, blue: 0.118, alpha: 1))
