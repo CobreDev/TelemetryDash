@@ -1,12 +1,12 @@
 // The live IMSA timing tower, with pinned cars lifted to the top and class sections in "All".
 import { useEffect, useState, type CSSProperties } from 'react';
-import { imsaFlag, liveState, type LiveState } from '../data/imsa/live';
+import { imsaFlag, liveState, STALE_AFTER, type LiveState } from '../data/imsa/live';
 import type { ImsaLive, ImsaLiveCar } from '../data/imsa/types';
 import { weathertech } from '../series/profiles';
 import { api } from './api';
 import { IMSA_PINS, usePins } from './pins';
 import { load, store } from './storage';
-import { ago } from './time';
+import { ago, clockET } from './time';
 import { usePositionChanges } from './usePositionChanges';
 
 const REFRESH = 5_000;
@@ -49,8 +49,16 @@ export function useImsaLive() {
   const data = last?.data ?? null;
   // Age by the server's clock plus time since we asked it, so a wrong device clock doesn't matter and
   // an answer slow to arrive doesn't look newer than it is.
-  const age = last && data ? last.serverNow - data.updatedAt + Math.max(0, now - last.askedAt) : 0;
-  return { loaded: !!last, failed, data, now, age, state: liveState(data?.flag ?? null, age) };
+  const ageOf = (at: number) => last!.serverNow - at + Math.max(0, now - last!.askedAt);
+  // The flag and the table age apart: the table can stand still under a red flag.
+  const tableAge = data ? ageOf(data.updatedAt) : 0;
+  const tableState = liveState(data?.flag ?? null, tableAge);
+  // A finished session's flag goes on being answered for, so the table dates it.
+  const age = data?.flag && data.flagHeardAt && tableState !== 'finished' ? ageOf(data.flagHeardAt) : tableAge;
+  const state = liveState(data?.flag ?? null, age);
+  /** When the positions are from, if they're old under a current flag. */
+  const boardAt = data && state === 'live' && tableAge > STALE_AFTER ? data.updatedAt : null;
+  return { loaded: !!last, failed, data, now, age, state, tableAge, tableState, boardAt };
 }
 
 export const classNameOf = (id: string) => weathertech.classes.find((c) => c.id === id)?.name ?? id;
@@ -77,7 +85,7 @@ export function ClassFilters({ value, onChange }: { value: string; onChange: (va
   </div>;
 }
 
-export function ImsaTimingStatus({ data, age, state, title, track }: Pick<ReturnType<typeof useImsaLive>, 'age' | 'state'> & {
+export function ImsaTimingStatus({ data, age, state, boardAt, title, track }: Pick<ReturnType<typeof useImsaLive>, 'age' | 'state' | 'boardAt'> & {
   data: ImsaLive; title: string; track?: string;
 }) {
   // "Checkered" contains "red", so it is matched first.
@@ -89,6 +97,7 @@ export function ImsaTimingStatus({ data, age, state, title, track }: Pick<Return
     <div className="flag-band" data-flag={state === 'stale' ? 'stale' : flagKey}>
       <strong role="status">{state === 'live' && <i aria-hidden />}{liveLabel[state]}</strong>
       {flagName && state !== 'finished' && <span>{state === 'stale' ? `Last seen: ${flagName}` : flagName}</span>}
+      {boardAt !== null && <span>Positions from {clockET(boardAt)}</span>}
     </div>
     <div className="score-panel">
       <h1>{title}</h1>

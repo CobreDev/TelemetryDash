@@ -252,6 +252,9 @@ or car as the row header.
   and the track, session, elapsed time and data age (beside the clock; under it on phones).
   Final shows the time run. Out of date is an amber hatched band, with the clock muted and "left
   at last update".
+  The flag and the table age apart. The band and clock follow when IMSA last answered for the flag;
+  the table follows its own last change. With a current flag over a table more than a minute old
+  (likely under a red), the band stays on that flag and adds "Positions from 2:02 PM ET".
 - **IMSA class color:** an edge down the left of every row, with the class also named in text.
 - **IMSA "All":** a section per class, in class order (GTP, LMP2, GTD PRO, GTD), headed by the class
   name and its leader. Overall position stays in its column (on phones, "P7 overall" under the

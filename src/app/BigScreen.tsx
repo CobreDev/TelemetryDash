@@ -276,7 +276,7 @@ export function BigImsa({ onExit }: { onExit: () => void }) {
       <SeriesStripes colors={weathertech.brand.stripes} className="topbar-stripes imsa-stripes" />
       <main>
         {live.data ? <>
-          <ImsaTimingStatus data={live.data} age={live.age} state={live.state}
+          <ImsaTimingStatus data={live.data} age={live.age} state={live.state} boardAt={live.boardAt}
             title={event?.name ?? (live.data.event || 'WeatherTech timing')} track={event?.track} />
           <ImsaField cars={live.data.cars} />
         </> : <>

@@ -67,3 +67,27 @@ describe('IMSA live polling', () => {
     expect(fetch.mock.calls[0]?.[1]?.signal).toBe(limit.mock.results[0]?.value);
   });
 });
+
+describe('a board and a flag aged apart', () => {
+  const at = (boardAge: number, flagAge: number | undefined, flag = 'Red') => {
+    vi.spyOn(api, 'imsaLive').mockImplementation(async () => {
+      const now = Date.now();
+      const live = { event: 'E', session: 'Race', flag, cars: [], updatedAt: now - boardAge, flagHeardAt: flagAge === undefined ? undefined : now - flagAge };
+      return { live: live as unknown as ImsaLive, now };
+    });
+    render();
+    return vi.advanceTimersByTimeAsync(0).then(render);
+  };
+
+  it('keeps a fresh red live while the table stands still, and says how old the table is', async () => {
+    expect(await at(5 * 60_000, 2_000)).toMatchObject({ state: 'live', age: 2_000, boardAt: 1_000_000 - 5 * 60_000 });
+  });
+
+  it('calls a flag not heard lately out of date, however new the table', async () => {
+    expect(await at(2_000, 5 * 60_000)).toMatchObject({ state: 'stale', boardAt: null });
+  });
+
+  it('goes by the table with no flag', async () => {
+    expect(await at(5 * 60_000, undefined, '')).toMatchObject({ state: 'stale' });
+  });
+});

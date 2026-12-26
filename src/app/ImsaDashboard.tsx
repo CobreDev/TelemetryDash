@@ -132,7 +132,7 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
       lastTiming: board?.cars.find(({ number }) => number === selection.number),
       liveSession: fromLive ? liveSession ?? undefined : undefined,
       updatedAt: fromLive ? liveBoard.updatedAt : undefined,
-      opened: fromLive ? { age: live.age, at: live.now } : undefined,
+      opened: fromLive ? { age: live.tableAge, at: live.now } : undefined,
     });
   }
 
@@ -144,10 +144,10 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
   const onAir = car?.liveSession && car.liveSession === liveSession && car.eventId === liveEvent?.id
     ? liveBoard?.cars.find(({ number }) => number === car.number) : undefined;
   const carTiming = onAir ?? car?.lastTiming;
-  const carStale = !onAir || live.failed || live.state !== 'live';
+  const carStale = !onAir || live.failed || live.tableState !== 'live';
   // How long ago the car's figures changed.
   const carStatus = !car || !carTiming ? undefined
-    : onAir ? { state: live.failed && live.state === 'live' ? 'stale' as const : live.state, when: ago(live.age) }
+    : onAir ? { state: live.failed && live.tableState === 'live' ? 'stale' as const : live.tableState, when: ago(live.tableAge) }
         : car.opened ? { state: 'stale' as const, when: ago(car.opened.age + Math.max(0, live.now - car.opened.at)) }
           : undefined;
   const carSession = car?.liveSession
@@ -182,7 +182,7 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
         {view === 'Timing' && <div className={liveBoard ? 'imsa-split' : 'imsa-split is-off'}>
           <div className="imsa-split-main">
             {liveBoard ? <>
-              <ImsaTimingStatus data={liveBoard} age={live.age} state={live.state}
+              <ImsaTimingStatus data={liveBoard} age={live.age} state={live.state} boardAt={live.boardAt}
                 title={liveEvent?.name ?? (liveBoard.event || 'WeatherTech timing')} track={liveEvent?.track} />
               <ClassFilters value={classFilter} onChange={setClassFilter} />
               <BattlesCard seriesId="weathertech" classId={classFilter} />
