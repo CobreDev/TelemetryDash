@@ -31,7 +31,7 @@ export const CAR_ALERTS_A_DAY = 150;
 export const CAR_ALERT_EXPIRES = 2 * 60_000;
 /** A red not yet delivered is tried again this often, while it stands. */
 export const RED_RETRY = 60_000;
-/** A red last seen standing within this long is the same one, so a restart doesn't ring it again. */
+/** A delivered red last seen standing within this long is the same one, so a restart doesn't ring it again. */
 const SAME_RED = 10 * 60_000;
 
 const file = () => join(config.dataDir, 'alerts.json');
@@ -224,7 +224,7 @@ export function alertWatcher(sessions: () => AlertState[] = onTrack, fetcher: ty
     for (const state of sessions()) {
       const id = state.seriesId;
       let red = sent.reds[id];
-      if (red && (red.session !== state.session || (state.flag && state.flag !== 'red') || now - red.seenAt > SAME_RED)) {
+      if (red && (red.session !== state.session || (state.flag && state.flag !== 'red') || (red.done && now - red.seenAt > SAME_RED))) {
         delete sent.reds[id];
         red = undefined;
         save(sent);

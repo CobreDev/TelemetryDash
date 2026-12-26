@@ -1,10 +1,11 @@
 // Made-up session data: the real feed only changes while cars are on track.
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GONE_AFTER, liveState, toLive } from '../src/data/imsa/live';
+import { alertDetector } from '../src/data/alerts';
+import { GONE_AFTER, imsaFlag, liveState, toLive } from '../src/data/imsa/live';
 import { config } from './config';
 import { app } from './app';
 import { imsaCollector, imsaLive, parseJsonp } from './sources/imsaLive';
@@ -296,6 +297,81 @@ describe('IMSA live timing', () => {
     feed.modified = clock = START + GONE_AFTER + 60_000;
     await restarted.poll();
     expect(restarted.current()?.flag).toBe('Red');
+  });
+
+  it('lets go of a finish when a flag comes back with the clock still running, also after a restart', async () => {
+    const { feed, fetcher } = fakeFeed();
+    let clock = START + 1_000;
+    const collector = imsaCollector(fetcher, () => clock);
+    const look = alertDetector();
+    const alerts: string[] = [];
+    const update = async (to: typeof collector, at: number, F: string, TR: string, L: number) => {
+      feed.results = board([car(1, '023', { L })]);
+      feed.session = { R: 1, F, TR };
+      feed.modified = clock = START + at;
+      await to.poll();
+      const flag = imsaFlag(to.current()!.flag) as 'green';
+      alerts.push(...look({ seriesId: 'weathertech', session: 'Race', isRace: true, flag, asOf: clock, cars: [] }, new Set(), clock).map((a) => a.text));
+    };
+    await update(collector, 0, 'Green', '20:00:00', 10);
+    await update(collector, 10_000, 'Checkered', '19:59:50', 10);
+    await update(collector, 20_000, '', '19:59:40', 11);
+    expect(collector.current()?.flag).toBe('Checkered');
+    await update(collector, 30_000, 'Green', '19:59:30', 12);
+    expect(collector.current()).toMatchObject({ flag: 'Green', remaining: '19:59:30' });
+    await update(collector, 130_000, 'Red', '19:57:50', 13);
+    expect(collector.current()?.flag).toBe('Red');
+    expect(alerts).toEqual(['Red flag']);
+
+    const restarted = imsaCollector(fetcher, () => clock);
+    await restarted.poll();
+    expect(restarted.current()?.flag).toBe('Red');
+    await update(restarted, 230_000, 'Green', '19:56:10', 14);
+    expect(restarted.current()?.flag).toBe('Green');
+    expect(alerts).toEqual(['Red flag', 'Green flag']);
+    expect((await recordedRaces())[0]?.board.flag).toBe('Green');
+  });
+
+  it.each([['00:00:00', '00:00:00'], ['00:12:00', '00:12:00'], ['00:00:03', '00:00:00']])(
+    'stays finished with a flag left flying and the clock stopped at %s then %s', async (atFinish, after) => {
+      const { feed, fetcher } = fakeFeed();
+      let clock = START + 1_000;
+      const collector = imsaCollector(fetcher, () => clock);
+      for (const [at, F, TR] of [[0, 'Green', '00:20:00'], [10_000, 'Checkered', atFinish], [20_000, 'Green', after]] as const) {
+        feed.session = { R: 1, F, TR };
+        feed.modified = clock = START + at;
+        await collector.poll();
+      }
+      expect(collector.current()?.flag).toBe('Checkered');
+    });
+
+  it('keeps asking quickly while an unfinished session\'s files stand still', async () => {
+    const { fetcher } = fakeFeed();
+    let clock = START + 1_000;
+    const collector = imsaCollector(fetcher, () => clock);
+    await collector.poll();
+    clock += 15 * 60_000;
+    expect(await collector.poll()).toBe(10_000);
+  });
+
+  it('records a flag over an empty board again if writing it failed', async () => {
+    const { feed, fetcher } = fakeFeed();
+    let clock = START + 1_000;
+    const collector = imsaCollector(fetcher, () => clock);
+    await collector.poll();
+    const kept = await readdir(join(dir, 'imsa'));
+    const path = join(dir, 'imsa', kept[0]!);
+    const before = await readFile(path);
+    await rm(path);
+    await mkdir(path);
+    feed.results = board([]);
+    feed.session = { R: 1, F: 'Red', TR: '00:59:00' };
+    feed.modified = clock = START + 20_000;
+    await collector.poll();
+    await rm(path, { recursive: true });
+    await writeFile(path, before);
+    await collector.poll();
+    expect((await recorded()).at(-1).session.F).toBe('Red');
   });
 
   it.each(['on a full board', 'on an empty board'])('keeps a finish seen %s through a blank flag and a restart', async (kind) => {

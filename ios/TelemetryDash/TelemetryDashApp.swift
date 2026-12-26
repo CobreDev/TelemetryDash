@@ -118,6 +118,8 @@ final class RaceStore {
     private var liveMisses = 0
     /// The standings were read back from the phone and no poll has succeeded since.
     private(set) var liveKept = false
+    /// Answers in a row with no cars. A restarted server sends one before it has looked at IMSA.
+    private(set) var liveEmpty = 0
     /// One lost poll is normal on a weak signal, so it takes two to say the server can't be reached.
     var liveFailed: Bool { liveKept || liveMisses > 1 }
     /// Stint histories by car number, for the detail screens that have been opened.
@@ -285,6 +287,7 @@ final class RaceStore {
         live = server.flatMap { keptLive($0) }
         liveKept = live != nil
         liveMisses = 0
+        liveEmpty = 0
         liveChecked = nil
         carHistory = [:]
         seasonDate = nil
@@ -411,6 +414,7 @@ final class RaceStore {
         live = LiveFeed.following(live, with: feed, at: date)
         liveKept = false
         liveMisses = 0
+        liveEmpty = feed.live?.cars.isEmpty == false ? 0 : liveEmpty + 1
         liveChecked = date
         // Only a session with cars replaces the standings kept for no signal.
         if let server, feed.live?.cars.isEmpty == false {
@@ -427,7 +431,9 @@ final class RaceStore {
         // A session last seen before the signal dropped may well still be running. Under a red
         // flag the table stands still while the rest of the feed moves.
         let age = now.timeIntervalSince(max(session.updated, session.changed ?? session.updated))
-        return age < (liveMisses > 0 ? 3 * 3600 : 600) ? 10 : 60
+        // A long red can leave every file unchanged while the server still hears it.
+        let red = liveMisses == 0 && TowerFlag(session.flag) == .red
+        return red || age < (liveMisses > 0 ? 3 * 3600 : 600) ? 10 : 60
     }
 
     /// The kept history straight away, then a fresh one if the server answers.
@@ -721,7 +727,7 @@ final class RaceStore {
     /// Whether the flag is current, however long the car table has stood still.
     func flagFresh(_ session: LiveFeed.Session, at now: Date) -> Bool {
         !session.isFinished && !liveKept && TowerFlag(session.flag) != .none
-            && session.heard.map { now.timeIntervalSince($0) <= 60 } == true
+            && session.vouched.map { now.timeIntervalSince($0) <= 60 } == true
     }
 
     /// When a session on screen turns old with no further word.

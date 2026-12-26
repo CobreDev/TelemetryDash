@@ -258,6 +258,13 @@ struct LiveFeed: Decodable {
         /// `feedChangedAt` by this phone's clock; never sent by the server.
         var changed: Date?
 
+        /// The flag's heard time, where it can stand in for an older car table. A dead feed still
+        /// answers, so only under a red, or while the feed was changing in the last two minutes.
+        var vouched: Date? {
+            guard let heard else { return nil }
+            let moving = changed.map { heard.timeIntervalSince($0) <= 120 } == true
+            return TowerFlag(flag) == .red || moving ? heard : nil
+        }
         var updated: Date { seen ?? Date(timeIntervalSince1970: updatedAt / 1000) }
         var isFinished: Bool { TowerFlag(flag) == .checkered }
     }

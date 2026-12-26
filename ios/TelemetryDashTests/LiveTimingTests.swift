@@ -74,12 +74,12 @@ struct LiveTimingTests {
     }
 
     /// The car table stands still under a red flag, while the server keeps hearing the flag.
-    private func frozen(table: Double, heard: Double, changed: Double) -> Data {
+    private func frozen(table: Double, heard: Double, changed: Double, flag: String = "Red") -> Data {
         let now = 5_000_000.0
         return Data(#"""
         {"now":\#(now),"live":{"event":"E","session":"Race","updatedAt":\#(now - table * 1000),
         "flagHeardAt":\#(now - heard * 1000),"feedChangedAt":\#(now - changed * 1000),
-        "flag":"Red","remaining":"01:00:00","cars":[{"number":"7","classId":"GTP"}]}}
+        "flag":"\#(flag)","remaining":"01:00:00","cars":[{"number":"7","classId":"GTP"}]}}
         """#.utf8)
     }
 
@@ -101,6 +101,23 @@ struct LiveTimingTests {
         // A widget goes old 90 seconds after the flag was last heard.
         #expect(snapshot.isOld(at: start.addingTimeInterval(86)))
         #expect(snapshot.age(at: start, old: true).hasPrefix("Last seen "))
+        // A red is asked about quickly however long nothing has changed.
+        #expect(store.livePollWait(at: start) == 10)
+    }
+
+    @Test func aDeadFeedUnderGreenIsNotCurrent() throws {
+        try store.showLive(frozen(table: 900, heard: 5, changed: 700, flag: "Green"), at: start)
+        let session = try #require(store.live?.live)
+        #expect(!store.flagFresh(session, at: start) && store.isStale(session, at: start))
+        let snapshot = try #require(RaceSnapshot(store))
+        #expect(snapshot.isOld(at: start) && snapshot.positionsFrom == nil)
         #expect(store.livePollWait(at: start) == 60)
+    }
+
+    @Test func aMovingFeedUnderGreenOutlastsAStandingTable() throws {
+        try store.showLive(frozen(table: 90, heard: 5, changed: 20, flag: "Green"), at: start)
+        let session = try #require(store.live?.live)
+        #expect(store.flagFresh(session, at: start))
+        #expect(try #require(RaceSnapshot(store)).asOf == start.addingTimeInterval(-5))
     }
 }

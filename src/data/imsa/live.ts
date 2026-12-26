@@ -39,14 +39,24 @@ export function imsaFlag(flag: string | null | undefined): ImsaFlag | null {
 type FlagAndClock = { flag: string | null; elapsed?: string | null; remaining?: string | null };
 
 /**
- * One per session, given each look at it in turn. The chequered flag can't be taken back, so a
- * blank flag, or anything else, after it reads as the finish still.
+ * One per session, given each look at it in turn. A blank flag, or one left flying, after the
+ * chequered flag reads as the finish still. A racing flag with time left and a clock that has
+ * moved since means the chequered was the feed's mistake.
  */
 export function finishKeeper() {
   let finish: FlagAndClock | undefined;
   return <T extends FlagAndClock>(live: T): T => {
-    if (imsaFlag(live.flag) === 'checkered') finish = { flag: live.flag, elapsed: live.elapsed, remaining: live.remaining };
-    else if (finish) return { ...live, flag: finish.flag, elapsed: live.elapsed ?? finish.elapsed, remaining: live.remaining ?? finish.remaining };
+    const flag = imsaFlag(live.flag);
+    if (flag === 'checkered') finish = { flag: live.flag, elapsed: live.elapsed, remaining: live.remaining };
+    else if (finish) {
+      const timeLeft = /[1-9]/.test(live.remaining ?? '');
+      if (flag && timeLeft && finish.remaining && live.remaining !== finish.remaining) finish = undefined;
+      else {
+        // A chequered flag that came without a clock is measured from the first one after it.
+        finish.remaining ??= live.remaining;
+        return { ...live, flag: finish.flag, elapsed: live.elapsed ?? finish.elapsed, remaining: live.remaining ?? finish.remaining };
+      }
+    }
     return live;
   };
 }

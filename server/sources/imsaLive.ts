@@ -219,12 +219,14 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
         // A flag that changes over an empty board is recorded with the board still shown.
         const table = !empty ? board : kept && usable && usable.data.F !== recordedFlag ? shownBoard : null;
         if (active && table && (empty || board.changed || usable?.changed)) {
-          recordedFlag = usable?.data.F;
           const raw = { boardAt: table.modified, sessionAt: usable?.modified, flagDated: session.dated() || undefined, heardAt: usable?.heardAt, results: table.data, session: usable?.data ?? null };
+          const flag = usable?.data.F;
           await record(newest, raw)
+            .then(() => { recordedFlag = flag; })
             .catch((e: Error) => console.warn(`IMSA recording failed: ${e.message}`));
         }
-        return active ? ACTIVE_POLL : lost ? retry() : IDLE_POLL;
+        // An unfinished session is asked for quickly even while its files stand still, as under a long red.
+        return active ? ACTIVE_POLL : retry();
       } catch (e) {
         console.warn(`IMSA live timing: ${(e as Error).message}`);
         return retry();

@@ -20,7 +20,7 @@ extension RaceSnapshot {
             // "WeatherTech Championship - Race" is the race.
             let name = session.session.components(separatedBy: " - ").last ?? session.session
             // The flag can be newer than a car table standing still.
-            let heard = session.isFinished ? session.updated : max(session.updated, session.heard ?? session.updated)
+            let heard = session.isFinished ? session.updated : max(session.updated, session.vouched ?? session.updated)
             self.init(server: server, session: "\(session.event)|\(session.session)",
                       series: Self.name(of: .imsa), event: session.event, flag: flag, flagText: flag.title,
                       left: session.isFinished ? nil : session.remaining.flatMap(Self.left),
@@ -120,6 +120,9 @@ final class Surfaces {
         state == .dismissed && started.map { now.timeIntervalSince($0) < 8 * 3600 } ?? false
     }
 
+    /// Whether an activity is left over from a server no longer set.
+    static func lingers(_ state: RaceSnapshot, server: String?) -> Bool { state.server != server }
+
     private let write: (RaceSnapshot?) -> Void
     private var written: RaceSnapshot?
     private var sent: (id: String, snapshot: RaceSnapshot)?
@@ -163,7 +166,8 @@ final class Surfaces {
 
     private static func clears(_ held: RaceSnapshot, _ store: RaceStore) -> Bool {
         held.isCleared(server: store.server?.base.absoluteString, series: RaceSnapshot.name(of: store.series),
-                       answered: RaceSnapshot.answered(store), at: .now)
+                       answered: RaceSnapshot.answered(store),
+                       emptyOnce: store.series == .imsa && store.liveEmpty == 1, at: .now)
     }
 
     // An activity can't be handed to another task, so these find it again by id.
@@ -190,7 +194,14 @@ final class Surfaces {
                 store.activityOn = false
             }
         }
-        let running = Running.activities.filter { $0.activityState == .active || $0.activityState == .stale }
+        var running = Running.activities.filter { $0.activityState == .active || $0.activityState == .stale }
+        // Whatever the new server shows, even a finished race.
+        let server = store.server?.base.absoluteString
+        for activity in running where Self.lingers(activity.content.state, server: server) {
+            if sent?.id == activity.id { sent = nil }
+            Self.end(activity.id, nil, .immediate)
+        }
+        running.removeAll { Self.lingers($0.content.state, server: server) }
         guard store.activityOn else {
             sent = nil
             for activity in running { Self.end(activity.id, nil, .immediate) }

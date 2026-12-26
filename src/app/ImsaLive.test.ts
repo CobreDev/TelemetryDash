@@ -69,10 +69,10 @@ describe('IMSA live polling', () => {
 });
 
 describe('a board and a flag aged apart', () => {
-  const at = (boardAge: number, flagAge: number | undefined, flag = 'Red') => {
+  const at = (boardAge: number, flagAge: number | undefined, flag = 'Red', changedAge?: number) => {
     vi.spyOn(api, 'imsaLive').mockImplementation(async () => {
       const now = Date.now();
-      const live = { event: 'E', session: 'Race', flag, cars: [], updatedAt: now - boardAge, flagHeardAt: flagAge === undefined ? undefined : now - flagAge };
+      const live = { event: 'E', session: 'Race', flag, cars: [], updatedAt: now - boardAge, flagHeardAt: flagAge === undefined ? undefined : now - flagAge, feedChangedAt: changedAge === undefined ? undefined : now - changedAge };
       return { live: live as unknown as ImsaLive, now };
     });
     render();
@@ -85,6 +85,14 @@ describe('a board and a flag aged apart', () => {
 
   it('calls a flag not heard lately out of date, however new the table', async () => {
     expect(await at(2_000, 5 * 60_000)).toMatchObject({ state: 'stale', boardAt: null });
+  });
+
+  it('calls a green feed that has stopped changing out of date, though it still answers', async () => {
+    expect(await at(5 * 60_000, 2_000, 'Green', 5 * 60_000)).toMatchObject({ state: 'stale', age: 5 * 60_000, boardAt: null });
+  });
+
+  it('keeps a green live over a standing table while the feed is still changing', async () => {
+    expect(await at(90_000, 2_000, 'Green', 30_000)).toMatchObject({ state: 'live', age: 2_000 });
   });
 
   it('goes by the table with no flag', async () => {

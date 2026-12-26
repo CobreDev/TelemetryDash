@@ -253,7 +253,9 @@ or car as the row header.
   Final shows the time run. Out of date is an amber hatched band, with the clock muted and "left
   at last update".
   The flag and the table age apart. The band and clock follow when IMSA last answered for the flag;
-  the table follows its own last change. With a current flag over a table more than a minute old
+  the table follows its own last change. The flag only counts for an older table under a red, or
+  while something in the feed changed in the last 2 minutes, so a dead feed that still answers reads
+  Out of date. With a current flag over a table more than a minute old
   (likely under a red), the band stays on that flag and adds "Positions from 2:02 PM ET".
 - **IMSA class color:** an edge down the left of every row, with the class also named in text.
 - **IMSA "All":** a section per class, in class order (GTP, LMP2, GTD PRO, GTD), headed by the class
@@ -430,8 +432,10 @@ nothing more. `weathertech` too.
   class gap, driver, last lap, laps, stops and pit road, as the feed gave them. Laps never
   recorded have no step, and the note says how many. Always unofficial.
 - **Flag:** the one the lap ran under (NASCAR), or showing at that moment (IMSA).
-- **IMSA finish:** once the checkered flag has been seen, that session stays finished whatever the
-  feed says next (a blank flag, say): live, after a restart, in recaps and in replay. A flag that
+- **IMSA finish:** once the checkered flag has been seen, that session stays finished through a
+  blank flag or one left flying: live, after a restart, in recaps and in replay. It is taken back,
+  as the feed's mistake, if a green, yellow, red or white arrives with time left and a clock that
+  has moved since. A flag that
   changes while IMSA's leaderboard is empty is recorded with the last board, so a restart keeps it.
 - **Server load:** a replay is built once, one at a time, and the last four are kept gzipped in
   memory (NASCAR's for 10 minutes, as its files can change).
@@ -497,14 +501,18 @@ time or laps left, up to three pinned cars, and the clock time of the data.
   widgets and the activity keep the race until the screen has a live one, it finishes, or nothing
   has been heard of it for 3 hours. Only a race's own finish ends its activity.
 - With nothing to show (a series with no timing, or another server set), the widgets are cleared.
+  A running IMSA race survives one empty answer, as a restarting server sends; a second clears it.
+- Changing the server ends an activity from the old one at once.
 - They change only while the app is open or IMSA Radio is playing. Widgets don't fetch.
 - Data 90 seconds old reads **Last seen** with its time, and the flag turns gray. A finished race
   reads **Final** and doesn't age.
 - Under a red flag IMSA's car table can stand still while the flag and clock keep coming. The data
   is then aged by when the flag was last heard, and reads **positions from** the table's time.
+  Under other flags this holds only while something in the feed changed in the last 2 minutes.
 - The IMSA header does the same: while the flag has been heard in the last minute it keeps its band,
   as **Red flag, positions from 14:02**, with the rows marked old. After that it reads
-  **Last seen: Red flag**. The app keeps asking every 10 seconds while anything in the feed changes.
+  **Last seen: Red flag**. The app keeps asking every 10 seconds while anything in the feed changes,
+  and for as long as the flag is red.
 - **Time left** is a fixed figure as of that time, not a running countdown.
 - iOS starts an activity only from the open app and ends it after 8 hours; opening the app starts
   another. Swiping it away switches it off.
@@ -736,7 +744,8 @@ pinned cars pit stops and class lead changes. The choice is kept in `DATA_DIR/al
   alerts are turned off. Changes are saved one at a time; one that can't be saved doesn't apply.
 - **A red that didn't get through** is tried again each minute while it stands.
 - **Restarts:** `DATA_DIR/alerts-sent.json` keeps the day's car alert count (150 at most) and the
-  red standing, so it doesn't ring twice. A red not seen standing for 10 minutes counts as new.
+  red standing, so it doesn't ring twice. A delivered red not seen standing for 10 minutes counts
+  as new; one not yet delivered is kept until another flag or session is seen.
 
 ## Live data
 
@@ -785,7 +794,8 @@ keep the last answer on the device for when the server can't be reached. API rep
 - **Flag and clock:** if their file can't be fetched for 60 seconds while the leaderboard still
   updates, both are reported as unknown. A chequered flag is kept.
 - **Restart:** the last recorded update is shown (if under 3 hours old), at its real age, before
-  IMSA answers. While the session isn't finished, failed polls retry every 10 seconds.
+  IMSA answers. While the session isn't finished, the server asks every 10 seconds, even when polls
+  fail or IMSA's files stand still.
 - **Empty leaderboard:** it doesn't replace the same session's cars; they stay, marked by their age.
 
 The feed is unofficial and any field can be wrong for a while. A time is only given as certain

@@ -234,6 +234,27 @@ describe('sending alerts', () => {
     expect(delivered).toEqual(['Red flag']);
   });
 
+  it('sends a red that an outage of over ten minutes kept from getting through', async () => {
+    let down = true;
+    const delivered: string[] = [];
+    const fetcher = (async (_: string, init: { body: string }) => {
+      if (down) throw new Error('offline');
+      delivered.push(JSON.parse(init.body).message);
+      return new Response('{}');
+    }) as unknown as typeof fetch;
+    await saveAlertSettings({ enabled: true });
+    // The same detector throughout: the outage is the internet's, and the red goes unseen.
+    let states = [race({ flag: 'red' })];
+    const tick = alertWatcher(() => states, fetcher);
+    await tick(0);
+    states = [];
+    await tick(5_000);
+    down = false;
+    states = [race({ flag: 'red' })];
+    await tick(12 * 60_000);
+    expect(delivered).toEqual(['Red flag']);
+  });
+
   it('keeps the day\'s car alert count over a restart', async () => {
     const { sent, fetcher } = ntfy();
     await saveAlertSettings(pinned);

@@ -10,6 +10,8 @@ import { ago, clockET } from './time';
 import { usePositionChanges } from './usePositionChanges';
 
 const REFRESH = 5_000;
+/** The feed counts as still changing this long after its last change. */
+const FEED_MOVING = 2 * 60_000;
 const ORDER = 'td.imsa.order';
 type Order = 'class' | 'overall';
 
@@ -54,7 +56,11 @@ export function useImsaLive() {
   const tableAge = data ? ageOf(data.updatedAt) : 0;
   const tableState = liveState(data?.flag ?? null, tableAge);
   // A finished session's flag goes on being answered for, so the table dates it.
-  const age = data?.flag && data.flagHeardAt && tableState !== 'finished' ? ageOf(data.flagHeardAt) : tableAge;
+  const heardAge = data?.flag && data.flagHeardAt && tableState !== 'finished' ? ageOf(data.flagHeardAt) : null;
+  // A dead feed still answers, so a flag only vouches for an older table under a red, or while the
+  // feed is changing.
+  const vouches = imsaFlag(data?.flag) === 'red' || (!!data?.feedChangedAt && ageOf(data.feedChangedAt) <= FEED_MOVING);
+  const age = heardAge !== null && (heardAge >= tableAge || vouches) ? heardAge : tableAge;
   const state = liveState(data?.flag ?? null, age);
   /** When the positions are from, if they're old under a current flag. */
   const boardAt = data && state === 'live' && tableAge > STALE_AFTER ? data.updatedAt : null;
