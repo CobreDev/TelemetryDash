@@ -59,6 +59,15 @@ struct FollowedDriver: Codable {
     }
     let id, name: String
     var series: [InSeries]
+
+    /// The server's id for a name, as in src/data/drivers.ts.
+    static func id(for name: String) -> String {
+        name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+            .lowercased()
+            .filter { !".'’".contains($0) }
+            .split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }
+            .joined(separator: "-")
+    }
 }
 
 struct FollowedAnswer: Codable {
@@ -227,8 +236,7 @@ struct MyDriversScreen: View {
         if let down = store.driverBook?.unavailable, !down.isEmpty {
             NoteLine("Unavailable: \(down.map(SeasonCalendar.title).joined(separator: ", ")).")
         }
-        Text("NASCAR's official results and points files; IMSA's entry lists, the 2026 Rolex 24 results and "
-             + "your server's recordings. NASCAR publishes no entry list ahead, so its next race is the series'.")
+        Text("Following a driver shows them here. Pinning a car on a timing screen keeps it at the top of that race.")
             .font(.caption)
             .foregroundStyle(RacePalette.quiet)
     }
@@ -301,7 +309,11 @@ struct MyDriversScreen: View {
                 unfollow(held.driver.id)
             }
             AgeNote(what: "Figures", date: held.checked, failed: old)
-            ForEach(held.driver.series, id: \.seriesId) { block(in: $0) }
+            ForEach(held.driver.series, id: \.seriesId) { series in
+                DriverFigures(series: series)
+                    .padding(.top, 4)
+                    .overlay(alignment: .top) { Divider() }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, 17)
@@ -309,8 +321,13 @@ struct MyDriversScreen: View {
         .padding(.vertical, 8)
         .panel(edge: TowerFlag.amber)
     }
+}
 
-    private func block(in series: FollowedDriver.InSeries) -> some View {
+/// Where a driver stands in one series: standing, last finish and next race.
+struct DriverFigures: View {
+    let series: FollowedDriver.InSeries
+
+    var body: some View {
         let title = [series.label, series.number.map { "#\($0)" }, series.team].compactMap { $0 }.joined(separator: " · ")
         let standing = series.standing.map {
             (value: "P\($0.position) · \($0.points.formatted()) pts",
@@ -337,8 +354,6 @@ struct MyDriversScreen: View {
             fact("Last finish", last, none: "None found")
             fact(series.next?.entered == true ? "Next race" : "Series' next race", next, none: "Not published")
         }
-        .padding(.top, 4)
-        .overlay(alignment: .top) { Divider() }
     }
 
     private func fact(_ label: String, _ found: (value: String, note: String)?, none: String) -> some View {

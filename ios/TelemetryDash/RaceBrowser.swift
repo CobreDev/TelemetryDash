@@ -45,6 +45,8 @@ struct RaceBrowser<Item: Hashable, Primary: View, Detail: View>: View {
     @Bindable var store: RaceStore
     @Binding var path: [Item]
     let openSettings: () -> Void
+    /// A page's own title over the list's, when it has one.
+    var pageTitle: (Item) -> String? = { _ in nil }
     @ViewBuilder let primary: (RacePaneLayout.Mode, @escaping (Item) -> Void) -> Primary
     @ViewBuilder let detail: (Item?) -> Detail
 
@@ -63,7 +65,7 @@ struct RaceBrowser<Item: Hashable, Primary: View, Detail: View>: View {
                     }
                     .navigationDestination(for: Item.self) { item in
                         detail(item)
-                            .navigationTitle(title)
+                            .navigationTitle(pageTitle(item) ?? title)
                             .navigationBarTitleDisplayMode(.inline)
                             .toolbar { RadioToolbarItem(store: store) }
                     }
@@ -147,6 +149,10 @@ struct RaceBrowser<Item: Hashable, Primary: View, Detail: View>: View {
         store.sport == .imsa ? Sport.imsa.title : "\(Sport.nascar.title) · \(store.series.title)"
     }
 
+    private func seriesToggle(_ title: String, _ series: Series?) -> some View {
+        Toggle(title, isOn: Binding(get: { store.nascarChoice == series }, set: { _ in store.chooseNascar(series) }))
+    }
+
     private func paneLayout(in geometry: GeometryProxy) -> RacePaneLayout {
         RacePaneLayout(
             size: geometry.size,
@@ -165,13 +171,14 @@ struct RaceBrowser<Item: Hashable, Primary: View, Detail: View>: View {
                     Menu {
                         Toggle(Sport.imsa.title, isOn: Binding(get: { store.sport == .imsa }, set: { _ in store.sport = .imsa }))
                         // The series are a level down, so the list that opens first stays short.
-                        Menu(Sport.nascar.title) {
-                            Picker("NASCAR series", selection: Binding(
-                                get: { store.sport == .nascar ? store.nascarChoice?.rawValue ?? "auto" : "" },
-                                set: { store.chooseNascar(Series(rawValue: $0)) })) {
-                                Text("Automatic").tag("auto")
-                                ForEach([Series.cup, .oreilly, .truck], id: \.self) { Text($0.title).tag($0.rawValue) }
-                            }
+                        // Toggles, so the series stays ticked from IMSA and tapping it still goes back.
+                        Menu {
+                            seriesToggle("Automatic", nil)
+                            ForEach([Series.cup, .oreilly, .truck], id: \.self) { seriesToggle($0.title, $0) }
+                        } label: {
+                            if store.sport == .nascar { Image(systemName: "checkmark") }
+                            Text(Sport.nascar.title)
+                            Text(store.nascarChoice?.title ?? "Automatic")
                         }
                     } label: {
                         HStack(spacing: 4) {
@@ -183,7 +190,8 @@ struct RaceBrowser<Item: Hashable, Primary: View, Detail: View>: View {
                 }
                 // Each opens its screen at once: an icon that sometimes opens a menu can't be told apart.
                 ToolbarItemGroup(placement: .primaryAction) {
-                    ForEach(Trackside.offered(for: store.sport)) { screen in
+                    ForEach(Trackside.offered(for: store.sport, savedMap: !store.savedMaps.isEmpty,
+                                              serverHasMap: store.serverHasMap)) { screen in
                         Button(screen.title, systemImage: screen.symbol) { store.trackside = screen }
                     }
                 }

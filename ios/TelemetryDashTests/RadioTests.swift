@@ -34,12 +34,13 @@ struct RadioTests {
 
     @Test func aStalledStreamReconnectsWithLongerWaits() {
         links.playing()
-        #expect(radio.phase == .playing && radio.note == nil)
+        #expect(radio.phase == .playing && radio.note(sessionOn: false) == "No session on now")
+        #expect(radio.note(sessionOn: true) == "Live commentary")
         links.latest.state = .waiting
         links.tick(12)
         #expect(radio.phase == .playing)
         links.tick()
-        #expect(radio.phase == .waitingToRetry(1) && radio.note == "Reconnecting…")
+        #expect(radio.phase == .waitingToRetry(1) && radio.note(sessionOn: false) == "Reconnecting…")
         #expect(links.all[0].closed && radio.isOn)
         links.tick()
         #expect(links.all.count == 2 && radio.phase == .connecting)

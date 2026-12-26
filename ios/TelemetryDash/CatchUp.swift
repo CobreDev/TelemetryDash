@@ -325,6 +325,9 @@ struct CatchUpScreen: View {
                 content(at: context.date)
             }
         }
+        .task(id: "\(now == nil) \(recapPath)") {
+            if now == nil { await store.loadCard(recapPath, as: RaceRecap.self, race: nil) }
+        }
         .task(id: "\(then?.at.timeIntervalSince1970 ?? 0) \(now?.session ?? "") \(restarts) \(scenePhase != .background)") {
             while scenePhase != .background, !Task.isCancelled {
                 await loadFlags()
@@ -370,7 +373,32 @@ struct CatchUpScreen: View {
                        message: now == nil
                            ? "There are no standings for a race or IMSA session right now."
                            : "This compares with the standings as they were when you last left the app. Leave it for 5 minutes or more, then look again.")
+            if now == nil {
+                if let nextRace { NoteLine("Next: \(nextRace)") }
+                if let lastRace { NoteLine("Last race: \(lastRace)") }
+            }
         }
+    }
+
+    private var recapPath: String { "series/\(store.series.rawValue)/recap" }
+
+    private var nextRace: String? {
+        if store.series == .imsa {
+            return store.upcoming().map { "\($0.name), \($0.dates)" }
+        }
+        guard let schedule = store.nascar[store.series]?.schedule, let start = schedule.nextStart() else { return nil }
+        var style = Date.FormatStyle.dateTime.weekday(.abbreviated).month(.abbreviated).day().year()
+        style.timeZone = NascarSchedule.zone
+        return "\(schedule.raceName), \(start.date.formatted(style))"
+    }
+
+    /// From the recap, or else the last results; nil when neither has been read.
+    private var lastRace: String? {
+        if let recap = store.card(recapPath, as: RaceRecap.self).value {
+            return "\(recap.name), \(RaceDayText.day(recap.date))"
+        }
+        guard store.series != .imsa, let results = store.nascarTiming[store.series]?.results else { return nil }
+        return "\(results.raceName), \(results.date)"
     }
 
     private var startOver: some View {

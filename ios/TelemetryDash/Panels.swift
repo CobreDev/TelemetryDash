@@ -363,7 +363,7 @@ struct SessionRow<Trailing: View>: View {
     let time: String
     var zone = ""
     let name: String
-    /// "Final", "Cancelled" or "Next"; the first two dim the row.
+    /// "Final", "Cancelled", "Next" or a note; the first two dim the row.
     var state: String?
     /// A second line under the name.
     var detail: String?
@@ -381,7 +381,7 @@ struct SessionRow<Trailing: View>: View {
         let layout = large
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(spacing: 12))
-        let past = state != nil && state != "Next"
+        let past = state == "Final" || state == "Cancelled"
         HStack(spacing: 0) {
             layout {
                 VStack(alignment: .leading, spacing: -2) {

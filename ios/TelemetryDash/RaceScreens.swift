@@ -30,6 +30,7 @@ struct RaceSchedule: View {
                 SeasonAge(what: "Schedule", store: store)
                 VStack(spacing: 0) {
                     ForEach(weekends) { weekend in
+                        if let year = SeasonYear.heading(weekend, in: weekends) { PageHeading(year) }
                         SeasonRow(weekend: weekend, next: weekend.id == next?.id,
                                   first: weekend.id == weekends.first?.id, last: weekend.id == weekends.last?.id,
                                   open: store.schedulePath.last == weekend.id && mode != .single) {
@@ -84,6 +85,20 @@ struct WeekendHeader: View {
                         figureLabel: start.flatMap { countdown?.label($0.name) },
                         details: [weekend.dates, weekend.track])
         }
+    }
+}
+
+/// The year above the first weekend of each.
+enum SeasonYear {
+    static func heading(_ weekend: RaceWeekend, in weekends: [RaceWeekend]) -> String? {
+        func year(_ weekend: RaceWeekend) -> String {
+            var style = Date.FormatStyle.dateTime.year()
+            style.timeZone = weekend.timeZone
+            return weekend.starts.formatted(style)
+        }
+        let index = weekends.firstIndex { $0.id == weekend.id }
+        let before = index.flatMap { $0 > 0 ? weekends[$0 - 1] : nil }
+        return before.map(year) == year(weekend) ? nil : year(weekend)
     }
 }
 
@@ -231,7 +246,7 @@ struct WeekendDetail: View {
 
     private func row(_ session: RaceSession, watch: String?) -> some View {
         let time = weekend.trackTime(session)
-        let state = weekend.ends <= .now ? "Final" : nil
+        let state = weekend.ends <= .now ? "No results saved" : nil
         let spoken = [session.name, state, weekend.trackDate(session), watch.map { "TV: \($0)" }]
             .compactMap { $0 }.joined(separator: ", ")
         return SessionRow(time: time.time, zone: time.zone, name: session.name, state: state, watch: watch,
@@ -593,7 +608,9 @@ struct RaceTiming: View {
                     standings.filter { store.favorites.contains($0.car.number) }
                     + untimed.map { (car: $0, standing: nil) }
                 if !pinned.isEmpty {
-                    TowerHeading(title: stale ? "Pinned cars · last seen" : "Pinned cars", value: "Class gap",
+                    // With nothing timed there is no gap column to name.
+                    TowerHeading(title: stale ? "Pinned cars · last seen" : "Pinned cars",
+                                 value: pinned.contains { $0.standing != nil } ? "Class gap" : "",
                                  symbol: "star.fill")
                     ForEach(pinned.map { TowerCar(id: "pin/\($0.car.number)", car: $0.car, standing: $0.standing) }) {
                         carRow($0, pinned: true, overall: overall, stale: stale, mode: mode, select: select)
@@ -700,7 +717,7 @@ struct RaceTiming: View {
             .font(.headline)
             .frame(minHeight: 44)
             .disabled(store.radioStream == nil)
-            if let note = store.radio.note {
+            if let note = store.radio.note(sessionOn: session?.isFinished == false) {
                 Text(note).font(.subheadline)
             }
             if let frequency = weekend?.frequency, let track = weekend?.track {
@@ -725,10 +742,11 @@ struct RaceTiming: View {
         let name = standing?.driver ?? car.drivers.first ?? car.team
         let pit = standing?.live?.pit
         let none = "No timing"
-        let second = standing == nil ? none : pit?.summary ?? car.team
+        let second = standing == nil ? car.team : pit?.summary ?? car.team
         let inClass = standing.flatMap { $0.position > 0 ? $0.position : nil }
         let rank = overall ? standing?.live?.position : inClass
-        let position = rank.map(String.init) ?? "—"
+        // A car with no timing has no place or gap, not even a dash.
+        let position = standing == nil ? "" : rank.map(String.init) ?? "—"
         let classPlace = inClass.map { "\(car.classId.title) P\($0)" } ?? car.classId.title
         let spoken: [String?] = [
             stale ? "Last seen" : nil,
@@ -746,7 +764,7 @@ struct RaceTiming: View {
                         // In overall order it also gives the place in class.
                         detail: overall ? "\(classPlace) · \(second)"
                             : pinned ? "\(car.classId.title) · \(second)" : second,
-                        value: standing?.gap ?? "—", caption: standing?.lastLap ?? "", stale: stale,
+                        value: standing.map(\.gap) ?? "", caption: standing?.lastLap ?? "", stale: stale,
                         pinned: pinned, open: store.timingPath.last == car && mode != .single,
                         label: spoken.compactMap { $0 }.joined(separator: ", "),
                         select: { select(car) }) {

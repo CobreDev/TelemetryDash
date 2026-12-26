@@ -33,6 +33,12 @@ struct SeasonCalendar: Codable {
             return "\(Self.format(date, style))–\(Self.format(endDate, style))"
         }
 
+        /// The day of the month, or both ends of a weekend window.
+        var dayNumbers: String {
+            let day = { (text: String) in Self.format(text, Self.utc.day()) }
+            return startsAt != nil || date == endDate ? day(date) : "\(day(date))–\(day(endDate))"
+        }
+
         var time: String {
             guard let startsAt else { return "Time TBA" }
             var style = Date.FormatStyle.dateTime.hour().minute()
@@ -199,6 +205,8 @@ struct CalendarScreen: View {
     let store: RaceStore
     @State private var choice: String?
     @State private var adding: SeasonCalendar.Event?
+    /// The system wouldn't hand the subscription to Calendar.
+    @State private var notOpened = false
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
 
@@ -243,10 +251,11 @@ struct CalendarScreen: View {
             if events.isEmpty, missing.isEmpty { NoteLine("No races published yet.") }
             if !events.isEmpty, missing.isEmpty {
                 Button("Subscribe in Calendar", systemImage: "calendar.badge.plus") {
-                    openURL(server.calendarSubscribeURL(series))
+                    openURL(server.calendarSubscribeURL(series)) { notOpened = !$0 }
                 }
                 .font(.tower(.headline, .bold))
                 .frame(minHeight: 44)
+                if notOpened { NoteLine("Couldn't open Calendar.") }
             }
             let next = events.first { !$0.done }?.id
             ForEach(Array(events.enumerated()), id: \.element.id) { index, event in
@@ -266,12 +275,13 @@ struct CalendarScreen: View {
 
     private func row(_ event: SeasonCalendar.Event, next: Bool) -> some View {
         let which = series == "all" ? SeasonCalendar.title(event.seriesId) : nil
-        let state = event.done ? "Final" : next ? "Next" : nil
+        let state = event.done ? "No results saved" : next ? "Next" : nil
         let watch = event.tv ?? "Not announced"
         let spoken = [state, which, event.name, event.track, event.days, event.time, "TV: \(watch)"]
             .compactMap { $0 }.joined(separator: ", ")
-        let day = event.startsAt == nil && event.date != event.endDate ? "Window" : event.days.components(separatedBy: ", ")[0]
-        return SessionRow(time: event.date.suffix(2).description, zone: day.uppercased(),
+        // A window's days are the figure itself, so nothing goes under it.
+        let day = event.startsAt == nil && event.date != event.endDate ? "" : event.days.components(separatedBy: ", ")[0]
+        return SessionRow(time: event.dayNumbers, zone: day.uppercased(),
                           name: event.name, state: state,
                           detail: [which, event.track, event.days, event.time].compactMap { $0 }.joined(separator: " · "),
                           watch: watch, race: next, spoken: spoken) {

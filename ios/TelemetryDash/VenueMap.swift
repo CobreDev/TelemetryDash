@@ -134,8 +134,8 @@ struct VenueMapScreen: View {
         let maps = store.savedMaps
         RaceScroll(spacing: 8, margin: 10) {
             if maps.isEmpty {
-                EmptyPanel(title: "No map on this phone", symbol: "map",
-                           message: "While you have signal, open the weekend in Schedule and tap Save weekend. The server needs the map in its data folder.")
+                EmptyPanel(title: "No map for this track yet", symbol: "map",
+                           message: "While you have signal, open the weekend in Schedule and tap Save weekend to bring along any map your server has.")
             }
             ForEach(maps) { map in
                 PageHeading("\(map.track.replacingOccurrences(of: "-", with: " ").capitalized) · \(String(map.year)) map")

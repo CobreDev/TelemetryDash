@@ -127,6 +127,8 @@ final class RaceStore {
     private(set) var server: RaceServer?
     /// What the last server request said, shown in Settings.
     private(set) var serverStatus: String?
+    /// Whether the server has any venue map; nil until it has said.
+    private(set) var serverHasMap: Bool?
     private(set) var live: LiveFeed?
     /// Polls that have failed in a row.
     private var liveMisses = 0
@@ -306,6 +308,7 @@ final class RaceStore {
         weekendID = nil
         downloadProblem = nil
         serverStatus = nil
+        serverHasMap = nil
         alertTopic = nil
         alertStatus = nil
         GuideAssets.clearCache()
@@ -409,9 +412,10 @@ final class RaceStore {
             seasonFailed = false
             await updateReminders()
             server.keep(data, at: server.folder().appending(path: "season.json"))
-            serverStatus = "Connected · \(season.weekends.count) weekends"
+            serverStatus = "Connected to \(server.name)"
             // Not waited for: a slow send mustn't hold up the season or a save.
             Task { await syncAlerts() }
+            Task { await readServerMaps() }
             return true
         } catch {
             guard server == self.server else { return false }
@@ -419,6 +423,15 @@ final class RaceStore {
             serverStatus = RaceServer.problem(error)
             return false
         }
+    }
+
+    private func readServerMaps() async {
+        guard let server,
+              let (data, status) = try? await server.fetch("series/\(Series.imsa.rawValue)/maps") else { return }
+        // A server from before maps has none.
+        let found = status == 200 ? (try? JSONDecoder().decode([VenueMap].self, from: data)).map { !$0.isEmpty }
+            : status == 404 ? false : nil
+        if server == self.server, let found { serverHasMap = found }
     }
 
     private func read(_ path: String, from server: RaceServer, persistent: Bool = false) async throws -> Data {
@@ -1199,13 +1212,15 @@ private struct SettingsScreen: View {
                 .panel(edge: RacePalette.line)
             if let problem = store.activityProblem { Text(problem).font(.footnote) }
             if AppGroup.container == nil {
-                Label("This install can't share data with its widgets.", systemImage: "exclamationmark.triangle.fill")
+                Label("This install can't share data with its widgets. To fix it, sign and install the app "
+                      + "again with a certificate that allows app groups, then add the widgets again.",
+                      systemImage: "exclamationmark.triangle.fill")
                     .font(.footnote)
             }
             Text("The activity and the widgets update only while the app is open or IMSA Radio plays. They say when their data is old.")
                 .font(.footnote)
                 .foregroundStyle(RacePalette.quiet)
-            Text("Timing data from public NASCAR feeds; unofficial")
+            Text("Timing data from public NASCAR and IMSA feeds. Unofficial; not affiliated with either.")
                 .font(.footnote)
                 .foregroundStyle(RacePalette.quiet)
                 .padding(.top, 12)

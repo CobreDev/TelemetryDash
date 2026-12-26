@@ -185,13 +185,17 @@ enum RaceData: String, CaseIterable {
     /// The name it goes by in the Timing tab's navigation path, apart from car numbers.
     var path: String { "data:\(rawValue)" }
 
+    /// The screens have figures while a session is on, and for a finished race the server still
+    /// serves. Otherwise the timing is the last results, or nothing, and every button would be empty.
+    static func offered(_ timing: NascarTiming?) -> Bool { timing?.status != nil && timing?.order != nil }
+
     init?(path: String) {
         guard path.hasPrefix("data:") else { return nil }
         self.init(rawValue: String(path.dropFirst(5)))
     }
 }
 
-/// One scrolling line of buttons, so the data screens take no tabs of their own.
+/// A few buttons over as many lines as they need, so the data screens take no tabs of their own.
 struct RaceDataStrip: View {
     let open: String?
     let select: (String) -> Void
@@ -202,7 +206,7 @@ struct RaceDataStrip: View {
     }
 }
 
-/// One scrolling line of buttons that open a screen each.
+/// Buttons that open a screen each, wrapping onto further lines.
 struct StripButtons: View {
     let items: [(path: String, title: String)]
     let open: String?
@@ -210,30 +214,61 @@ struct StripButtons: View {
     let select: (String) -> Void
 
     var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 6) {
-                ForEach(items, id: \.path) { screen in
-                    let chosen = open == screen.path
-                    Button { select(screen.path) } label: {
-                        Text(screen.title)
-                            .font(.tower(.subheadline, .bold))
-                            .fixedSize()
-                            .padding(.horizontal, 12)
-                            .frame(minHeight: 44)
-                            .background(RacePalette.panel, in: .rect(cornerRadius: 6))
-                            .overlay(alignment: .bottom) {
-                                if chosen { Rectangle().fill(RacePalette.critical).frame(height: 3) }
-                            }
-                            .clipShape(.rect(cornerRadius: 6))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(chosen ? .isSelected : [])
+        WrappingRow(spacing: 6) {
+            ForEach(items, id: \.path) { screen in
+                let chosen = open == screen.path
+                Button { select(screen.path) } label: {
+                    Text(screen.title)
+                        .font(.tower(.subheadline, .bold))
+                        .fixedSize()
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 44)
+                        .background(RacePalette.panel, in: .rect(cornerRadius: 6))
+                        .overlay(alignment: .bottom) {
+                            if chosen { Rectangle().fill(RacePalette.critical).frame(height: 3) }
+                        }
+                        .clipShape(.rect(cornerRadius: 6))
                 }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(chosen ? .isSelected : [])
             }
         }
-        .scrollIndicators(.hidden)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(name)
+    }
+}
+
+/// Left to right, starting a new line when the next view doesn't fit.
+struct WrappingRow: Layout {
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let frames = frames(subviews, width: proposal.width ?? .infinity)
+        return CGSize(width: frames.map(\.maxX).max() ?? 0, height: frames.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, frame) in zip(subviews, frames(subviews, width: bounds.width)) {
+            view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                       proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    private func frames(_ subviews: Subviews, width: CGFloat) -> [CGRect] {
+        var point = CGPoint.zero
+        var line: CGFloat = 0
+        return subviews.map { view in
+            let size = view.sizeThatFits(.unspecified)
+            if point.x > 0, point.x + size.width > width {
+                point = CGPoint(x: 0, y: point.y + line + spacing)
+                line = 0
+            }
+            let frame = CGRect(origin: point, size: size)
+            point.x += size.width + spacing
+            line = max(line, size.height)
+            return frame
+        }
     }
 }
 

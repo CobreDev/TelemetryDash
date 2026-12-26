@@ -377,12 +377,14 @@ struct TowerRow<Plate: View, Pin: View>: View {
         if dynamicTypeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 10) {
-                    positionBlock.frame(minWidth: positionWidth)
+                    if !position.isEmpty { positionBlock.frame(minWidth: positionWidth) }
                     plate
                 }
                 names
-                Text(value).font(.tower(.title2)).monospacedDigit()
-                    .foregroundStyle(stale ? RacePalette.quiet : .primary)
+                if !value.isEmpty {
+                    Text(value).font(.tower(.title2)).monospacedDigit()
+                        .foregroundStyle(stale ? RacePalette.quiet : .primary)
+                }
                 if !caption.isEmpty { captionText }
             }
             .padding(.leading, 12)
@@ -390,12 +392,14 @@ struct TowerRow<Plate: View, Pin: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             HStack(spacing: 8) {
-                positionBlock
-                    .frame(width: positionWidth)
-                    .frame(maxHeight: .infinity)
-                    .background(leaderFill?.0 ?? Color.primary.opacity(0.08))
-                    .padding(.leading, 5)
-                plate.frame(width: plateWidth)
+                if !position.isEmpty {
+                    positionBlock
+                        .frame(width: positionWidth)
+                        .frame(maxHeight: .infinity)
+                        .background(leaderFill?.0 ?? Color.primary.opacity(0.08))
+                        .padding(.leading, 5)
+                }
+                plate.frame(width: plateWidth).padding(.leading, position.isEmpty ? 13 : 0)
                 if narrow {
                     VStack(alignment: .leading, spacing: 0) {
                         names
@@ -408,11 +412,13 @@ struct TowerRow<Plate: View, Pin: View>: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     names.frame(maxWidth: .infinity, alignment: .leading)
-                    VStack(alignment: .trailing, spacing: 0) {
-                        figure
-                        captionLine
+                    if !value.isEmpty {
+                        VStack(alignment: .trailing, spacing: 0) {
+                            figure
+                            captionLine
+                        }
+                        .frame(width: valueWidth, alignment: .trailing)
                     }
-                    .frame(width: valueWidth, alignment: .trailing)
                 }
             }
             .frame(minHeight: 50)

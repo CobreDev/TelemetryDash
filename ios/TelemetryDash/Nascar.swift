@@ -173,6 +173,11 @@ struct NascarChase: Codable {
     }
     let title: String
     let rows: [Row]
+    /// True once the season is over. Absent before that, and from an older server.
+    var final: Bool?
+
+    /// What the first in the standings is called.
+    var first: String { final == true ? "Champion" : "Leader" }
 }
 
 /// The server's own view of NASCAR's live feed.

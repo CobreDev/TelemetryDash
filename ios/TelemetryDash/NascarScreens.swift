@@ -79,7 +79,7 @@ struct NascarScheduleScreen: View {
                 if let leader = chase.rows.first {
                     HStack(spacing: 8) {
                         ArtPlate(number: leader.carNumber, store: store)
-                        Text("Leader: \(leader.lastName), \(leader.points) pts")
+                        Text("\(chase.first): \(leader.lastName), \(leader.points) pts")
                             .font(.tower(.subheadline, .semibold))
                             .monospacedDigit()
                     }

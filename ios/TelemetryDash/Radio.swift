@@ -63,14 +63,15 @@ final class Radio {
         }
     }
 
-    /// A line under the button while there is no sound.
-    var note: String? {
+    /// A line under the button: why there is no sound, or whether there's racing to hear.
+    func note(sessionOn: Bool) -> String? {
         switch phase {
         case .connecting: attempts == 0 ? "Connecting…" : "Reconnecting…"
         case .waitingToRetry: "Reconnecting…"
         case .headphonesRemoved: "Paused. Headphones disconnected."
         case .interrupted: "Paused by a call or another sound."
-        case .stopped, .playing, .paused: nil
+        case .playing: sessionOn ? "Live commentary" : "No session on now"
+        case .stopped, .paused: nil
         }
     }
 

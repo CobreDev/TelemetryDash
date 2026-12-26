@@ -336,6 +336,11 @@ struct RaceServer: Equatable {
         base = url
     }
 
+    /// The host and any port, as typed in Settings.
+    var name: String {
+        (base.host() ?? base.absoluteString) + (base.port.map { ":\($0)" } ?? "")
+    }
+
     /// A weak signal can trickle for minutes, so each request also has a total limit.
     static let quick = session(limit: 30)
     /// What a save reads can take as long as it keeps arriving.

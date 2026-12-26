@@ -73,7 +73,7 @@ struct PaceScreen: View {
 
     var body: some View {
         if fastest {
-            RaceCardScreen(store: store, title: "Fastest lap", endpoint: "top-speed") {
+            RaceCardScreen(store: store, title: "Pace", endpoint: "top-speed") {
                 picker
             } content: { (card: FastestLaps, stale) in
                 ForEach(card.rows, id: \.who.carNumber) { row in

@@ -73,7 +73,7 @@ struct StrategyScreen: View {
 
     var body: some View {
         if stints {
-            RaceCardScreen(store: store, title: "Stints", endpoint: "strategy", racesOnly: true) {
+            RaceCardScreen(store: store, title: "Strategy", endpoint: "strategy", racesOnly: true) {
                 picker
             } content: { (card: StrategyCard, stale) in
                 // No race length, as an older server says in practice, gives no scale to draw to.
@@ -88,10 +88,11 @@ struct StrategyScreen: View {
                 }
             }
         } else {
-            RaceCardScreen(store: store, title: "Who benefits from this caution", endpoint: "cautions") {
+            RaceCardScreen(store: store, title: "Strategy", endpoint: "cautions") {
                 picker
             } content: { (card: CautionsCard, stale) in
                 if let entry = card.shown(picked: picked) {
+                    PageHeading("Who benefits from this caution")
                     caution(entry, of: card, stale: stale)
                     CardNotes(notes: card.notes)
                 } else {
@@ -225,7 +226,7 @@ struct FuelScreen: View {
     let store: RaceStore
 
     var body: some View {
-        RaceCardScreen(store: store, title: "Fuel window", endpoint: "fuel", racesOnly: true) {
+        RaceCardScreen(store: store, title: "Fuel", endpoint: "fuel", racesOnly: true) {
             EmptyView()
         } content: { (card: FuelCard, stale) in
             ForEach(card.rows, id: \.who.carNumber) { row in

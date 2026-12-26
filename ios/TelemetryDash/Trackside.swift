@@ -22,8 +22,11 @@ enum Trackside: String, Identifiable, CaseIterable {
         }
     }
 
-    /// Only Catch me up has anything for NASCAR.
-    static func offered(for sport: Sport) -> [Trackside] { sport == .imsa ? allCases : [.catchUp] }
+    /// Only Catch me up has anything for NASCAR. The map goes only once the server has said it has
+    /// none and none is saved; `serverHasMap` is nil while that isn't known.
+    static func offered(for sport: Sport, savedMap: Bool, serverHasMap: Bool?) -> [Trackside] {
+        sport == .imsa && (savedMap || serverHasMap != false) ? allCases : [.catchUp]
+    }
 }
 
 struct TracksideSheet: View {

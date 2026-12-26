@@ -61,7 +61,7 @@ struct NascarDriversScreen: View {
             if selected == Self.mine {
                 MyDriversScreen(store: store)
             } else if let driver = drivers.first(where: { $0.carNumber == number }) {
-                DriverStats(row: driver, store: store)
+                DriverStats(row: driver, season: true, store: store)
             } else {
                 ContentUnavailableView("Choose a driver", systemImage: "person")
             }
@@ -138,6 +138,53 @@ private struct DriverCard: View {
             PinButton(number: driver.carNumber, store: store)
                 .padding(.top, 8)
         }
+    }
+}
+
+/// The driver's season in the series on screen, from the server or the copy it last gave.
+struct DriverSeason: View {
+    let name: String
+    let store: RaceStore
+    @Environment(\.scenePhase) private var scenePhase
+
+    private var id: String { FollowedDriver.id(for: name) }
+    private var path: String { "drivers/follow/\(store.series.rawValue)/\(id)" }
+
+    var body: some View {
+        let card = store.card(path, as: FollowedAnswer.self)
+        VStack(alignment: .leading, spacing: 8) {
+            if let answer = card.value {
+                let series = answer.drivers.first?.series.first { $0.seriesId == store.series.rawValue }
+                AgeNote(what: "Season figures", date: card.checked, failed: card.problem != nil, reason: card.problem)
+                if let series {
+                    DriverFigures(series: series)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading, 17)
+                        .padding(.trailing, 12)
+                        .padding(.vertical, 8)
+                        .panel(edge: RacePalette.line)
+                } else {
+                    NoteLine(answer.unavailable.contains(store.series.rawValue)
+                             ? "Season figures aren't available right now." : "No season figures for this driver.")
+                }
+            } else if let problem = card.problem {
+                NoteLine("Season figures not read. \(problem)")
+            } else if store.server != nil {
+                ProgressView("Loading season…").frame(maxWidth: .infinity)
+            }
+        }
+        .task(id: "\(scenePhase == .active) \(path)") {
+            if scenePhase == .active { await load() }
+        }
+    }
+
+    private func load() async {
+        guard let server = store.server, !id.isEmpty else { return }
+        let next = await RaceServer.card(path, after: store.card(path, as: FollowedAnswer.self), race: nil) { _ in
+            try await server.fetch("drivers/follow", query: [URLQueryItem(name: "ids", value: id)])
+        }
+        guard server == store.server, !Task.isCancelled else { return }
+        store.keepCard(next, path)
     }
 }
 

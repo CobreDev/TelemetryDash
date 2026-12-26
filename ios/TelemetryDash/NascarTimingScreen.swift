@@ -8,7 +8,7 @@ struct NascarTimingScreen: View {
 
     var body: some View {
         RaceBrowser(title: "Timing", store: store, path: $store.nascarTimingPath,
-                    openSettings: openSettings) { mode, select in
+                    openSettings: openSettings, pageTitle: { RaceData(path: $0)?.title }) { mode, select in
             // The tower is drawn again when the feed turns old; only the header runs each second.
             RedrawnAt(moments: [timing?.staleFrom]) {
             RaceScroll(spacing: 0, margin: 10, remember: store.scrollMemory("timing")) {
@@ -21,7 +21,6 @@ struct NascarTimingScreen: View {
                                message: "Add your server in Settings to see NASCAR.")
                 } else if let problem = timing?.problem {
                     EmptyPanel(title: "No timing", symbol: "stopwatch", message: problem)
-                    dataStrip(mode: mode, select: select)
                 } else {
                     ProgressView("Loading…").frame(maxWidth: .infinity)
                 }
@@ -37,9 +36,12 @@ struct NascarTimingScreen: View {
         }
     }
 
-    private func dataStrip(mode: RacePaneLayout.Mode, select: @escaping (String) -> Void) -> some View {
-        RaceDataStrip(open: mode == .single ? nil : store.nascarTimingPath.last, select: select)
-            .padding(.vertical, 6)
+    @ViewBuilder private func dataStrip(mode: RacePaneLayout.Mode,
+                                        select: @escaping (String) -> Void) -> some View {
+        if RaceData.offered(timing) {
+            RaceDataStrip(open: mode == .single ? nil : store.nascarTimingPath.last, select: select)
+                .padding(.vertical, 6)
+        }
     }
 
     // With nothing chosen, the second pane shows the leader.
@@ -50,7 +52,7 @@ struct NascarTimingScreen: View {
             DriverStats(row: row, position: row.position, stats: stats(row), store: store)
         } else if let row = timing?.results?.rows.first(where: { $0.carNumber == number }) {
             DriverStats(row: row, position: row.position, finished: true, stats: [
-                ("Started", row.start), ("Laps led", row.led), ("Status", row.status), ("Points", row.points)
+                ("Started", row.start), ("Laps led", row.led), ("Status", row.status), ("Race pts", row.points)
             ], store: store)
         } else {
             ContentUnavailableView("Choose a driver", systemImage: "person")
@@ -126,16 +128,15 @@ struct NascarTimingScreen: View {
             AgeNote(what: "Results", date: timing.asOf, failed: old, reason: timing.problem, marked: true)
                 .padding(.top, 8)
         }
-        dataStrip(mode: mode, select: select)
         VStack(spacing: 2) {
             nextRace
             LastWinner(store: store)
         }
         .padding(.top, 8)
-        tower(results.rows, list: "results", value: "Points", rest: "Results", stale: old) { line in
+        tower(results.rows, list: "results", value: "Race pts", rest: "Results", stale: old) { line in
             driverRow(line, position: line.row.position, stale: old, mode: mode, select: select,
-                      detail: line.row.status, value: line.row.points, caption: "pts",
-                      spoken: "\(line.row.status), \(line.row.points) points")
+                      detail: line.row.status, value: line.row.points, caption: "Race pts",
+                      spoken: "\(line.row.status), \(line.row.points) race points")
         }
     }
 
@@ -236,6 +237,8 @@ struct DriverStats: View {
     var position: Int?
     var finished = false
     var stats: [(String, String)] = []
+    /// Adds the driver's season below, on the Drivers tab.
+    var season = false
     let store: RaceStore
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -262,6 +265,7 @@ struct DriverStats: View {
                     }
                 }
             }
+            if season { DriverSeason(name: "\(row.firstName) \(row.lastName)", store: store) }
         }
     }
 
@@ -345,17 +349,17 @@ struct ChaseList: View {
     var body: some View {
         let shares = PointsBar.shares(chase.rows.map(\.points))
         RaceScroll(spacing: 8, margin: 10) {
-            ScoreHeader(label: "", title: chase.title, band: "Chase", symbol: "trophy.fill", stale: failed) {
+            ScoreHeader(label: "", title: chase.title, band: chase.final == true ? "Final" : "Chase", symbol: "trophy.fill", stale: failed) {
                 AgeNote(what: "Standings", date: checked, failed: failed)
             }
             VStack(spacing: 2) {
                 ForEach(Array(zip(chase.rows, shares)), id: \.0.rank) { row, share in
                     let name = "\(row.firstName) \(row.lastName)"
-                    let behind = row.rank == 1 ? "Leader" : row.gap
+                    let behind = row.rank == 1 ? chase.first : row.gap
                     StandingRow(position: row.rank, number: row.carNumber, name: name,
                                 detail: "\(row.earned) last race", value: row.points, caption: behind, share: share,
                                 label: "Position \(row.rank), car \(row.carNumber), \(name), \(row.points) points, "
-                                    + "\(row.rank == 1 ? "leader" : "\(row.gap) to leader"), \(row.earned) last race",
+                                    + "\(row.rank == 1 ? chase.first.lowercased() : "\(row.gap) to leader"), \(row.earned) last race",
                                 store: store)
                 }
             }
