@@ -133,6 +133,23 @@ struct TrackConditions: Codable {
         weather.flatMap { report in weatherChecked?.addingTimeInterval(-report.ageSeconds) }
     }
 
+    /// This, with whatever `other` fetched since.
+    func keeping(newer other: TrackConditions?) -> TrackConditions {
+        guard let other else { return self }
+        var next = self
+        if other.weatherChecked ?? .distantPast > weatherChecked ?? .distantPast {
+            next.weather = other.weather
+            next.weatherChecked = other.weatherChecked
+            next.weatherFailed = other.weatherFailed
+        }
+        if other.watchChecked ?? .distantPast > watchChecked ?? .distantPast {
+            next.watch = other.watch
+            next.watchChecked = other.watchChecked
+            next.watchFailed = other.watchFailed
+        }
+        return next
+    }
+
     /// An old forecast is never worded as the conditions right now.
     func weatherIsOld(at now: Date) -> Bool {
         weatherFailed || weather?.stale == true || now.timeIntervalSince(weatherAsOf ?? .distantPast) > 30 * 60

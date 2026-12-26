@@ -109,6 +109,8 @@ final class RaceStore {
     /// The weekend chosen in Schedule; until then Cars follows the next one with an entry list.
     var weekendID: String?
     private(set) var weekends: [RaceWeekend]
+    /// The calendar before guide rosters are filled in, so they can be filled in again.
+    @ObservationIgnored private var published: [RaceWeekend]
     private(set) var radioStream: URL?
     private(set) var server: RaceServer?
     /// What the last server request said, shown in Settings.
@@ -138,6 +140,12 @@ final class RaceStore {
     private(set) var reminders: Set<String> = []
     private(set) var reminderProblem: String?
     let radio = Radio()
+    // Replaced by tests, which have no server.
+    @ObservationIgnored var request: (RaceServer, _ path: String, _ persistent: Bool) async throws -> (Data, Int)
+        = { try await $0.fetch($1, download: $2) }
+    @ObservationIgnored var sendChoices: (RaceServer, AlertChoices?) async throws -> AlertsAnswer
+        = { try await $0.alerts($1) }
+    @ObservationIgnored var clock: () -> Date = { .now }
     private let bundled: (weekends: [RaceWeekend], radio: URL?)
     var schedulePath: [String] = []
     var carsPath: [CarsRoute] = []
@@ -203,6 +211,7 @@ final class RaceStore {
     private static let alertsKey = "alertsOn"
     private static let alertKindsKey = "alertKinds"
     private static let alertsUnsentKey = "alertsUnsent"
+    private static let alertsRetiredKey = "alertsRetired"
     private static let alertTopicKey = "alertTopic"
     private static let alertTopicChangedKey = "alertTopicChanged"
     private static let activityKey = "lockScreenActivity"
@@ -216,6 +225,7 @@ final class RaceStore {
         timingOverall = defaults.bool(forKey: Self.overallKey)
         self.bundled = (bundled, radioStream)
         weekends = bundled
+        published = bundled
         self.radioStream = radioStream
         favorites = Set(defaults.stringArray(forKey: Self.favoritesKey) ?? [])
         followed = defaults.stringArray(forKey: Self.followedKey) ?? []
@@ -289,7 +299,7 @@ final class RaceStore {
         carHistory = [:]
         seasonDate = nil
         seasonFailed = false
-        weekends = bundled.weekends
+        published = bundled.weekends
         radioStream = bundled.radio
         GuideAssets.savedFolder = server?.folder()
         // The last copy from this server works without a signal.
@@ -314,16 +324,19 @@ final class RaceStore {
     }
 
     /// An event with no published entry list uses the roster from its saved guide.
-    private func fillRosters() {
-        guard let folder = server?.folder() else { return }
-        for index in weekends.indices where weekends[index].entries.isEmpty {
-            weekends[index].entries = GuideDownload.entries(weekends[index].id, in: folder)
-                .sorted(by: CarEntry.listOrder)
+    func fillRosters() {
+        var filled = published
+        if let folder = server?.folder() {
+            for index in filled.indices where filled[index].entries.isEmpty {
+                filled[index].entries = GuideDownload.entries(filled[index].id, in: folder)
+                    .sorted(by: CarEntry.listOrder)
+            }
         }
+        weekends = filled
     }
 
     private func apply(_ season: Season) {
-        weekends = season.weekends
+        published = season.weekends
         fillRosters()
         radioStream = season.radioStream ?? bundled.radio
     }
@@ -333,7 +346,10 @@ final class RaceStore {
         let trimmed = address.trimmingCharacters(in: .whitespacesAndNewlines)
         defaults.set(trimmed, forKey: Self.serverKey)
         let next = RaceServer(trimmed)
-        if next != server { use(next) }
+        if next != server {
+            leaveAlerts(for: next)
+            use(next)
+        }
         guard next != nil else {
             serverStatus = trimmed.isEmpty ? nil : "That address isn't valid."
             return
@@ -358,15 +374,16 @@ final class RaceStore {
         return await task.value
     }
 
+    /// `persistent`, as by Save weekend, takes as long as the answer keeps arriving.
     @discardableResult
-    func refresh() async -> Bool {
-        await once("events") { await self.fetchSeason() }
+    func refresh(persistent: Bool = false) async -> Bool {
+        await once("events", forced: persistent) { await self.fetchSeason(persistent: persistent) }
     }
 
-    private func fetchSeason() async -> Bool {
+    private func fetchSeason(persistent: Bool) async -> Bool {
         guard let server else { return false }
         do {
-            let data = try await server.data("events")
+            let data = try await read("events", from: server, persistent: persistent)
             let season = try Season(feed: data)
             guard server == self.server else { return false }
             apply(season)
@@ -386,6 +403,12 @@ final class RaceStore {
         }
     }
 
+    private func read(_ path: String, from server: RaceServer, persistent: Bool = false) async throws -> Data {
+        let (data, status) = try await request(server, "series/\(Series.imsa.rawValue)/\(path)", persistent)
+        guard status == 200 else { throw URLError(.badServerResponse) }
+        return data
+    }
+
     /// One poll of live timing. A failure keeps the last standings on screen.
     func pollLive() async {
         _ = await once("live") { await self.fetchLive() }
@@ -393,10 +416,17 @@ final class RaceStore {
 
     private func fetchLive() async -> Bool {
         guard let server else { return false }
+        let asked = clock()
         do {
-            let data = try await server.data("live")
+            let data = try await read("live", from: server)
             guard server == self.server else { return false }
-            try showLive(data)
+            // A very late answer is no longer news; the next poll asks again.
+            guard clock().timeIntervalSince(asked) <= LiveFeed.lateAfter else {
+                missedLive()
+                return false
+            }
+            // Aged from the asking: the time on the way counts too.
+            try showLive(data, at: asked)
             return true
         } catch {
             if server == self.server { missedLive() }
@@ -408,13 +438,16 @@ final class RaceStore {
     func showLive(_ data: Data, at date: Date = .now) throws {
         var feed = try JSONDecoder().decode(LiveFeed.self, from: data)
         feed.received(at: date)
-        live = LiveFeed.following(live, with: feed, at: date)
+        let next = LiveFeed.following(live, with: feed, at: date)
+        live = next
         liveKept = false
         liveMisses = 0
         liveChecked = date
         // Only a session with cars replaces the standings kept for no signal.
         if let server, feed.live?.cars.isEmpty == false {
-            server.keep(data, at: server.folder().appending(path: "live.json"), received: date)
+            // With the flag carried over from an earlier answer, so a relaunch still knows it.
+            let kept = next.live?.flag == feed.live?.flag ? data : LiveFeed.marking(data, as: next.live)
+            server.keep(kept, at: server.folder().appending(path: "live.json"), received: date)
         }
     }
 
@@ -488,17 +521,18 @@ final class RaceStore {
 
     /// Weather and coverage. False when the server couldn't be reached.
     @discardableResult
-    func loadConditions(_ series: Series, forced: Bool = false) async -> Bool {
+    func loadConditions(_ series: Series, forced: Bool = false, persistent: Bool = false) async -> Bool {
         await once("conditions/\(series.rawValue)", forced: forced) {
-            await self.fetchConditions(series, watchAfter: forced ? 0 : 3 * 3600)
+            await self.fetchConditions(series, watchAfter: forced ? 0 : 3 * 3600, persistent: persistent)
         }
     }
 
-    private func fetchConditions(_ series: Series, watchAfter: TimeInterval) async -> Bool {
+    private func fetchConditions(_ series: Series, watchAfter: TimeInterval, persistent: Bool) async -> Bool {
         guard let server else { return false }
+        let request = request
         let (next, failure) = await RaceServer.conditions(series, after: conditions[series] ?? TrackConditions(),
                                                           watchAfter: watchAfter) {
-            try await server.fetch($0)
+            try await request(server, $0, persistent)
         }
         guard server == self.server else { return false }
         conditions[series] = next
@@ -530,9 +564,9 @@ final class RaceStore {
                                                   get: { try await server.persistentFetch($0) },
                                                   progress: { downloading = (id, $0) })
             if server == self.server {
-                nascar[series] = copy.weekend
-                nascarTiming[series] = copy.timing
-                conditions[series] = copy.conditions
+                nascar[series] = (nascar[series] ?? copy.weekend).keeping(newer: copy.weekend)
+                nascarTiming[series] = (nascarTiming[series] ?? copy.timing).keeping(newer: copy.timing)
+                conditions[series] = (conditions[series] ?? copy.conditions).keeping(newer: copy.conditions)
                 if copy.weekend.problem == nil, let schedule = copy.weekend.schedule {
                     await updateReminders(series, with: schedule)
                 }
@@ -579,6 +613,25 @@ final class RaceStore {
 
     /// A change the server hasn't taken yet, kept so it can be sent after a lost signal.
     var alertsUnsent: Bool { defaults.bool(forKey: Self.alertsUnsentKey) }
+    var alertsPending: Bool { alertsUnsent || !alertsRetired.isEmpty }
+
+    /// Addresses of servers left behind that haven't yet been told to stop alerting.
+    private var alertsRetired: [String] {
+        get { defaults.stringArray(forKey: Self.alertsRetiredKey) ?? [] }
+        set { defaults.set(newValue, forKey: Self.alertsRetiredKey) }
+    }
+
+    /// The server being left is to be turned off, which also carries an "off" it hadn't taken.
+    private func leaveAlerts(for next: RaceServer?) {
+        var retired = alertsRetired
+        let address = next?.base.absoluteString
+        // One come back to is sent the current choices instead.
+        let back = retired.contains { $0 == address }
+        if let server, alertsOn || alertsUnsent { retired.append(server.base.absoluteString) }
+        retired.removeAll { $0 == address }
+        alertsRetired = Set(retired).sorted()
+        defaults.set(alertsOn || back || (server == nil && alertsUnsent), forKey: Self.alertsUnsentKey)
+    }
 
     /// Pins and kinds matter only while alerts are on; a device with them off says nothing.
     private func alertChoicesChanged() {
@@ -596,24 +649,49 @@ final class RaceStore {
         let previous = alertSync
         let task = Task {
             await previous?.value
-            guard let server, defaults.object(forKey: Self.alertsKey) != nil else { return }
+            guard defaults.object(forKey: Self.alertsKey) != nil else { return }
             // Keeps going if the phone is locked straight after a change.
             let background = BackgroundTime()
             background.begin("alerts")
             defer { background.end() }
-            let choices = alertsOn || alertsUnsent ? alertChoices : nil
-            do {
-                let answer = try await server.alerts(choices)
-                guard server == self.server else { return }
-                if choices == alertChoices { defaults.set(false, forKey: Self.alertsUnsentKey) }
-                noteTopic(answer.topic)
-            } catch {
-                guard server == self.server, alertsOn || alertsUnsent else { return }
-                alertStatus = "Not sent to the server yet. \(RaceServer.problem(error))"
+            await sendCurrentAlerts()
+            // The current server first, so an old address that can't be reached delays nothing.
+            if await retireAlerts(), alertsOn {
+                // It may have been this server under another address.
+                defaults.set(true, forKey: Self.alertsUnsentKey)
+                await sendCurrentAlerts()
             }
         }
         alertSync = task
         await task.value
+    }
+
+    private func sendCurrentAlerts() async {
+        guard let server else { return }
+        let choices = alertsOn || alertsUnsent ? alertChoices : nil
+        do {
+            let answer = try await sendChoices(server, choices)
+            guard server == self.server else { return }
+            if choices == alertChoices { defaults.set(false, forKey: Self.alertsUnsentKey) }
+            noteTopic(answer.topic)
+        } catch {
+            guard server == self.server, alertsOn || alertsUnsent else { return }
+            alertStatus = "Not sent to the server yet. \(RaceServer.problem(error))"
+        }
+    }
+
+    /// True when any server left behind took its "off".
+    private func retireAlerts() async -> Bool {
+        var told = false
+        for address in alertsRetired {
+            guard address != server?.base.absoluteString, let old = RaceServer(address) else { continue }
+            var off = alertChoices
+            off.enabled = false
+            guard (try? await sendChoices(old, off)) != nil else { continue }
+            alertsRetired.removeAll { $0 == address }
+            told = true
+        }
+        return told
     }
 
     /// Another server has its own topic, which ntfy has to be told about.
@@ -681,8 +759,8 @@ final class RaceStore {
         // The guide's share of the bar; the venue map can be as large.
         let guideShare = 0.6
         do {
-            try await Retry.run { guard await refresh() else { throw URLError(.cannotConnectToHost) } }
-            try await Retry.run { guard await loadConditions(.imsa, forced: true) else { throw URLError(.networkConnectionLost) } }
+            try await Retry.run { guard await refresh(persistent: true) else { throw URLError(.cannotConnectToHost) } }
+            try await Retry.run { guard await loadConditions(.imsa, forced: true, persistent: true) else { throw URLError(.networkConnectionLost) } }
             await pollLive()
             if try await GuideDownload.save(
                 for: weekend.id, from: server,
@@ -765,6 +843,7 @@ final class RaceStore {
                 try? FileManager.default.removeItem(at: VenueMap.folder(in: folder).appending(path: map.id))
             }
         }
+        fillRosters()
         savedRevision += 1
     }
 
@@ -944,7 +1023,7 @@ struct RaceDashboard: View {
         // An alert change lost to a weak signal is sent again while the app is open.
         .task(id: scenePhase == .active) {
             while scenePhase == .active, !Task.isCancelled {
-                if store.alertsUnsent { await store.syncAlerts() }
+                if store.alertsPending { await store.syncAlerts() }
                 try? await Task.sleep(for: .seconds(20))
             }
         }
