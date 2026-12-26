@@ -78,11 +78,12 @@ export const weathertech: SeriesProfile = {
     dashboard: { barBg: '#050708', barFg: '#FFFFFF', barMuted: '#CBCBCB', highlight: IMSA_RED },
   },
   competitorUnit: 'car',
+  // Number plate colors sampled from the 2026 Petit Le Mans spotter guide.
   classes: [
-    { id: 'GTP', name: 'GTP', color: IMSA_RED },
-    { id: 'LMP2', name: 'LMP2', color: '#245EB8' },
-    { id: 'GTDPRO', name: 'GTD PRO', color: '#CA4E00' },
-    { id: 'GTD', name: 'GTD', color: '#008446' },
+    { id: 'GTP', name: 'GTP', color: '#231F20' },
+    { id: 'LMP2', name: 'LMP2', color: '#3853A2' },
+    { id: 'GTDPRO', name: 'GTD PRO', color: '#CD363D' },
+    { id: 'GTD', name: 'GTD', color: '#01AE43' },
   ],
   markers: [],
   stopTypes: ['driver-change'],

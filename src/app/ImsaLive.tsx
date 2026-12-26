@@ -3,6 +3,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { imsaFlag, liveState, STALE_AFTER, type LiveState } from '../data/imsa/live';
 import type { ImsaLive, ImsaLiveCar } from '../data/imsa/types';
 import { weathertech, classNameOf } from '../series/profiles';
+import { onColor } from '../tokens/tokens';
 import { api } from './api';
 import { newestOnly } from './freshness';
 import { IMSA_PINS, usePins } from './pins';
@@ -69,7 +70,7 @@ export const sectorText = (sectors: string[] | undefined) => sectors?.map((time,
 
 export const classStyle = (id: string) => {
   const color = weathertech.classes.find((c) => c.id === id)?.color;
-  return color ? ({ '--class': color } as CSSProperties) : undefined;
+  return color ? ({ '--class': color, '--on-class': onColor(color) } as CSSProperties) : undefined;
 };
 
 /** The number plate, in the class color. */
