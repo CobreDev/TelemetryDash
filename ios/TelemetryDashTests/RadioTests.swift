@@ -84,6 +84,40 @@ struct RadioTests {
         #expect(radio.isOn && links.all.count == 2)
     }
 
+    // P9: a locked phone is suspended soon after the sound stops.
+    @Test func backgroundTimeIsHeldFromTheFirstStall() {
+        links.playing()
+        #expect(!radio.holdingTime)
+        links.latest.state = .waiting
+        links.tick()
+        #expect(radio.holdingTime && radio.phase == .playing)
+        links.latest.state = .playing
+        links.tick()
+        #expect(!radio.holdingTime)
+    }
+
+    @Test func playAndReturningRetryAtOnceWhileStalled() {
+        links.playing()
+        // Sound is coming, so neither one drops it.
+        radio.resume()
+        radio.retryNow()
+        #expect(links.all.count == 1)
+        for retry in [radio.resume, radio.retryNow] {
+            links.latest.state = .waiting
+            links.tick(2)
+            let made = links.all.count
+            retry()
+            #expect(links.all.count == made + 1 && radio.phase == .connecting)
+            links.latest.state = .playing
+            links.tick()
+        }
+        links.latest.state = .lost
+        links.tick()
+        let made = links.all.count
+        radio.resume()
+        #expect(links.all.count == made + 1)
+    }
+
     @Test func nothingPlaysAfterStop() {
         links.playing()
         radio.stop()

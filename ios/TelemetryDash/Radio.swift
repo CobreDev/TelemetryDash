@@ -47,6 +47,8 @@ final class Radio {
     @ObservationIgnored private let live: Bool
     @ObservationIgnored private var observing = false
     @ObservationIgnored private let background = BackgroundTime()
+    /// Whether background time has been asked for and not given back.
+    @ObservationIgnored private(set) var holdingTime = false
 
     init(live: Bool = true, open: @escaping @MainActor (URL) -> (any RadioLink)? = { StreamLink($0) }) {
         self.live = live
@@ -96,17 +98,22 @@ final class Radio {
         if live { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
     }
 
+    /// Play: starts again after a pause, or tries at once while no sound is coming.
     func resume() {
-        guard let stream, !isOn else { return }
-        play(stream)
+        guard let stream else { return }
+        if isOn { retryNow() } else { play(stream) }
     }
 
-    /// Back on screen: don't sit out the rest of a long wait.
+    /// Back on screen, or Play pressed: don't sit out a stall or the rest of a long wait.
     func retryNow() {
-        if case .waitingToRetry = phase {
-            attempts = 1
-            connect()
+        switch phase {
+        case .waitingToRetry: break
+        case .connecting, .playing:
+            guard quiet > 0, link?.state != .playing else { return }
+        case .stopped, .paused, .headphonesRemoved, .interrupted: return
         }
+        attempts = 1
+        connect()
     }
 
     func interrupted() {
@@ -131,7 +138,7 @@ final class Radio {
                 steady += 1
                 // Only a stream that holds for a while earns short waits again.
                 if steady >= 30 { attempts = 0 }
-                background.end()
+                releaseBackgroundTime()
                 if phase != .playing {
                     phase = .playing
                     publish()
@@ -140,6 +147,8 @@ final class Radio {
             }
             steady = 0
             quiet += 1
+            // From the first silent second: a locked phone is soon suspended without it.
+            if quiet == 1 { holdBackgroundTime() }
             // A new connection gets longer than a stall, which often clears by itself.
             if state == .lost || quiet > (phase == .connecting ? 20 : 12) { lost() }
         case .waitingToRetry(let seconds):
@@ -187,7 +196,7 @@ final class Radio {
         link = nil
         attempts = 0
         phase = next
-        background.end()
+        releaseBackgroundTime()
         publish()
         if next == .stopped {
             clock?.cancel()
@@ -207,8 +216,13 @@ final class Radio {
 
     /// With the screen locked and no sound, iOS would suspend the app before the next try.
     private func holdBackgroundTime() {
-        guard live else { return }
-        background.begin("radio")
+        holdingTime = true
+        if live { background.begin("radio") }
+    }
+
+    private func releaseBackgroundTime() {
+        holdingTime = false
+        background.end()
     }
 
     // MARK: - Lock Screen, Control Center and the system's events

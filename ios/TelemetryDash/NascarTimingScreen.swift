@@ -115,9 +115,10 @@ struct NascarTimingScreen: View {
 
     @ViewBuilder private func finished(_ results: NascarResults, mode: RacePaneLayout.Mode,
                                        select: @escaping (String) -> Void) -> some View {
-        let old = timing?.problem != nil
+        let saved = timing?.cached == true
+        let old = saved || timing?.problem != nil
         ScoreHeader(label: "Last race · \(results.date)", title: results.raceName,
-                    flag: .checkered, band: old ? "Out of date" : "Final", stale: old,
+                    flag: .checkered, band: saved ? "Saved copy" : old ? "Out of date" : "Final", stale: old,
                     details: [results.venue, results.summary])
         if let timing {
             AgeNote(what: "Results", date: timing.asOf, failed: old, reason: timing.problem, marked: true)
@@ -246,7 +247,7 @@ struct DriverStats: View {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let timing = store.nascarTiming[store.series]
                 let stale = timing.map {
-                    $0.problem != nil || ($0.status?.final == false && $0.isStale(at: context.date))
+                    $0.problem != nil || $0.cached == true || ($0.status?.final == false && $0.isStale(at: context.date))
                 } ?? false
                 VStack(alignment: .leading, spacing: 14) {
                     if stale, let timing { StaleBanner(detail: Stamp.updated(timing.asOf, now: context.date)) }

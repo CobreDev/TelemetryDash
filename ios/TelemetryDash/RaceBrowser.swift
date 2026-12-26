@@ -60,6 +60,7 @@ struct RaceBrowser<Item: Hashable, Primary: View, Detail: View>: View {
                 NavigationStack(path: $path) {
                     chrome {
                         primary(.single) { path = [$0] }
+                            .onAppear { store.showsPanes = false }
                     }
                     .navigationDestination(for: Item.self) { item in
                         detail(item)
@@ -71,7 +72,11 @@ struct RaceBrowser<Item: Hashable, Primary: View, Detail: View>: View {
                 NavigationStack {
                     chrome {
                         GeometryReader { content in
-                            panes(paneLayout(in: content))
+                            let inner = paneLayout(in: content)
+                            panes(inner)
+                                .onChange(of: inner.mode != .single, initial: true) { _, paned in
+                                    store.showsPanes = paned
+                                }
                         }
                         // The navigation stack applies the keyboard inset again, so ignore it here too.
                         .ignoresSafeArea(.keyboard)
@@ -178,6 +183,12 @@ struct RaceBrowser<Item: Hashable, Primary: View, Detail: View>: View {
                 ToolbarItemGroup(placement: .primaryAction) {
                     ForEach(Trackside.offered(for: store.sport)) { screen in
                         Button(screen.title, systemImage: screen.symbol) { store.trackside = screen }
+                    }
+                }
+                // IMSA Radio's own button is on the IMSA timing tab, so NASCAR's screens carry a stop.
+                if store.sport == .nascar, store.radio.isOn {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Stop IMSA Radio", systemImage: "stop.circle.fill") { store.radio.stop() }
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {

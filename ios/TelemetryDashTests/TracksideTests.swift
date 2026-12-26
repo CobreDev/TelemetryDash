@@ -21,8 +21,45 @@ struct CatchUpTests {
         looks.leaving(look([], after: 8 * 3600), at: start.addingTimeInterval(8 * 3600 + 10))
         looks.returning(at: start.addingTimeInterval(8 * 3600 + 60))
         #expect(looks.seen?.at == start)
+        // That absence is over, so time passing afterwards doesn't turn it into a new comparison.
         looks.returning(at: start.addingTimeInterval(9 * 3600))
-        #expect(looks.seen?.at == start.addingTimeInterval(8 * 3600))
+        #expect(looks.seen?.at == start)
+    }
+
+    // A lock, then minutes of use, then Control Center.
+    @Test func comingBackFromControlCenterKeepsTheComparison() {
+        var looks = Looks()
+        looks.leaving(look([]), at: start)
+        looks.returning(at: start.addingTimeInterval(8 * 3600))
+        looks.leaving(look([], after: 8 * 3600), at: start.addingTimeInterval(8 * 3600 + 10))
+        looks.returning(at: start.addingTimeInterval(8 * 3600 + 20))
+        looks.returning(at: start.addingTimeInterval(8 * 3600 + 900))
+        #expect(looks.seen?.at == start)
+    }
+
+    @Test func startingOverDropsTheEarlierDeparture() {
+        var looks = Looks()
+        looks.leaving(look([]), at: start)
+        looks.startOver(look([], after: 3600))
+        looks.returning(at: start.addingTimeInterval(3601))
+        #expect(looks.seen?.at == start.addingTimeInterval(3600))
+        // An older kept copy still doesn't become the next one to compare with.
+        looks.leaving(look([]), at: start.addingTimeInterval(4000))
+        #expect(looks.left == nil)
+    }
+
+    @Test @MainActor func leavingSavesALookForEverySeriesWithTiming() throws {
+        let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        let store = RaceStore(defaults: defaults)
+        try store.showLive(Data(#"""
+        {"now":5000000,"live":{"event":"E","session":"Race","updatedAt":4999000,"flag":"Green",
+        "cars":[{"number":"7","classId":"GTP","classPosition":1}]}}
+        """#.utf8), at: start)
+        store.series = .cup
+        store.leftTiming(at: start)
+        store.backToTiming(at: start.addingTimeInterval(3600))
+        store.series = .imsa
+        #expect(store.looks.seen?.cars.map(\.number) == ["7"])
     }
 
     @Test func nothingOnScreenOrAnOlderKeptCopyLeavesTheLastOne() {

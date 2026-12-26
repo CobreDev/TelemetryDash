@@ -59,6 +59,10 @@ struct VenueMap: Codable, Equatable, Identifiable {
         let destination = folder(in: root).appending(path: map.id, directoryHint: .isDirectory)
         let count = Double(map.files.count)
         for (index, name) in map.files.enumerated() {
+            // Finished on an earlier try that day; a part still arriving has another name.
+            let arrived = staging.appending(path: "\(name).pdf")
+            let written = try? arrived.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+            if let written, Date.now.timeIntervalSince(written) < 24 * 3600 { continue }
             let tagFile = destination.appending(path: "\(name).tag")
             let old = map.file(name, in: root)
             let held = (try? String(contentsOf: tagFile, encoding: .utf8)).flatMap {

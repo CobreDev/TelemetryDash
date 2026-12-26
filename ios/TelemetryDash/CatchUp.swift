@@ -42,14 +42,21 @@ struct Looks: Codable, Equatable {
 
     mutating func leaving(_ now: Look?, at date: Date) {
         // With nothing on screen, or only an older copy kept for no signal, the last one stands.
-        guard let now, now.at >= left?.at ?? .distantPast else { return }
+        guard let now, now.at >= (left ?? seen)?.at ?? .distantPast else { return }
         left = now
         leftAt = date
     }
 
+    mutating func startOver(_ now: Look?) {
+        seen = now
+        (left, leftAt) = (nil, nil)
+    }
+
+    /// Each departure is weighed once, so coming back from Control Center can't use it again.
     mutating func returning(at date: Date) {
-        guard let left, let leftAt, seen == nil || date.timeIntervalSince(leftAt) >= Self.away else { return }
-        seen = left
+        guard let left, let leftAt else { return }
+        if seen == nil || date.timeIntervalSince(leftAt) >= Self.away { seen = left }
+        (self.left, self.leftAt) = (nil, nil)
     }
 }
 
@@ -226,7 +233,9 @@ struct NascarFlagHistory: Decodable {
 
 extension RaceStore {
     /// The standings on screen now, or nil when there are none worth comparing with.
-    var currentLook: Look? {
+    var currentLook: Look? { look(at: series) }
+
+    private func look(at series: Series) -> Look? {
         if series == .imsa {
             guard let session = live?.live, !session.cars.isEmpty else { return nil }
             return Look(session: "\(session.event) · \(session.session)", at: session.updated, flag: session.flag,
@@ -249,23 +258,40 @@ extension RaceStore {
 
     var pinnedNumbers: Set<String> { series == .imsa ? favorites : nascarPins[series] ?? [] }
 
-    private var looksKey: String { "looks|\(server?.base.absoluteString ?? "")|\(series.rawValue)" }
-
     var looks: Looks {
-        get {
-            _ = looksRevision
-            return defaults.data(forKey: looksKey).flatMap { try? JSONDecoder().decode(Looks.self, from: $0) } ?? Looks()
-        }
-        set {
-            if let data = try? JSONEncoder().encode(newValue) { defaults.set(data, forKey: looksKey) }
-            looksRevision += 1
+        get { looks(of: series) }
+        set { keep(newValue, of: series) }
+    }
+
+    private func looksKey(_ series: Series) -> String { "looks|\(server?.base.absoluteString ?? "")|\(series.rawValue)" }
+
+    private func looks(of series: Series) -> Looks {
+        _ = looksRevision
+        return defaults.data(forKey: looksKey(series)).flatMap { try? JSONDecoder().decode(Looks.self, from: $0) } ?? Looks()
+    }
+
+    private func keep(_ looks: Looks, of series: Series) {
+        guard looks != self.looks(of: series), let data = try? JSONEncoder().encode(looks) else { return }
+        defaults.set(data, forKey: looksKey(series))
+        looksRevision += 1
+    }
+
+    /// Called as the app is left. Every series with timing is kept, not only the one on screen.
+    func leftTiming(at date: Date = .now) {
+        for series in Series.allCases {
+            var next = looks(of: series)
+            next.leaving(look(at: series), at: date)
+            keep(next, of: series)
         }
     }
 
-    /// Called as the app is left.
-    func leftTiming(at date: Date = .now) { looks.leaving(currentLook, at: date) }
-
-    func backToTiming(at date: Date = .now) { looks.returning(at: date) }
+    func backToTiming(at date: Date = .now) {
+        for series in Series.allCases {
+            var next = looks(of: series)
+            next.returning(at: date)
+            keep(next, of: series)
+        }
+    }
 
     func enteredBackground(at date: Date = .now) {
         leftTiming(at: date)
@@ -281,6 +307,9 @@ struct CatchUpScreen: View {
     @State private var flags: [FlagLine]?
     @State private var recordedFrom: Date?
     @State private var flagProblem: String?
+    /// Times started over, so flags are read again even from the same data.
+    @State private var restarts = 0
+    @Environment(\.scenePhase) private var scenePhase
 
     private var then: Look? { store.looks.seen }
     private var now: Look? { store.currentLook }
@@ -291,8 +320,8 @@ struct CatchUpScreen: View {
                 content(at: context.date)
             }
         }
-        .task(id: "\(then?.at.timeIntervalSince1970 ?? 0) \(now?.session ?? "")") {
-            while !Task.isCancelled {
+        .task(id: "\(then?.at.timeIntervalSince1970 ?? 0) \(now?.session ?? "") \(restarts) \(scenePhase == .active)") {
+            while scenePhase == .active, !Task.isCancelled {
                 await loadFlags()
                 try? await Task.sleep(for: .seconds(30))
             }
@@ -342,8 +371,10 @@ struct CatchUpScreen: View {
     private var startOver: some View {
         Button("Start over from now", systemImage: "arrow.counterclockwise") {
             var next = store.looks
-            next.seen = now
+            next.startOver(now)
             store.looks = next
+            (flags, recordedFrom, flagProblem) = (nil, nil, nil)
+            restarts += 1
         }
         .frame(minHeight: 44)
     }

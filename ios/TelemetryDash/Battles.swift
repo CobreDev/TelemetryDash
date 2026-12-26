@@ -49,18 +49,24 @@ struct BattlesFeed {
 }
 
 extension RaceStore {
-    /// True while there is a race to watch or the answer didn't arrive, so it is asked again soon.
-    func loadBattles() async -> Bool {
-        guard let server else { return false }
+    /// Seconds to the next ask: quick while there is a race to watch or after one lost answer.
+    func loadBattles() async -> Int {
+        guard let server else { return 60 }
         let asked = Date.now
-        guard let (data, status) = try? await server.fetch("battles") else { return true }
+        guard let (data, status) = try? await request(server, "battles", false) else { return missedBattles() }
         // A server without this view has nothing to show.
         guard status == 200, let view = try? JSONDecoder().decode(BattlesView.self, from: data) else {
-            return status != 404
+            return status == 404 ? 60 : missedBattles()
         }
-        guard server == self.server else { return false }
+        guard server == self.server else { return 60 }
         battles = BattlesFeed(view: view, received: asked)
-        return view.nascar != nil || view.imsa != nil
+        battleMisses = 0
+        return view.nascar != nil || view.imsa != nil ? 10 : 60
+    }
+
+    private func missedBattles() -> Int {
+        battleMisses += 1
+        return battleMisses == 1 ? 10 : 60
     }
 }
 

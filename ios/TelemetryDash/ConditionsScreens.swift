@@ -375,6 +375,7 @@ private struct RadarSection: View {
     @State private var picture = RadarPicture()
     @State private var failed = false
     @State private var attempt = 0
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -425,8 +426,9 @@ private struct RadarSection: View {
             }
             .frame(minHeight: 44)
         }
-        .task(id: attempt) {
-            while !Task.isCancelled {
+        // Only on screen: the radio keeps a locked phone awake, and this mustn't go on with it.
+        .task(id: "\(attempt) \(scenePhase == .active)") {
+            while scenePhase == .active, !Task.isCancelled {
                 await load()
                 // Sooner while something is missing.
                 try? await Task.sleep(for: .seconds(failed || picture.missing ? 30 : 300))
@@ -529,7 +531,14 @@ private struct RadarMap: UIViewRepresentable {
 nonisolated final class RadarTiles: MKTileOverlay, @unchecked Sendable {
     static let deepest = 7
     /// Tiles held in memory only, so the next picture can be fetched before it replaces this one.
-    private nonisolated(unsafe) static let held = NSCache<NSString, NSData>()
+    nonisolated(unsafe) static let held = RadarTiles.limited(NSString.self)
+
+    /// Far more than the tiles on screen, so only old pictures are dropped.
+    static func limited<Key: AnyObject>(_: Key.Type) -> NSCache<Key, NSData> {
+        let cache = NSCache<Key, NSData>()
+        cache.totalCostLimit = 16_000_000
+        return cache
+    }
     private let base: String
     private let report: @Sendable (RadarTile, Bool) -> Void
 
@@ -588,7 +597,7 @@ nonisolated final class RadarTiles: MKTileOverlay, @unchecked Sendable {
             data = UIGraphicsImageRenderer(size: size, format: format).pngData { _ in
                 UIImage(cgImage: cut).draw(in: CGRect(origin: .zero, size: size))
             }
-            held.setObject(data as NSData, forKey: key)
+            held.setObject(data as NSData, forKey: key, cost: data.count)
         }
         return data
     }
@@ -602,7 +611,7 @@ actor RadarDownloads {
     static let shared = RadarDownloads()
 
     private let fetch: Fetch
-    private let held = NSCache<NSURL, NSData>()
+    private let held = RadarTiles.limited(NSURL.self)
     private var running: [URL: Task<Data, any Error>] = [:]
 
     init(fetch: @escaping Fetch = RadarDownloads.download) {
@@ -618,7 +627,7 @@ actor RadarDownloads {
         // A failure is forgotten, so the next ask tries again.
         defer { running[url] = nil }
         let data = try await task.value
-        held.setObject(data as NSData, forKey: url as NSURL)
+        held.setObject(data as NSData, forKey: url as NSURL, cost: data.count)
         return data
     }
 

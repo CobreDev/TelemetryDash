@@ -51,7 +51,8 @@ extension RaceSnapshot {
                           left: nil,
                           cars: results.rows.filter { pins.contains($0.carNumber) }
                               .map { Car(number: $0.carNumber, place: "P\($0.position)", gap: "") },
-                          asOf: timing.asOf, finished: true, finalOf: "Race · \(results.date)", stale: false)
+                          asOf: timing.asOf, finished: true, finalOf: "Race · \(results.date)",
+                          stale: timing.cached == true || timing.problem != nil)
             } else {
                 return nil
             }
@@ -136,14 +137,20 @@ final class Surfaces {
     func run(_ store: RaceStore) async {
         while !Task.isCancelled {
             // The screens stop asking once they're gone; the radio keeps the app awake to ask here.
-            if UIApplication.shared.applicationState == .background, store.radio.isOn, store.series == .imsa,
-               Date.now.timeIntervalSince(polled) >= 10 {
-                polled = .now
+            if UIApplication.shared.applicationState == .background, due(store, at: .now) {
                 await store.pollLive()
             }
             update(store)
             try? await Task.sleep(for: .seconds(2))
         }
+    }
+
+    /// Whether the radio's background poll is due, which it then counts as made.
+    func due(_ store: RaceStore, at now: Date) -> Bool {
+        guard store.radio.isOn, store.series == .imsa,
+              now.timeIntervalSince(polled) >= Double(store.livePollWait(at: now)) else { return false }
+        polled = now
+        return true
     }
 
     func update(_ store: RaceStore) {
