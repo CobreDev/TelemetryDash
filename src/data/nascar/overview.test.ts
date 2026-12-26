@@ -39,9 +39,9 @@ describe('finished race order', () => {
     expect(rows.slice(0, 2).map((r) => [r.position, r.carNumber, r.fullName, r.lapsDown, r.gapToLeader])).toEqual([[1, '1', 'Driver 1', 0, 0], [2, '2', 'Driver 2', 0, 1.25]]);
   });
 
-  it("before the results, doesn't drop the winner behind the field for one lap missing from the file", () => {
-    const short = { ...cars, '1': { times: laps(19), pos: 1 } };
-    expect(buildFinish(file(short), [], 20).slice(0, 2).map((r) => r.carNumber)).toEqual(['1', '2']);
+  it('before the results, never puts a car that stopped on the last lap ahead of the winner', () => {
+    const wreck = { '1': { times: laps(19), pos: 1 }, '7': { times: laps(20), pos: 1 } };
+    expect(buildFinish(file(wreck), [], 20).map((r) => r.carNumber)).toEqual(['7', '1']);
   });
 
   it('gives no gap to a car disqualified or without a time', () => {

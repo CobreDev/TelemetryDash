@@ -209,9 +209,7 @@ export function buildFinish(lapTimes: FeedLapTimes, pits: FeedPitStop[], atLap: 
     };
   });
   // Equal places (Infinity - Infinity is NaN) fall through to the next test.
-  // Before the results, a car one lap short may only be missing that lap from the file.
-  const laps = ({ entry }: (typeof rows)[number]) => (entry.lapsCompleted >= atLap - 1 ? atLap : entry.lapsCompleted);
-  rows.sort((a, b) => a.place - b.place || laps(b) - laps(a) || a.running - b.running);
+  rows.sort((a, b) => a.place - b.place || b.entry.lapsCompleted - a.entry.lapsCompleted || a.running - b.running);
 
   const gaps = rows.map(({ gap, entry }, i) => (i === 0 ? 0 : entry.out || entry.lapsDown > 0 ? null : gap));
   return rows.map(({ entry }, i) => ({

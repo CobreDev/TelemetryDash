@@ -53,7 +53,8 @@ describe('race header while a session runs', () => {
 
   it('rides out one missed refresh', () => {
     const view = {};
-    setFailing(view, Date.now() - 5_000);
+    // Asked a minute ago: one refresh timed out and the next is due.
+    setFailing(view, Date.now() - 60_000);
     const html = header(running(1));
     setFailing(view, null);
     expect(html).not.toContain('Out of date');

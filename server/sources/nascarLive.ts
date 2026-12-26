@@ -8,7 +8,7 @@ import { weekendEndsAt } from '../../src/data/nascar/weekend';
 import type { FeedLivePoints } from '../../src/data/nascar/points';
 import { config } from '../config';
 import { writeJson } from '../writeJson';
-import { BASE, FEED_SERIES, raceById, timeLimit, trackInfo, UA, type RaceBundle } from './nascarReplay';
+import { BASE, FEED_SERIES, officialResults, raceById, timeLimit, trackInfo, UA, type RaceBundle } from './nascarReplay';
 
 // Polls NASCAR's live feed and keeps the current session's laps on disk (DATA_DIR/live), so a
 // restart mid-race loses nothing. Rates stay at or below what nascar.com itself uses.
@@ -58,8 +58,9 @@ const seenStatus = new Set<number>([1]);
 
 const CHECKERED = 9;
 /** A race that has run its full distance, or was ended early: the checkered flag, then nothing more. */
-const isFinished = (s: LiveState, now = Date.now()) =>
-  isRaceState(s) && (s.lap >= s.lapsInRace || (s.flag === CHECKERED && now - s.updatedAt > IDLE_AFTER_MS));
+export const isFinished = (s: Pick<LiveState, 'runType' | 'lap' | 'lapsInRace' | 'flag' | 'updatedAt'>, now = Date.now()) =>
+  // The feed also sends the checkered code with nothing on track, so a lap must have been run.
+  isRaceState(s) && (s.lap >= s.lapsInRace || (s.lap > 0 && s.flag === CHECKERED && now - s.updatedAt > IDLE_AFTER_MS));
 
 const stateFile = () => join(config.dataDir, 'live', 'current.json');
 /** Kept apart from the session: it outlives it. */
@@ -75,6 +76,8 @@ async function clearIfFinished() {
   if (!state || !isFinished(state)) return;
   const race = await raceById(state.seriesId, state.raceId).catch(() => undefined);
   if (race && Date.now() < weekendEndsAt(race.race_date)) return;
+  // Short of its distance it may yet resume: only NASCAR's results say it won't.
+  if (state.lap < state.lapsInRace && !(race && (await officialResults(state.seriesId, race)))) return;
   console.log(`live: race ${state.raceId} finished; clearing the saved session`);
   state = null;
   pits = [];

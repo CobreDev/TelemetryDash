@@ -10,7 +10,7 @@ NASCAR is off until February, so nothing here can be checked against a live sess
 | --- | --- | --- | --- | --- |
 | 1 | Stage break | A red flag during a stage break reads "End of stage" | Red wins (`paceRankings.model.ts`); web, phone and widgets all follow | Test |
 | 2 | P11 | A finished race says Live, 0 laps to go, until NASCAR posts results | The server marks a race that has run its distance as final; web and phone read it | Server test (the phone already shows the server's final) |
-| 3 | N4 (?) | A rain-shortened race never says Final | A checkered flag followed by 10 quiet minutes is the finish | Test with a fake clock |
+| 3 | N4 (?) | A rain-shortened race never says Final | A checkered flag, at least one lap run, then 10 quiet minutes is the finish | Test with a fake clock |
 | 4 | S13 | A half-written lap file lists the runner-up as the winner | Order the finish from every classified result, including cars the lap file lacks | Test with a partial file |
 | 5 | S12 | The header keeps an old green under a fresh "Live" | Header follows the session's current flag; a view that stops refreshing is called out of date on its own | Tests |
 | 6 | N3 | On weak signal a late answer replaces a newer one and looks fresh | 10 s limit, late answers dropped, time on the way counted in the age | Tests |
@@ -24,7 +24,9 @@ until a February race.
 
 1. `npm test`, `npm run build`. The phone app is unchanged, so no iOS build.
 2. Opus review, fix, then update `BUG-HUNT.md`, `AUDIT.md`, `AUDIT-FIX-PLAN.md` and `DESIGN.md`.
-3. Owner: install on the phone and approve any push. In February, watch a practice and a race: the
+3. To watch in February: whether NASCAR raises the lap count for overtime before the leader reaches
+   the old one. If not, a race could read Final for a moment.
+4. Owner: install on the phone and approve any push. In February, watch a practice and a race: the
    header flag, a stage break, the finish.
 
 ## After stage 6 (not started, not planned in detail)

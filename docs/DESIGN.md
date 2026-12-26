@@ -170,7 +170,7 @@ contents line up with the centered page under it.
 - **TV network** logo on a white tile (public-domain logos from Wikimedia Commons; unknown
   networks fall back to text).
 - **Badge:** Live (pulsing dot; amber **Out of date** if the server hasn't reached NASCAR for 30 s,
-  the browser can't reach the server, or a view hasn't refreshed for 45 s), Final, or Upcoming.
+  the browser can't reach the server, or a timing view hasn't refreshed for 75 s), Final, or Upcoming.
   Under Live: how long since anything shown last changed.
 - **Current flag:** while the session runs, the band follows the session's flag without waiting for
   the rest of the header. A red flag replaces a stage's end flag.
@@ -836,7 +836,7 @@ pinned cars pit stops and class lead changes. The choice is kept in `DATA_DIR/al
 - **Finished races** stay on screen (Final) until Monday 00:00 ET, built from the official files,
   then the series shows Upcoming. Until the files are posted, the recorded finish shows as Final. A
   race counts as finished at its full distance, or after the checkered flag and 10 quiet minutes
-  (ended early).
+  (ended early); its saved session is kept until NASCAR posts results.
 - **Opening series** (once per load, US Eastern days): the live race's; Friday–Sunday the next
   race's; Monday–Thursday Cup. The page waits up to 1 s for the server's choice.
 - **Nothing live:** timing tabs say so and name what is live and the next race; the API answers

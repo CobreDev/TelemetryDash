@@ -10,7 +10,7 @@ import { TvLogo } from './TvLogo';
 import { UpcomingHeader } from './UpcomingHeader';
 
 /** A view failing this long is out of date; one missed refresh isn't. */
-const BEHIND_MS = 45_000;
+const BEHIND_MS = 75_000;
 
 /**
  * The session's flag, which is asked for more often than the card. The card keeps what only it

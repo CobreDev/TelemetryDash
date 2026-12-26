@@ -66,6 +66,8 @@ export function raceRoutes(api: Hono) {
         ...buildPaceRankings(data, p, config.attributionHandle, opts),
         updatedAt: isLive(b) ? b.updatedAt : null,
         final,
+        // Called on a stage's last lap, a finished race still ended under the checkered.
+        ...(final && { flag: 'checkered' }),
         // The day a final result is from.
         raceDate: b.race.race_date.slice(0, 10),
         showNextRace,

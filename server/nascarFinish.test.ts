@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { app } from './app';
 import { config } from './config';
-import { liveBundle, raceFinishedLive, startLiveCollector } from './sources/nascarLive';
+import { isFinished, liveBundle, raceFinishedLive, startLiveCollector } from './sources/nascarLive';
 
 const RACE = 990100;
 const race = { race_id: RACE, series_id: 1, race_season: 2026, race_name: 'Test 400', race_date: '2026-10-11T15:00:00', scheduled_laps: 10, track_id: 1 };
@@ -46,6 +46,13 @@ describe('a race shortened under the checkered flag', () => {
     expect(raceFinishedLive(RACE)).toBe(true);
     expect((await liveBundle('cup'))!.over).toBe(true);
     expect(await card()).toMatchObject({ final: true, session: { state: 'final' } });
+  });
+});
+
+describe('the checkered code before the start', () => {
+  it('is not a finish', () => {
+    // NASCAR's feed also sends 9 with nothing on track.
+    expect(isFinished({ runType: 3, lap: 0, lapsInRace: 10, flag: 9, updatedAt: start }, start + 11 * 60_000)).toBe(false);
   });
 });
 
