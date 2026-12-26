@@ -55,12 +55,12 @@ ssh root@tower chown -R 99:100 /mnt/user/appdata/telemetrydash
 ```
 
 `alerts.json` holds the ntfy topic and your alert choices, so the phone's ntfy subscription keeps
-working. Run only one server with a topic, or every alert arrives twice: stop the other one, or turn
-alerts off on it first. Then restart the container, open the iPhone app against this server, check
-that a guide and a venue map load, and tap **Send test alert** in Settings.
+working. Stop the container before copying, and start it afterwards. Run only one server with a
+topic, or every alert arrives twice: stop the old one. Then open the iPhone app against this
+server, check that a guide and a venue map load, and tap **Send test alert** in Settings.
 
 `/api/v1/health` answers 503, and Unraid shows the container as unhealthy, when it can't write to
-`/data`. The `chown` line above fixes that.
+`/data`. The `chown` line above fixes an ownership problem; a full disk needs space freed.
 
 To build the image yourself instead:
 

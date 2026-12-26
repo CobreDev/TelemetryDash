@@ -753,8 +753,8 @@ pinned cars pit stops and class lead changes. The choice is kept in `DATA_DIR/al
   another flag lasting 90 seconds or less, with nothing sent meanwhile, and dropped after that.
 - **Limits:** one test alert per 10 seconds and 20 a day (they use ntfy's free daily messages),
   and settings requests of 16 KB at most.
-- **A send that timed out may have arrived,** so one red is sent at most 3 times that way. Refused
-  and failed requests keep retrying.
+- **A send that timed out may have arrived,** so after 3 timeouts a red slows to one try every 5
+  minutes. Refused and failed requests keep retrying each minute.
 - **Restarts:** `DATA_DIR/alerts-sent.json` keeps the day's car alert count (150 at most) and the
   red standing, so it doesn't ring twice. A delivered red not seen standing for 10 minutes counts
   as new; one not yet delivered is kept until another session is seen or another flag stands.

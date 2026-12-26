@@ -6,10 +6,16 @@ import { config } from './config';
 /** Folders the server writes into; files copied in by hand can leave one owned by someone else. */
 const INSIDE = ['live', 'nascar', 'imsa'];
 
+/** An empty file can be made on a full disk, so the check writes something. */
+const PROBE = Buffer.alloc(16 * 1024);
+
 async function probe(dir: string) {
   const file = join(dir, `.write-check-${process.pid}-${Math.random().toString(36).slice(2)}`);
-  await writeFile(file, '');
-  await rm(file, { force: true });
+  try {
+    await writeFile(file, PROBE);
+  } finally {
+    await rm(file, { force: true });
+  }
 }
 
 /** Null when everything can be written, else what can't. */
