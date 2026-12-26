@@ -214,6 +214,7 @@ private struct QualifyingList: View {
 }
 
 struct ReminderButton: View {
+    @Environment(\.shownSeries) private var shown
     let name: String
     let on: Bool
     let toggle: () -> Void
@@ -224,6 +225,6 @@ struct ReminderButton: View {
             .labelStyle(.iconOnly)
             .frame(minWidth: 44, minHeight: 44)
             .buttonStyle(.plain)
-            .foregroundStyle(on ? RacePalette.critical : RacePalette.quiet)
+            .foregroundStyle(on ? shown.accent : RacePalette.quiet)
     }
 }

@@ -103,6 +103,7 @@ enum SeasonYear {
 
 /// One weekend on the season's timeline.
 private struct SeasonRow: View {
+    @Environment(\.shownSeries) private var shown
     let weekend: RaceWeekend
     let next: Bool
     let first: Bool
@@ -127,8 +128,8 @@ private struct SeasonRow: View {
                     VStack(spacing: 0) {
                         Rectangle().fill(first ? .clear : RacePalette.line).frame(width: 2)
                         Circle()
-                            .fill(next ? RacePalette.action : past ? RacePalette.quiet : RacePalette.background)
-                            .strokeBorder(next ? RacePalette.action : RacePalette.quiet, lineWidth: 2)
+                            .fill(next ? shown.accent : past ? RacePalette.quiet : RacePalette.background)
+                            .strokeBorder(next ? shown.accent : RacePalette.quiet, lineWidth: 2)
                             .frame(width: next ? 14 : 10, height: next ? 14 : 10)
                         Rectangle().fill(last ? .clear : RacePalette.line).frame(width: 2)
                     }
@@ -138,7 +139,7 @@ private struct SeasonRow: View {
                     if next || past {
                         Text(next ? "NEXT" : "FINAL")
                             .font(.tower(.caption, .heavy))
-                            .foregroundStyle(next ? RacePalette.critical : RacePalette.quiet)
+                            .foregroundStyle(next ? shown.accent : RacePalette.quiet)
                     }
                     Text(weekend.name)
                         .font(.tower(next ? .title3 : .headline, next ? .black : .bold))
@@ -187,6 +188,7 @@ private struct SeasonRow: View {
 }
 
 struct WeekendDetail: View {
+    @Environment(\.shownSeries) private var shown
     let weekend: RaceWeekend
     let store: RaceStore
     var label = ""
@@ -207,7 +209,7 @@ struct WeekendDetail: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
-            .tint(RacePalette.action)
+            .tint(shown.accent)
 
             SeasonAge(what: "Schedule", store: store)
             saving

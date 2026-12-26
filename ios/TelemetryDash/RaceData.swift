@@ -220,6 +220,7 @@ struct RaceDataStrip: View {
 
 /// Buttons that open a screen each, wrapping onto further lines.
 struct StripButtons: View {
+    @Environment(\.shownSeries) private var shown
     let items: [(path: String, title: String)]
     let open: String?
     let name: String
@@ -237,7 +238,7 @@ struct StripButtons: View {
                         .frame(minHeight: 44)
                         .background(RacePalette.panel, in: .rect(cornerRadius: 6))
                         .overlay(alignment: .bottom) {
-                            if chosen { Rectangle().fill(RacePalette.critical).frame(height: 3) }
+                            if chosen { Rectangle().fill(shown.accent).frame(height: 3) }
                         }
                         .clipShape(.rect(cornerRadius: 6))
                 }

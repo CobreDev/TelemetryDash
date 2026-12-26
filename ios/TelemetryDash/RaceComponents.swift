@@ -2,18 +2,16 @@ import PDFKit
 import SwiftUI
 
 enum RacePalette {
+    /// Warnings only. A screen's accent is its series color.
     static let critical = adaptive(UIColor(red: 0.68, green: 0.09, blue: 0.13, alpha: 1),
-                                   UIColor(red: 1, green: 0.52, blue: 0.54, alpha: 1))
+                                   UIColor(red: 229 / 255, green: 30 / 255, blue: 37 / 255, alpha: 1))
     static let background = adaptive(UIColor(white: 0.96, alpha: 1),
                                      UIColor(red: 0.035, green: 0.043, blue: 0.055, alpha: 1))
     static let panel = adaptive(.white, UIColor(red: 0.082, green: 0.098, blue: 0.118, alpha: 1))
     static let quiet = adaptive(UIColor(red: 0.31, green: 0.34, blue: 0.38, alpha: 1),
                                 UIColor(red: 0.70, green: 0.72, blue: 0.75, alpha: 1))
     static let line = Color(uiColor: .separator)
-    /// Fixed red behind white button text; the adaptive red is too pale for it in dark mode.
-    static let action = Color(red: 0.72, green: 0.094, blue: 0.129)
-
-    private static func adaptive(_ light: UIColor, _ dark: UIColor) -> Color {
+    static func adaptive(_ light: UIColor, _ dark: UIColor) -> Color {
         Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
     }
 }
@@ -124,6 +122,7 @@ struct RaceScroll<Content: View>: View {
 }
 
 struct ClassFilters: View {
+    @Environment(\.shownSeries) private var shown
     @Binding var raceClass: RaceClass?
 
     var body: some View {
@@ -153,7 +152,7 @@ struct ClassFilters: View {
                 .frame(minHeight: 44)
                 .overlay(alignment: .bottom) {
                     if raceClass == value {
-                        Rectangle().fill(RacePalette.critical).frame(height: 2)
+                        Rectangle().fill(shown.accent).frame(height: 2)
                     }
                 }
         }
@@ -196,6 +195,7 @@ struct FavoriteButton: View {
 }
 
 struct StarButton: View {
+    @Environment(\.shownSeries) private var shown
     let number: String
     let pinned: Bool
     let toggle: () -> Void
@@ -203,7 +203,7 @@ struct StarButton: View {
     var body: some View {
         Button(action: toggle) {
             Image(systemName: pinned ? "star.fill" : "star")
-                .foregroundStyle(pinned ? RacePalette.critical : RacePalette.quiet)
+                .foregroundStyle(pinned ? shown.accent : RacePalette.quiet)
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
@@ -466,4 +466,35 @@ private final class PagedPDFView: PDFView {
         scaleFactor = scaleFactorForSizeToFit
         autoScales = true
     }
+}
+
+extension Series {
+    /// The web dashboard's color for each series. IMSA in dark mode takes its header red,
+    /// because the web's link color there reads as pink.
+    var accent: Color {
+        let (light, dark): (Int, Int) = switch self {
+        case .imsa: (0xB31820, 0xE51E25)
+        case .cup: (0x8F6B00, 0xFFD100)
+        case .oreilly: (0x00843D, 0x007A38)
+        case .truck: (0xD2232A, 0xB81E24)
+        }
+        return RacePalette.adaptive(UIColor(hex: light), UIColor(hex: dark))
+    }
+
+    /// Text on a button filled with the accent: white can't be read on Cup's yellow.
+    var onAccent: Color {
+        self == .cup ? RacePalette.adaptive(.white, .black) : .white
+    }
+}
+
+private extension UIColor {
+    convenience init(hex: Int) {
+        self.init(red: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255,
+                  blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    }
+}
+
+extension EnvironmentValues {
+    /// The series on screen, for views that draw in its color.
+    @Entry var shownSeries = Series.imsa
 }

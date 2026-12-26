@@ -374,6 +374,7 @@ struct ChannelTags: View {
 
 /// One on-track session: a large time, the name, where to watch, and a reminder.
 struct SessionRow<Trailing: View>: View {
+    @Environment(\.shownSeries) private var shown
     /// "09:55" or "TBA".
     let time: String
     var zone = ""
@@ -436,7 +437,7 @@ struct SessionRow<Trailing: View>: View {
         .padding(.leading, 17)
         .padding(.trailing, 4)
         .padding(.vertical, 8)
-        .panel(edge: race ? RacePalette.action : RacePalette.line)
+        .panel(edge: race ? shown.accent : RacePalette.line)
     }
 }
 

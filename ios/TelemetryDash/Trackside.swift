@@ -50,6 +50,5 @@ struct TracksideSheet: View {
                 }
             }
         }
-        .tint(RacePalette.critical)
     }
 }

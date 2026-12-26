@@ -72,6 +72,7 @@ extension RaceStore {
 
 /// Above the running order: the closest fight, and the rest on a tap. Nothing with no race on.
 struct BattlesPanel: View {
+    @Environment(\.shownSeries) private var shown
     let store: RaceStore
     /// IMSA's class filter.
     var raceClass: RaceClass?
@@ -113,7 +114,7 @@ struct BattlesPanel: View {
         .padding(.leading, 17)
         .padding(.trailing, 12)
         .padding(.vertical, 8)
-        .panel(edge: RacePalette.critical)
+        .panel(edge: shown.accent)
         .padding(.vertical, 4)
     }
 

@@ -190,6 +190,7 @@ struct MyDriversRow: View {
 }
 
 struct MyDriversScreen: View {
+    @Environment(\.shownSeries) private var shown
     let store: RaceStore
     @State private var query = ""
     @Environment(\.scenePhase) private var scenePhase
@@ -253,7 +254,7 @@ struct MyDriversScreen: View {
                 Button { store.toggleFollowing(driver.id) } label: {
                     HStack(spacing: 10) {
                         Image(systemName: on ? "star.fill" : "star")
-                            .foregroundStyle(on ? RacePalette.critical : RacePalette.quiet)
+                            .foregroundStyle(on ? shown.accent : RacePalette.quiet)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(driver.name).font(.tower(.headline, .bold))
                             RowDetail(detail)
@@ -295,7 +296,7 @@ struct MyDriversScreen: View {
         Button("Stop following \(name(id))", systemImage: "star.fill") { store.toggleFollowing(id) }
             .labelStyle(.iconOnly)
             .buttonStyle(.plain)
-            .foregroundStyle(RacePalette.critical)
+            .foregroundStyle(shown.accent)
             .frame(minWidth: 44, minHeight: 44)
     }
 

@@ -1062,7 +1062,6 @@ struct RaceDashboard: View {
                 .tabItem { Label("Schedule", systemImage: "calendar") }
                 .tag(RaceStore.Tab.schedule)
         }
-        .tint(RacePalette.critical)
         // Read on each return to the app, and again each minute until it works.
         .task(id: "\(scenePhase == .active) \(store.server?.base.absoluteString ?? "")") {
             while scenePhase == .active, store.server != nil, !Task.isCancelled {
@@ -1144,7 +1143,6 @@ struct RaceDashboard: View {
                             }
                         }
                 }
-                .tint(RacePalette.critical)
             }
         }
         .sheet(isPresented: $showsSettings) {
@@ -1158,8 +1156,10 @@ struct RaceDashboard: View {
                         }
                     }
             }
-            .tint(RacePalette.critical)
         }
+        // Outside the sheets, so they take the color too.
+        .tint(store.series.accent)
+        .environment(\.shownSeries, store.series)
     }
 
     private func connect() {
@@ -1173,6 +1173,7 @@ struct RaceDashboard: View {
 }
 
 private struct SettingsScreen: View {
+    @Environment(\.shownSeries) private var shown
     @Bindable var store: RaceStore
     @Binding var address: String
     let connect: () -> Void
@@ -1195,10 +1196,11 @@ private struct SettingsScreen: View {
             Button(action: connect) {
                 Text("Connect")
                     .font(.tower(.headline, .bold))
+                    .foregroundStyle(shown.onAccent)
                     .frame(maxWidth: .infinity, minHeight: 36)
             }
             .buttonStyle(.borderedProminent)
-            .tint(RacePalette.action)
+            .tint(shown.accent)
             if let status = store.serverStatus {
                 Label(status, systemImage: status.hasPrefix("Connected") ? "checkmark.circle.fill"
                         : status == "Connecting…" ? "arrow.triangle.2.circlepath" : "exclamationmark.triangle.fill")
