@@ -21,6 +21,8 @@ nonisolated struct RaceSnapshot: Codable, Hashable, Sendable {
     var cars: [Car]
     /// When the server's data was current.
     var asOf: Date
+    /// Set when the car table is older than the flag, as under a red flag.
+    var positionsFrom: Date?
     var finished: Bool
     /// Which session and day a final result is from, "Race · Nov 8".
     var finalOf: String?
@@ -35,15 +37,18 @@ nonisolated struct RaceSnapshot: Codable, Hashable, Sendable {
     }
 
     /// The clock time the data is from, with its day once that isn't today.
-    func time(at now: Date) -> String {
-        Calendar.current.isDate(asOf, inSameDayAs: now)
-            ? asOf.formatted(date: .omitted, time: .shortened)
-            : asOf.formatted(.dateTime.month(.abbreviated).day().hour().minute())
+    func time(at now: Date) -> String { Self.clock(asOf, at: now) }
+
+    private static func clock(_ date: Date, at now: Date) -> String {
+        Calendar.current.isDate(date, inSameDayAs: now)
+            ? date.formatted(date: .omitted, time: .shortened)
+            : date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
     }
 
     /// "as of 2:14 AM", or "Last seen 2:14 AM" once it is old.
     func age(at now: Date, old: Bool) -> String {
         if finished { return ["Final", finalOf].compactMap { $0 }.joined(separator: " · ") }
+        if !old, let positionsFrom { return "positions from \(Self.clock(positionsFrom, at: now))" }
         return "\(old ? "Last seen" : "as of") \(time(at: now))"
     }
 
@@ -51,6 +56,8 @@ nonisolated struct RaceSnapshot: Codable, Hashable, Sendable {
     func differs(from other: RaceSnapshot) -> Bool {
         var same = other
         same.asOf = asOf
+        // It shifts with each answer's time in transit.
+        if (same.positionsFrom == nil) == (positionsFrom == nil) { same.positionsFrom = positionsFrom }
         return same != self || asOf.timeIntervalSince(other.asOf) >= 30
     }
 }

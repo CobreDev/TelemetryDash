@@ -18,9 +18,13 @@ extension RaceSnapshot {
                 }
             // "WeatherTech Championship - Race" is the race.
             let name = session.session.components(separatedBy: " - ").last ?? session.session
+            // The flag can be newer than a car table standing still.
+            let heard = session.isFinished ? session.updated : max(session.updated, session.heard ?? session.updated)
             self.init(series: "IMSA", event: session.event, flag: flag, flagText: flag.title,
                       left: session.isFinished ? nil : session.remaining.flatMap(Self.left),
-                      cars: cars, asOf: session.updated, finished: session.isFinished,
+                      cars: cars, asOf: heard,
+                      positionsFrom: heard.timeIntervalSince(session.updated) > 60 ? session.updated : nil,
+                      finished: session.isFinished,
                       finalOf: session.isFinished ? "\(name) · \(Self.day(session.updated))" : nil,
                       stale: store.liveKept)
         } else {

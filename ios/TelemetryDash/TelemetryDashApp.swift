@@ -424,8 +424,9 @@ final class RaceStore {
     func livePollWait(at now: Date = .now) -> Int {
         if liveMisses == 1 { return 10 }
         guard let session = live?.live, !session.cars.isEmpty, !session.isFinished else { return 60 }
-        // A session last seen before the signal dropped may well still be running.
-        let age = now.timeIntervalSince(session.updated)
+        // A session last seen before the signal dropped may well still be running. Under a red
+        // flag the table stands still while the rest of the feed moves.
+        let age = now.timeIntervalSince(max(session.updated, session.changed ?? session.updated))
         return age < (liveMisses > 0 ? 3 * 3600 : 600) ? 10 : 60
     }
 
@@ -715,6 +716,12 @@ final class RaceStore {
     /// The web's rule: old after a minute without a change. A final result doesn't get old.
     func isStale(_ session: LiveFeed.Session, at now: Date) -> Bool {
         !session.isFinished && (liveKept || staleFrom(session).map { now > $0 } == true)
+    }
+
+    /// Whether the flag is current, however long the car table has stood still.
+    func flagFresh(_ session: LiveFeed.Session, at now: Date) -> Bool {
+        !session.isFinished && !liveKept && TowerFlag(session.flag) != .none
+            && session.heard.map { now.timeIntervalSince($0) <= 60 } == true
     }
 
     /// When a session on screen turns old with no further word.

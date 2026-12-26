@@ -490,6 +490,11 @@ time or laps left, up to three pinned cars, and the clock time of the data.
 - They change only while the app is open or IMSA Radio is playing. Widgets don't fetch.
 - Data 90 seconds old reads **Last seen** with its time, and the flag turns gray. A finished race
   reads **Final** and doesn't age.
+- Under a red flag IMSA's car table can stand still while the flag and clock keep coming. The data
+  is then aged by when the flag was last heard, and reads **positions from** the table's time.
+- The IMSA header does the same: while the flag has been heard in the last minute it keeps its band,
+  as **Red flag, positions from 14:02**, with the rows marked old. After that it reads
+  **Last seen: Red flag**. The app keeps asking every 10 seconds while anything in the feed changes.
 - **Time left** is a fixed figure as of that time, not a running countdown.
 - iOS starts an activity only from the open app and ends it after 8 hours; opening the app starts
   another. Swiping it away switches it off.

@@ -72,4 +72,35 @@ struct LiveTimingTests {
         try store.showLive(answer(age: 5, flag: "Checkered"), at: start)
         #expect(store.livePollWait(at: start) == 60)
     }
+
+    /// The car table stands still under a red flag, while the server keeps hearing the flag.
+    private func frozen(table: Double, heard: Double, changed: Double) -> Data {
+        let now = 5_000_000.0
+        return Data(#"""
+        {"now":\#(now),"live":{"event":"E","session":"Race","updatedAt":\#(now - table * 1000),
+        "flagHeardAt":\#(now - heard * 1000),"feedChangedAt":\#(now - changed * 1000),
+        "flag":"Red","remaining":"01:00:00","cars":[{"number":"7","classId":"GTP"}]}}
+        """#.utf8)
+    }
+
+    @Test func aFreshRedFlagIsNotOldBecauseTheTableStandsStill() throws {
+        try store.showLive(frozen(table: 900, heard: 5, changed: 20), at: start)
+        let snapshot = try #require(RaceSnapshot(store))
+        #expect(snapshot.flag == .red && !snapshot.isOld(at: start))
+        #expect(snapshot.age(at: start, old: false).hasPrefix("positions from "))
+        #expect(store.livePollWait(at: start) == 10)
+        let session = try #require(store.live?.live)
+        // The header keeps the flag, and the table is still marked old.
+        #expect(store.flagFresh(session, at: start) && store.isStale(session, at: start))
+        #expect(!store.flagFresh(session, at: start.addingTimeInterval(56)))
+    }
+
+    @Test func aFlagNotHeardLatelyIsLastSeen() throws {
+        try store.showLive(frozen(table: 900, heard: 5, changed: 700), at: start)
+        let snapshot = try #require(RaceSnapshot(store))
+        // A widget goes old 90 seconds after the flag was last heard.
+        #expect(snapshot.isOld(at: start.addingTimeInterval(86)))
+        #expect(snapshot.age(at: start, old: true).hasPrefix("Last seen "))
+        #expect(store.livePollWait(at: start) == 60)
+    }
 }
