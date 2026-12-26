@@ -166,7 +166,7 @@ export function imsaReplayBuilder() {
           car,
           pos: c.position,
           ...(c.classPosition !== null && { classPos: c.classPosition }),
-          laps: c.laps,
+          laps: c.laps ?? 0,
           ...(c.lastLap && { time: c.lastLap }),
           ...(c.classGap && { gap: c.classGap }),
           ...(c.driver && { driver: c.driver }),

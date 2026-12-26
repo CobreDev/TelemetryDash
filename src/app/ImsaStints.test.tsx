@@ -44,6 +44,15 @@ describe('IMSA car detail', () => {
     expect(changes(2)).toContain('<dt>Driver changes seen</dt><dd>At least 2</dd>');
   });
 
+  it('says "Leads the class" only for an explicit P1', () => {
+    const second = renderToStaticMarkup(<ClassBattle car={{ ...car, classPosition: 2 }} />);
+    expect(second).not.toContain('Leads the class');
+    expect(second).toContain('Not known');
+    const behindUnknown = renderToStaticMarkup(<ClassBattle car={{ ...car, battle: { ahead: null, behind: null, behindUnknown: true } }} />);
+    expect(behindUnknown).toContain('Leads the class');
+    expect(behindUnknown).not.toContain('No car behind');
+  });
+
   it('does not say a driver in doubt was not reported', () => {
     expect(page(false)).toContain('<dt>In car</dt><dd>Not confirmed</dd>');
   });

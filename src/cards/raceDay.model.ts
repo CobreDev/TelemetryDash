@@ -251,7 +251,7 @@ export function imsaRecap(race: { name: string; updatedAt: number; board: ImsaLi
   const { board } = race;
   if (imsaFlag(board.flag) !== 'checkered') return undefined;
   const event = calendar.find((e) => e.name === race.name);
-  const laps = Math.max(0, ...board.cars.map((car) => car.laps));
+  const laps = Math.max(0, ...board.cars.map((car) => car.laps ?? 0));
   return {
     seriesId: 'weathertech',
     name: race.name,
@@ -269,7 +269,7 @@ export function imsaRecap(race: { name: string; updatedAt: number; board: ImsaLi
           label: String(car.classPosition),
           number: car.number,
           name: teamOf(entries, car.number, id) ?? car.team ?? car.vehicle ?? `Car ${car.number}`,
-          value: car.classPosition === 1 ? plural(car.laps, 'lap') : car.classGap ?? '',
+          value: car.classPosition === 1 ? car.laps === null ? '' : plural(car.laps, 'lap') : car.classGap ?? '',
         })),
       }] : [];
     }),

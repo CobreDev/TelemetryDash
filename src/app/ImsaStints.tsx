@@ -81,7 +81,7 @@ export function ClassBattle({ car }: { car: ImsaLiveCar }) {
   return <section aria-label="Class battle">
     <h2>Class battle</h2>
     <ol className="imsa-battle" style={classStyle(car.classId)}>
-      {slot('Ahead', car.battle.ahead, 'Leads the class')}
+      {slot('Ahead', car.battle.ahead, car.classPosition === 1 ? 'Leads the class' : 'Not known')}
       <li className="imsa-battle-self">
         <span className="imsa-battle-label">This car</span>
         <span className="imsa-battle-who">
@@ -90,7 +90,7 @@ export function ClassBattle({ car }: { car: ImsaLiveCar }) {
         </span>
         {car.classPosition !== null && <strong>P{car.classPosition} in {classNameOf(car.classId)}</strong>}
       </li>
-      {slot('Behind', car.battle.behind, 'No car behind')}
+      {slot('Behind', car.battle.behind, car.battle.behindUnknown ? 'Not known' : 'No car behind')}
     </ol>
   </section>;
 }

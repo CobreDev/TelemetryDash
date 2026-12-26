@@ -413,3 +413,21 @@ describe('IMSA stints across a restart', () => {
     expect(second.current()!.cars[0]!.pit!.stint).toMatchObject({ since: null, startSeen: false });
   });
 });
+
+describe('IMSA partial boards', () => {
+  const car = (PIC: number, extra = {}) => ({ A: PIC, N: `${PIC}`, C: 'GTP', PIC, F: `D${PIC}`, L: 325, ...extra });
+  const live = (...B: object[]) => toLive({ S: 'WeatherTech Championship - Race', E: 'T', B }, null, START).cars;
+
+  it('pairs only neighbouring class positions', () => {
+    const [second, fourth] = live(car(2), car(4, { GIC: '1.200' }));
+    expect(second!.battle).toMatchObject({ ahead: null, behind: null, behindUnknown: true });
+    expect(fourth!.battle).toMatchObject({ ahead: null, behind: null });
+  });
+
+  it('leaves a missing lap count unknown, with no gap worked out from it', () => {
+    const [one, two] = live(car(1), car(2, { L: undefined, GIC: '1.200' }));
+    expect(two!.laps).toBeNull();
+    expect(one!.battle!.behind!.gap).toBe('1.200s');
+    expect(live(car(1), car(2, { L: undefined }))[1]!.battle!.ahead!.gap).toBeNull();
+  });
+});

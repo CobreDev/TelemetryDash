@@ -52,7 +52,7 @@ describe('IMSA live timing', () => {
     expect(live.cars.map((c) => c.number)).toEqual(['023', '4', '9']);
     expect(live.cars[0]).toMatchObject({ classGap: 'Leader', interval: null });
     expect(live.cars[1]).toMatchObject({ classGap: '1.200', interval: null });
-    expect(live.cars[2]).toMatchObject({ driver: null, lastLap: null, laps: 0, inPit: false });
+    expect(live.cars[2]).toMatchObject({ driver: null, lastLap: null, laps: null, inPit: false });
     expect(live.flag).toBeNull();
   });
 
