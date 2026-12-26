@@ -98,6 +98,11 @@ describe('IMSA stints', () => {
     expect(after.inCar).toMatchObject({ since: START + 141 * MIN, text: '9m' });
   });
 
+  it('does not let a reset to zero erase the stops made before it was first seen', () => {
+    const info = run([[120, 7, 0, 'Ann'], [130, 0, 0, 'Ann'], [140, 0, 0, 'Ann']]);
+    expect(info.stops).toBe(7);
+  });
+
   it('ignores a stop count that only one update reports', () => {
     const info = run([[0, 0, 0, 'Ann'], [20, 9, 0, 'Ann'], [20.5, 0, 0, 'Ann'], [30, 0, 0, 'Ann']]);
     expect(info).toMatchObject({ stops: 0, missedStints: 0, driverChangesComplete: true, stint: { since: START, text: '30m' } });
@@ -366,6 +371,23 @@ describe('IMSA stints across a restart', () => {
     expect(recorded!.board.cars[0]!.pit!.history.map((s) => s.driver)).toEqual(['Ann', 'Bo']);
   });
 
+  it('shows the checked stop count on the board and in the recording, not one bad update', async () => {
+    let now = START;
+    let row = board(1, 0, 'Ann');
+    const fetcher = (async (url: string) => {
+      const body = url.includes('RaceResults') ? row : { R: 1, F: 'Green', TT: elapsed(now - START) };
+      return new Response(`cb(${JSON.stringify(body)});`, { headers: { 'last-modified': new Date(now).toUTCString() } });
+    }) as unknown as typeof fetch;
+    const collector = imsaCollector(fetcher, () => now);
+    for (const stops of [1, 1, 8]) {
+      row = board(stops, 0, 'Ann');
+      now += MIN / 2;
+      await collector.poll();
+    }
+    expect(collector.current()!.cars[0]).toMatchObject({ pitStops: 1, pit: { stops: 1 } });
+    expect((await recordedRaces())[0]!.board.cars[0]!.pitStops).toBe(1);
+  });
+
   it('restores from the earlier run when the newest file holds no complete line', async () => {
     let now = START;
     const fetcher = (async (url: string) => {
@@ -411,5 +433,23 @@ describe('IMSA stints across a restart', () => {
     const second = imsaCollector(fetcher, () => now);
     await drive(second, 30, 31, board(1, 0, 'Bo'));
     expect(second.current()!.cars[0]!.pit!.stint).toMatchObject({ since: null, startSeen: false });
+  });
+});
+
+describe('IMSA partial boards', () => {
+  const car = (PIC: number, extra = {}) => ({ A: PIC, N: `${PIC}`, C: 'GTP', PIC, F: `D${PIC}`, L: 325, ...extra });
+  const live = (...B: object[]) => toLive({ S: 'WeatherTech Championship - Race', E: 'T', B }, null, START).cars;
+
+  it('pairs only neighbouring class positions', () => {
+    const [second, fourth] = live(car(2), car(4, { GIC: '1.200' }));
+    expect(second!.battle).toMatchObject({ ahead: null, behind: null, behindUnknown: true });
+    expect(fourth!.battle).toMatchObject({ ahead: null, behind: null });
+  });
+
+  it('leaves a missing lap count unknown, with no gap worked out from it', () => {
+    const [one, two] = live(car(1), car(2, { L: undefined, GIC: '1.200' }));
+    expect(two!.laps).toBeNull();
+    expect(one!.battle!.behind!.gap).toBe('1.200s');
+    expect(live(car(1), car(2, { L: undefined }))[1]!.battle!.ahead!.gap).toBeNull();
   });
 });

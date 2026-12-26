@@ -52,7 +52,7 @@ describe('IMSA live timing', () => {
     expect(live.cars.map((c) => c.number)).toEqual(['023', '4', '9']);
     expect(live.cars[0]).toMatchObject({ classGap: 'Leader', interval: null });
     expect(live.cars[1]).toMatchObject({ classGap: '1.200', interval: null });
-    expect(live.cars[2]).toMatchObject({ driver: null, lastLap: null, laps: 0, inPit: false });
+    expect(live.cars[2]).toMatchObject({ driver: null, lastLap: null, laps: null, inPit: false });
     expect(live.flag).toBeNull();
   });
 
@@ -91,6 +91,28 @@ describe('IMSA live timing', () => {
     clock += GONE_AFTER;
     expect(await collector.poll()).toBe(60_000);
     expect(collector.current()).toBeNull();
+  });
+
+  it('ages a feed without cache headers until its answers really change, also after a restart', async () => {
+    let results = board([car(1, '023')]);
+    const fetcher = (async (url: string) =>
+      new Response(`cb(${JSON.stringify(url.includes('RaceResults') ? results : { R: 1, F: 'Green', TR: '01:00:00' })});`)) as unknown as typeof fetch;
+    let clock = START;
+    const collector = imsaCollector(fetcher, () => clock);
+    await collector.poll();
+    clock += 5 * 60_000;
+    await collector.poll();
+    expect(collector.current()).toMatchObject({ updatedAt: START, feedChangedAt: START });
+    expect(await recorded()).toHaveLength(1);
+
+    const restarted = imsaCollector(fetcher, () => clock);
+    await restarted.poll();
+    expect(restarted.current()).toMatchObject({ updatedAt: START });
+
+    results = board([car(1, '023', { L: 11 })]);
+    clock += 10_000;
+    await restarted.poll();
+    expect(restarted.current()).toMatchObject({ updatedAt: clock });
   });
 
   it('ignores support series and keeps the last WeatherTech table', async () => {

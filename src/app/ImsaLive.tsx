@@ -158,11 +158,13 @@ export function ImsaLiveBoard({ data, classFilter, onOpen }: {
 
   const classHeader = (id: string) => {
     const inClass = cars.filter((car) => car.classId === id);
-    const leader = inClass.find((car) => car.classPosition === 1) ?? inClass[0]!;
+    // Named only when the class's positions run 1, 2, 3 with no hole, as a part board's don't.
+    const placed = inClass.filter((car) => car.classPosition !== null).sort((a, b) => a.classPosition! - b.classPosition!);
+    const leader = placed.every((car, i) => car.classPosition === i + 1) ? placed[0] : undefined;
     return <tr className="imsa-class-head" style={classStyle(id)}>
       <th scope="rowgroup" colSpan={columns}>
         <span className="imsa-class-name">{classNameOf(id)}</span>
-        <span className="imsa-class-leader">Leader <b>#{leader.number}</b> {leader.driver ?? leader.team ?? leader.vehicle}</span>
+        {leader && <span className="imsa-class-leader">Leader <b>#{leader.number}</b> {leader.driver ?? leader.team ?? leader.vehicle}</span>}
       </th>
     </tr>;
   };
@@ -242,7 +244,7 @@ function Row({ car, moved, starred, sectioned, overall, showSectors, showBattle,
     {showPit && <td className="imsa-wide">{car.pit?.inCar?.text ?? '—'}</td>}
     {showSectors && <td className="imsa-wide">{sectorText(car.sectors) ?? '—'}</td>}
     <td className="imsa-wide">{car.bestLap ?? '—'}</td>
-    <td className="imsa-wide">{car.laps}</td>
+    <td className="imsa-wide">{car.laps ?? '—'}</td>
     <td className="imsa-wide">{car.pitStops ?? '—'}</td>
     <td className="imsa-wide">{(overall ? car.classPosition : car.position) ?? '—'}</td>
   </tr>;

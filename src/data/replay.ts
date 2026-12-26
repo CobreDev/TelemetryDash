@@ -4,6 +4,7 @@ import type { ImsaLive } from './imsa/types';
 // worked out from lap times (they drift), and a lap nobody recorded has no frame.
 import { lapTime } from '../format/format';
 import { isRaceSession, imsaFlag, toLive, type FeedResults, type FeedSession, finishKeeper } from './imsa/live';
+import { stintTracker } from './imsa/stints';
 import type { ImsaEntry } from './imsa/types';
 import { flagFromFeed, NO_TIME, type FeedLapTimes, type FeedPitStop, type FeedRaceResult } from './nascar/feed';
 import { parseDriverName } from './nascar/names';
@@ -136,7 +137,7 @@ export function nascarReplay(head: Head, lapTimes: FeedLapTimes, pits: FeedPitSt
 }
 
 /** One recorded update of an IMSA race. */
-export interface ReplayUpdate { at: number; results: FeedResults; session: FeedSession | null }
+export interface ReplayUpdate { at: number; boardAt?: number; results: FeedResults; session: FeedSession | null }
 
 /** A 24-hour race runs about 800 laps; this only stops a broken feed filling memory. */
 const MAX_LAPS = 2000;
@@ -150,7 +151,11 @@ export function imsaReplayBuilder() {
   const index = new Map<string, number>();
   const byLap = new Map<number, ReplayFrame>();
   let last: { lap: number; live: ImsaLive } | undefined;
+  /** Each car's last lap count, for updates that leave it out. */
+  const counted = new Map<string, number>();
   const keep = finishKeeper();
+  // For its checked stop counts: the feed's own can be wrong for a while.
+  const stints = stintTracker();
 
   function frame(lap: number, live: ImsaLive): ReplayFrame {
     return {
@@ -162,17 +167,18 @@ export function imsaReplayBuilder() {
         if (car === undefined) {
           index.set(c.number, (car = cars.push({ number: c.number, name: c.vehicle ?? `Car ${c.number}`, classId: c.classId, badge: null }) - 1));
         }
+        const stops = stints.info(c.number)?.stops ?? c.pitStops;
         return {
           car,
           pos: c.position,
           ...(c.classPosition !== null && { classPos: c.classPosition }),
-          laps: c.laps,
+          laps: counted.get(c.number) ?? 0,
           ...(c.lastLap && { time: c.lastLap }),
           ...(c.classGap && { gap: c.classGap }),
           ...(c.driver && { driver: c.driver }),
           ...(c.inPit && { pit: true as const }),
           // 0 is a real count; a car the feed gives none for is left unknown.
-          ...(c.pitStops !== null && { stops: c.pitStops }),
+          ...(stops !== null && { stops }),
         };
       }),
     };
@@ -181,10 +187,13 @@ export function imsaReplayBuilder() {
   return {
     add(update: ReplayUpdate) {
       if (!isRaceSession(update.results.S ?? '')) return;
+      stints.observe(update.results, update.session, update.boardAt ?? update.at, update.at);
       const classed = (update.results.B ?? []).filter((c) => c.N && c.C);
       if (!classed.length) return;
       const leader = classed.find((c) => c.A === 1);
-      const lap = leader?.L ?? Math.max(...classed.map((c) => c.L ?? 0));
+      // Without the leader's count the race can't be said to be shorter than it was.
+      const lap = leader?.L ?? Math.max(last?.lap ?? 0, ...classed.map((c) => c.L ?? 0));
+      for (const c of classed) if (c.L !== undefined) counted.set(c.N!, c.L);
       const live = keep(toLive(update.results, update.session, update.at));
       last = { lap, live };
       if (!byLap.has(lap) && byLap.size < MAX_LAPS) byLap.set(lap, frame(lap, live));

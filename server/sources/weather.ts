@@ -1,6 +1,6 @@
 // Open-Meteo forecasts (free for non-commercial use, credit required), fetched by the server
 // only and kept for a while, so any number of devices cost one request per track.
-import type { OpenMeteo } from '../../src/data/weather';
+import { usableForecast, type OpenMeteo } from '../../src/data/weather';
 import type { Venue } from '../../src/data/venues';
 
 const TTL = 10 * 60_000;
@@ -31,7 +31,7 @@ export function weatherSource(fetcher: typeof fetch = fetch, now = Date.now) {
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = (await res.json()) as OpenMeteo;
-      if (!data.current || !data.hourly?.time || !data.daily) throw new Error('unexpected reply');
+      if (!usableForecast(data)) throw new Error('unexpected reply');
       Object.assign(entry, { data, fetchedAt: now() });
     } catch (e) {
       console.warn(`Weather for ${venue.name}: ${(e as Error).message}`);

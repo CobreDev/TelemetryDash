@@ -47,7 +47,8 @@ export function WeatherCard({ seriesId }: { seriesId: string }) {
             {view.overnightLow && <div><dt>Overnight low</dt><dd>{view.overnightLow.text}</dd></div>}
             {view.sunset && sunsetAt < 0 && <div><dt>Sunset</dt><dd>{view.sunset.text}</dd></div>}
           </dl>
-          <div className="weather-hours" tabIndex={0} role="region" aria-label="Hourly forecast, temperature and chance of rain">
+          {!view.hourly.length && <p className="muted">No hourly forecast from here on.</p>}
+          {view.hourly.length > 0 && <div className="weather-hours" tabIndex={0} role="region" aria-label="Hourly forecast, temperature and chance of rain">
             {view.hourly.map((h, i) => (
               <Fragment key={h.at}>
                 {i === sunsetAt && <div className="weather-sunset"><span>Sunset</span><b>{view.sunset!.text}</b><i aria-hidden /></div>}
@@ -59,7 +60,7 @@ export function WeatherCard({ seriesId }: { seriesId: string }) {
                 </div>
               </Fragment>
             ))}
-          </div>
+          </div>}
           <p className="weather-links">
             Hourly: temperature and chance of rain, track time. <a href={view.radarUrl} target="_blank" rel="noreferrer">Radar (RainViewer)</a>
             {' · '}<a href={view.attribution.url} target="_blank" rel="noreferrer">{view.attribution.text}</a>

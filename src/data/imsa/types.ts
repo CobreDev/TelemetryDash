@@ -55,13 +55,19 @@ export interface ImsaLiveCar {
   /** Gap to the class leader, and to the car ahead in class. */
   classGap: string | null;
   interval: string | null;
-  laps: number;
+  /** Null when the feed gives none. */
+  laps: number | null;
   lastLap: string | null;
   bestLap: string | null;
   pitStops: number | null;
   inPit: boolean;
   /** Neighbours in class, in races only. */
-  battle?: { ahead: ImsaBattle | null; behind: ImsaBattle | null };
+  battle?: {
+    ahead: ImsaBattle | null;
+    behind: ImsaBattle | null;
+    /** There are cars further back, but the one in the next position is missing. */
+    behindUnknown?: true;
+  };
   /** Pit stops and stints; absent when the feed gives no stop count. */
   pit?: ImsaPitInfo;
   /** From Al Kamel, when turned on: team, and the sector times of `lastLap`. */

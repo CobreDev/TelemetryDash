@@ -83,11 +83,12 @@ export const value = (v: string | undefined) => (v && v.trim() && !v.startsWith(
  * while they're on the same lap; with a lap or more between them it's laps, never a time.
  */
 function gapBetween(ahead: ImsaLiveCar, behind: ImsaLiveCar, feedGap: string | null) {
-  const laps = ahead.laps - behind.laps;
+  // Unknown where either car's lap count is missing.
+  const laps = ahead.laps !== null && behind.laps !== null ? ahead.laps - behind.laps : null;
   const lapped = !!feedGap && /lap/i.test(feedGap);
   // One lap apart with a time is normal: the car ahead has crossed the line and this one hasn't.
-  if (feedGap && !lapped && laps <= 1) return /^[\d:.]+$/.test(feedGap) ? `${feedGap.replace(/^\+/, '')}${feedGap.includes(':') ? '' : 's'}` : feedGap;
-  if (laps >= 2) return `${laps} laps`;
+  if (feedGap && !lapped && (laps === null || laps <= 1)) return /^[\d:.]+$/.test(feedGap) ? `${feedGap.replace(/^\+/, '')}${feedGap.includes(':') ? '' : 's'}` : feedGap;
+  if (laps !== null && laps >= 2) return `${laps} laps`;
   return lapped ? feedGap.toLowerCase().replace(/laps\b/, feedGap.trim().startsWith('1 ') ? 'lap' : 'laps') : null;
 }
 
@@ -101,11 +102,13 @@ function withBattles(cars: ImsaLiveCar[]): ImsaLiveCar[] {
     const list = classes.get(car.classId);
     const at = list?.indexOf(car) ?? -1;
     if (!list || at < 0) return car;
-    const ahead = list[at - 1];
-    const behind = list[at + 1];
+    // A car missing from the board leaves a hole in the positions, and no neighbour across it.
+    const ahead = list[at - 1]?.classPosition === car.classPosition! - 1 ? list[at - 1] : undefined;
+    const behind = list[at + 1]?.classPosition === car.classPosition! + 1 ? list[at + 1] : undefined;
     return {
       ...car,
       battle: {
+        ...(!behind && list[at + 1] && { behindUnknown: true as const }),
         ahead: ahead ? rival(ahead, gapBetween(ahead, car, car.interval)) : null,
         behind: behind ? rival(behind, gapBetween(car, behind, behind.interval)) : null,
       },
@@ -129,7 +132,7 @@ export function toLive(results: FeedResults, session: FeedSession | null, update
         vehicle: value(car.V),
         classGap: leader ? 'Leader' : value(car.DIC),
         interval: leader ? null : value(car.GIC),
-        laps: car.L ?? 0,
+        laps: car.L ?? null,
         lastLap: value(car.LL),
         bestLap: value(car.BL),
         pitStops: car.PS ?? null,

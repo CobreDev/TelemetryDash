@@ -42,6 +42,22 @@ export interface WeatherView {
   attribution: { text: string; url: string };
 }
 
+const known = (...values: unknown[]) => values.every((v) => Number.isFinite(v));
+
+/** Whether the hour has everything its column shows. */
+const complete = (h: OpenMeteo['hourly'], i: number) =>
+  known(h.temperature_2m[i], h.weather_code[i], h.wind_speed_10m[i], h.wind_direction_10m[i]);
+
+/** A forecast with a full current reading and at least a day of hours; anything less isn't kept. */
+export function usableForecast(data: OpenMeteo) {
+  const { current: c, hourly: h, daily: d } = data ?? {};
+  if (!c || !h || !d || !data.timezone) return false;
+  const lists = [h.time, h.temperature_2m, h.precipitation_probability, h.precipitation, h.weather_code, h.wind_speed_10m, h.wind_direction_10m, d.sunrise, d.sunset];
+  return lists.every(Array.isArray)
+    && known(c.time, c.temperature_2m, c.weather_code, c.wind_speed_10m, c.wind_direction_10m, c.wind_gusts_10m, c.precipitation)
+    && h.time.filter((_, i) => complete(h, i)).length >= 24;
+}
+
 /** A shower counts as expected from this chance of rain, or this much of it, in an hour. */
 export const RAIN_CHANCE = 50;
 export const RAIN_INCHES = 0.02;
@@ -86,7 +102,8 @@ export function buildWeather(
   const clock = (at: number) => format(at, { hour: 'numeric', minute: '2-digit', timeZoneName: 'shortGeneric' });
   const hour = (at: number) => format(at, { hour: 'numeric' });
   const h = data.hourly;
-  const all: WeatherHour[] = h.time.map((time, i) => {
+  const all: WeatherHour[] = h.time.flatMap((time, i) => {
+    if (!complete(h, i)) return [];
     // Open-Meteo's rain figures cover the hour before their time, so this hour's are the next's.
     const chance = h.precipitation_probability[i + 1] ?? null;
     return {
@@ -104,13 +121,17 @@ export function buildWeather(
   // From the hour now under way.
   const ahead = all.filter((x) => x.at > now - 3600_000);
 
+  // "No rain" needs a figure for each of the 48 hours; a gap or an old forecast can't promise it.
+  const dry = h.time.map((time, i) => ({ at: time * 1000, i })).filter((x) => x.at > now - 3600_000).slice(0, 48);
+  const covered = dry.length === 48 && dry.every(({ i }) => complete(h, i) && (known(h.precipitation[i + 1]) || known(h.precipitation_probability[i + 1])));
+
   const c = data.current;
   const due = ahead.slice(0, 48).find((x) => (x.rainChance ?? 0) >= RAIN_CHANCE || x.precipitationIn >= RAIN_INCHES);
   const rain = c.precipitation > 0 ? { expectedAt: c.time * 1000, text: 'Raining now' }
     // The hour under way has already begun.
     : due && due.at <= now ? { expectedAt: now, text: 'Rain likely within the hour' }
     : due ? { expectedAt: due.at, text: `Rain likely around ${format(due.at, { weekday: 'short' })} ${due.label}` }
-      : { expectedAt: null, text: 'No rain expected in the next 48 hours' };
+      : { expectedAt: null, text: covered ? 'No rain expected in the next 48 hours' : 'Rain forecast unavailable' };
 
   const sunsets = data.daily.sunset.map((t) => t * 1000);
   const sunset = sunsets.find((at) => at > now);

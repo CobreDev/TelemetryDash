@@ -146,7 +146,7 @@ function recordingOf({ first, last, stints, keep }: Run, paths: string[]): Recor
   const live = keep(toLive(last.results, last.session, last.boardAt ?? last.at));
   if (!live.cars.length || !live.event.trim()) return undefined;
   // A recording is over, so there's no next stop to estimate.
-  const board = { ...live, cars: live.cars.map((car) => ({ ...car, pit: stints.info(car.number, true) })) };
+  const board = { ...live, cars: live.cars.map((car) => stints.withPit(car, true)) };
   const event = matchImsaEvent(board.event, first) ?? matchImsaEvent(board.event, last.at);
   const year = new Date(first).getUTCFullYear();
   const key = board.event.toLowerCase().replace(/[^a-z0-9]+/g, '-');
