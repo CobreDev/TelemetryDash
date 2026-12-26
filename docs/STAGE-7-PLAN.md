@@ -20,7 +20,8 @@ Every item was checked against the code first. Where the list was wrong, the ite
 
 - **Server `startSeen`:** the web dashboard uses it, and an older phone app requires it.
 - **Server `observedAt` and `expectedAt`:** the installed phone app requires `observedAt`, so a new
-  server without it would blank the phone's weather until reinstalled. They cost nothing.
+  server without it would blank the phone's weather until reinstalled. Nothing needs `expectedAt`; it
+  stays beside `observedAt` because both cost nothing.
 
 ## Done when
 

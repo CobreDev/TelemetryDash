@@ -48,8 +48,8 @@ or searchable by name.
 
 - Fixed (Stage 6): S12, S13, S22, P11, N3 weak-signal late answers on NASCAR web, and the red flag
   at a stage break. N4, the rain-shortened race, is fixed but unconfirmed until a February race.
-- Fixed (Stage 7): stale docs and unused data and fields. The server still sends `startSeen`,
-  `observedAt` and `expectedAt`: the web or an installed phone app needs them.
+- Fixed (Stage 7): stale docs and unused data and fields. The server still sends `startSeen`
+  and `observedAt`, which the web or an installed phone app needs, and `expectedAt`, left as it is.
 
 ## Owner decision
 

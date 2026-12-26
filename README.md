@@ -122,6 +122,7 @@ display-ready strings, so every client shows the same numbers. IMSA's are under
 | `/pit-road` · `/strategy` · `/fuel` · `/laps` · `/top-speed` | The data tabs |
 | `/cautions` | Who each caution helped and caught out, newest first |
 | `/rankings` | Restart rankings for the race |
+| `/projection` | An estimate of where each running car finishes, or why there isn't one |
 | `/upcoming` · `/schedule` · `/qualifying` · `/results` | The next race, its sessions, qualifying, the last results |
 | `/car-badges/:number.png` | Team number art (a cached copy of NASCAR's) |
 | `/preview` · `/recap` · `/weather` · `/watch` · `/standings` | Race preview and recap, track weather, where to watch, championship table (also `weathertech`) |
