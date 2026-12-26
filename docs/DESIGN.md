@@ -736,6 +736,16 @@ views as sent; the one rule worked out on the phone is head to head's clean lap 
 Compare). Each view keeps its last copy per server with its age; practice, qualifying and no
 session say so instead.
 
+**Save weekend:** its schedule and forecast requests have no total time limit, and a save never
+replaces anything the screens read more recently. A guide update that has lost its pictures, PDF or
+entry list, or holds a file that won't open, is refused and the saved copy stays. The server doesn't
+list a guide with an empty or unreadable file, and sends a revision that changes with any file.
+Rosters update as soon as a guide is saved or removed, and a running car is listed in the class the
+live feed gives.
+
+**Alert choices:** changing the server turns alerts off on the old one; if it can't be reached, the
+app keeps trying while it is open.
+
 - **Which session:** every view carries `session` (race name, practice or qualifying's name, state,
   and the figures' age). `stopped` (a race whose feed isn't moving) marks header and rows old;
   figures are dated by the feed, not by when the server answered.
@@ -783,6 +793,10 @@ pinned cars pit stops and class lead changes. The choice is kept in `DATA_DIR/al
   remembered for 2 minutes rather than retried every request. Requests give up after 15 seconds,
   and a car number with no badge is asked for again after a day.
 - **Saved copies are replaced whole:** a download that is cut off keeps the old copy.
+- **IMSA timing on the phone** is aged from when the phone asked for it, and an answer more than
+  20 seconds on the way is dropped. A chequered flag carried over from an earlier answer is kept
+  with the saved timing.
+- **No Last-Modified date:** an IMSA answer counts as new only when its contents change.
 - **Data folder:** if it can't be written to, `/api/v1/health` answers 503. The log says why if that is so at start.
 - **Finished races** stay on screen (Final) until Monday 00:00 ET, built from the official files,
   then the series shows Upcoming.
@@ -817,10 +831,11 @@ The feed is unofficial and any field can be wrong for a while. A time is only gi
 when the pit flag was seen going on or off; where the stop count, flag and name disagree, the time
 is unknown. A stint is only dropped when nothing but a since-corrected count or name said it began.
 
-- **Pit stops:** IMSA's own count, used once two updates agree. A visit to pit road that doesn't
+- **Pit stops:** every count shown is this checked one: IMSA's own, used once two updates agree. A visit to pit road that doesn't
   raise it (a drive-through, a flickering flag) isn't a stop. A lower count is believed only if it
   takes back just the latest stop and holds 3 minutes; a bigger drop is a feed fault, and stops
-  counted afterwards from the lower number add to the old total.
+  counted afterwards from the lower number add to the old total. Stops made before a car was first
+  seen are never taken back.
 - **Stop taken back:** its stint goes if only the count said it began. Otherwise it stays: with
   its times if a different driver got in, without them if not.
 - **Stint:** from pit exit to the next pit entry, within one 10-second poll. The first stint
@@ -849,6 +864,10 @@ is unknown. A stint is only dropped when nothing but a since-corrected count or 
   on the same lap; "2 laps" when the lap counts differ by two or more, or what the feed says
   when it reports laps. A one-lap difference with a time is the car ahead having crossed the
   line first. No value means the feed doesn't settle it.
+- **Part board:** a class heading names a leader only when the class's positions run unbroken from
+  P1. Battles pair only neighbouring positions, and a missing neighbour reads "Not known". A lap
+  count the feed leaves out is unknown, never 0, and no gap is worked out from it. A replay carries
+  each car's last count forward, and an update without the leader's count removes no laps.
 
 ## Track weather
 
@@ -856,7 +875,8 @@ For the track of the series' next (or current) event, from Open-Meteo (free for 
 use, credit required), fetched only by the server and kept 10 minutes. Times are the track's.
 If Open-Meteo stops answering, the last forecast stays up with its age, marked out of date after
 30 minutes, with the age counted on the device so it keeps moving when the server can't be
-reached. Events more than two days off are labelled "Not a race weekend forecast." With no race to
+reached. A forecast missing its current figures or a day of hours is refused in the same way, and
+"No rain expected" is said only when all 48 hours are covered. Events more than two days off are labelled "Not a race weekend forecast." With no race to
 forecast, it says "No track weather yet." The card leads with the temperature, then rain, overnight
 low and an hourly strip with rain-chance bars and sunset marked in it.
 
