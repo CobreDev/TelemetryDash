@@ -4,6 +4,7 @@ import { imsaFlag, liveState, STALE_AFTER, type LiveState } from '../data/imsa/l
 import type { ImsaLive, ImsaLiveCar } from '../data/imsa/types';
 import { weathertech } from '../series/profiles';
 import { api } from './api';
+import { newestOnly } from './freshness';
 import { IMSA_PINS, usePins } from './pins';
 import { load, store } from './storage';
 import { ago, clockET } from './time';
@@ -25,22 +26,19 @@ export function useImsaLive() {
 
   useEffect(() => {
     let active = true;
-    // Requests can finish out of order: only one sent after the answer on screen may replace it.
-    let sent = 0;
-    let shown = 0;
+    const ask = newestOnly();
     const refresh = () => {
-      const order = ++sent;
+      const request = ask();
       const askedAt = Date.now();
       setNow(askedAt);
       api.imsaLive().then(
         (res) => {
-          if (!active || order < shown) return;
-          shown = order;
+          if (!active || !request.take()) return;
           setFailed(false);
           setLast({ data: res.live, serverNow: res.now, askedAt });
           setNow(Date.now());
         },
-        () => { if (active && order > shown) setFailed(true); },
+        () => { if (active && request.matters()) setFailed(true); },
       );
     };
     refresh();

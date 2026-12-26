@@ -60,18 +60,17 @@ export function raceRoutes(api: Hono) {
       });
       // From the day after a finished race (ET), the Overview also shows the next race.
       const showNextRace = !!b.finished && etDateKey(Date.now()) > b.race.race_date.slice(0, 10);
+      const session = sessionLabel(b);
       // Over on the live feed counts too: official results can take a while.
-      const final = !!b.finished || (isLive(b) && b.over);
+      const final = session.state === 'final';
       return cc.json({
         ...buildPaceRankings(data, p, config.attributionHandle, opts),
         updatedAt: isLive(b) ? b.updatedAt : null,
         final,
-        // Called on a stage's last lap, a finished race still ended under the checkered.
-        ...(final && { flag: 'checkered' }),
         // The day a final result is from.
         raceDate: b.race.race_date.slice(0, 10),
         showNextRace,
-        session: sessionLabel(b),
+        session,
       });
     })(c);
   });
@@ -145,8 +144,7 @@ export function raceRoutes(api: Hono) {
         lapTimes: b.lapTimes,
         pits: b.pits,
         atLap: b.atLap,
-        // A race ended early has nothing left to estimate.
-        totalLaps: isLive(b) && b.over ? b.atLap : raceLength(b),
+        totalLaps: raceLength(b),
         order: orderOf(b),
       });
       return c.json({ ...view, session: sessionLabel(b) });
@@ -179,7 +177,7 @@ export function raceRoutes(api: Hono) {
     '/series/:id/race-control',
     withBundle((c, _profile, b) => {
       if (isLive(b) && !b.isRace) return c.json({ error: 'not a race' }, 404);
-      const finished = isLive(b) ? b.over : b.atLap >= raceLength(b);
+      const finished = b.atLap >= raceLength(b);
       const lapFlags = lapFlagsOf(b);
       // Live, the lap in progress counts too, so a caution shows the moment it's thrown.
       if (isLive(b) && !finished) lapFlags.push(flagFromFeed(b.currentFlag));

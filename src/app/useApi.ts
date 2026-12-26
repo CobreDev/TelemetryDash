@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { api, ApiError, isNoLive } from './api';
+import { ApiError, isNoLive } from './api';
 import { newestOnly, setFailing } from './freshness';
 
 /**
@@ -9,12 +9,6 @@ import { newestOnly, setFailing } from './freshness';
 export const LIVE_REFRESH_MS = 30_000;
 /** Nothing live for the series (upcoming, final, off-week): this often, without pinging away. */
 export const IDLE_REFRESH_MS = 60_000;
-
-/** The views of the running session, whose failed refreshes put the header out of date. */
-const TIMING = new Set<unknown>([
-  api.paceRankings, api.overview, api.chase, api.pitRoad, api.strategy, api.fuel, api.laps, api.topSpeed,
-  api.cautions, api.raceControl, api.penalties, api.rankings, api.projection,
-]);
 
 /** Which series has a session running right now (null when none), and when its data last changed. */
 export const LiveContext = createContext<{ liveSeriesId: string | null; liveDataAt?: number }>({ liveSeriesId: null });
@@ -26,7 +20,7 @@ export const LiveContext = createContext<{ liveSeriesId: string | null; liveData
  * that fails (the server restarting, a network blip) also keeps it, and the next one catches
  * up; only "nothing live" replaces it.
  */
-export function useSeriesApi<T>(fetcher: (seriesId: string) => Promise<T>, seriesId: string) {
+export function useSeriesApi<T>(fetcher: ((seriesId: string) => Promise<T>) & { timing?: boolean }, seriesId: string) {
   const { liveSeriesId, liveDataAt } = useContext(LiveContext);
   const isLiveSeries = liveSeriesId === seriesId;
   const refreshMs = isLiveSeries ? LIVE_REFRESH_MS : IDLE_REFRESH_MS;
@@ -56,7 +50,7 @@ export function useSeriesApi<T>(fetcher: (seriesId: string) => Promise<T>, serie
         if (!isCurrent() || !request.matters()) return;
         // "Nothing live" and "none" are answers; any other failure leaves what's on screen to age.
         const answered = isNoLive(e) || (e instanceof ApiError && e.status === 404);
-        setFailing(view, hasData.current && !answered && TIMING.has(fetcher) ? loadedAt.current : null);
+        setFailing(view, hasData.current && !answered && fetcher.timing ? loadedAt.current : null);
         if (!hasData.current || isNoLive(e)) setError(e);
       },
     );

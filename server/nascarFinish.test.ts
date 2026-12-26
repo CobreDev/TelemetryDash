@@ -45,7 +45,7 @@ describe('a race shortened under the checkered flag', () => {
     vi.setSystemTime(start + 11 * 60_000);
     expect(raceFinishedLive(RACE)).toBe(true);
     expect((await liveBundle('cup'))!.over).toBe(true);
-    expect(await card()).toMatchObject({ final: true, session: { state: 'final' } });
+    expect(await card()).toMatchObject({ final: true, session: { state: 'final' }, flag: 'checkered', progress: { lap: 6, totalLaps: 6, lapsToGo: 0 } });
   });
 });
 

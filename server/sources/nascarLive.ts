@@ -336,7 +336,8 @@ export async function liveBundle(seriesId: string): Promise<LiveBundle | null> {
     over,
     updatedAt: s.updatedAt,
     // Practice/qualifying have no lap count or stages; the race uses the schedule's.
-    race: isRace ? { ...withRaceLength(race, s.lapsInRace), actual_laps: null } : { ...race, actual_laps: null, scheduled_laps: 0, stage_1_laps: null, stage_2_laps: null, stage_3_laps: null, stage_4_laps: null },
+    // Once over, a race is as long as it ran, as with the official files.
+    race: isRace ? { ...withRaceLength(race, over ? s.lap : s.lapsInRace), actual_laps: null } : { ...race, actual_laps: null, scheduled_laps: 0, stage_1_laps: null, stage_2_laps: null, stage_3_laps: null, stage_4_laps: null },
     // The points file is the Chase authority in a race; practice has only the snapshot's flag.
     lapTimes: withChaseMarkers(
       toLapTimes(s),
@@ -350,7 +351,7 @@ export async function liveBundle(seriesId: string): Promise<LiveBundle | null> {
     track: await trackInfo(race.track_id),
     livePoints: isRace ? points : undefined,
     lapNotes: notes?.raceId === s.raceId ? notes.data : undefined,
-    lapsToGo: isRace ? s.lapsToGo : undefined,
+    lapsToGo: isRace && !over ? s.lapsToGo : undefined,
     cautions: isRace ? s.cautions : undefined,
     carInfo: Object.fromEntries(
       Object.entries(s.cars).map(([num, c]): [string, CarInfo] => [

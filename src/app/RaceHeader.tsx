@@ -47,10 +47,11 @@ export function RaceHeader({ seriesId, card, cardError, live, stale, age }: Prop
   const current = live?.seriesId === seriesId ? live : null;
   // An unfinished session the server no longer counts as running (suspended overnight) is old news.
   // The server can be current while this page isn't: a view that stopped refreshing ages on its own.
-  const behind = behindSince !== null && Date.now() - behindSince > BEHIND_MS ? Date.now() - behindSince : null;
-  const old = !card.final && !!live && (stale || !current?.active || behind !== null);
+  const lag = behindSince === null ? 0 : Date.now() - behindSince;
+  const behind = lag > BEHIND_MS;
+  const old = !card.final && !!live && (stale || !current?.active || behind);
   const known = current ? age : card.updatedAt ? Date.now() - card.updatedAt : null;
-  const dataAge = behind === null ? known : Math.max(behind, known ?? 0);
+  const dataAge = behind ? Math.max(lag, known ?? 0) : known;
   const flag = current?.active && !stale && !card.final ? sessionFlag(card.flag, current.flag) : card.flag;
   return (
     <div className="race-meta is-scoreboard">

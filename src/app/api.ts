@@ -83,6 +83,9 @@ const seriesGet =
   (seriesId: string) =>
     get<T>(`/series/${seriesId}${path}`, timeLimit());
 
+/** A view of the running session: while its refreshes fail, the header reads out of date. */
+const timingGet = <T,>(path: string) => Object.assign(seriesGet<T>(path), { timing: true });
+
 export const api = {
   imsaLive: () => get<{ live: ImsaLive | null; now: number }>('/series/weathertech/live', timeLimit()),
   imsaCarHistory: (number: string) => get<ImsaCarHistory>(`/series/weathertech/live/cars/${encodeURIComponent(number)}`),
@@ -104,8 +107,8 @@ export const api = {
   calendar: (series: string) => get<CalendarView>(`/calendar${series === 'all' ? '' : `?series=${series}`}`),
   racePreview: seriesGet<RacePreview>('/preview'),
   raceRecap: seriesGet<RaceRecap>('/recap'),
-  rankings: seriesGet<RankingsView>('/rankings'),
-  projection: seriesGet<ProjectionView & { session: { state: string } }>('/projection'),
+  rankings: timingGet<RankingsView>('/rankings'),
+  projection: timingGet<ProjectionView & { session: { state: string } }>('/projection'),
   standings: seriesGet<StandingsView>('/standings'),
   weather: seriesGet<WeatherView>('/weather'),
   live: () => get<{ live: LiveStatus | null; now: number }>('/live', timeLimit()),
@@ -115,19 +118,19 @@ export const api = {
   chaseStandings: (seriesId: string) => get<ChaseView>(`/series/${seriesId}/chase/standings`),
   /** Which series to open to (the live race; Fri-Sun the next race's series; else Cup). */
   home: () => get<{ seriesId: string; reason: 'live' | 'raced-today' | 'next-race' | 'weekday' }>('/home'),
-  paceRankings: seriesGet<PaceRankingsCard & { updatedAt: number | null; final?: boolean; raceDate?: string; showNextRace?: boolean }>('/cards/pace-rankings'),
-  overview: seriesGet<OverviewView>('/overview'),
-  chase: seriesGet<ChaseView>('/chase'),
+  paceRankings: timingGet<PaceRankingsCard & { updatedAt: number | null; final?: boolean; raceDate?: string; showNextRace?: boolean }>('/cards/pace-rankings'),
+  overview: timingGet<OverviewView>('/overview'),
+  chase: timingGet<ChaseView>('/chase'),
   qualifying: seriesGet<QualifyingView>('/qualifying'),
-  raceControl: seriesGet<RaceControlView>('/race-control'),
-  penalties: seriesGet<PenaltiesView>('/penalties'),
+  raceControl: timingGet<RaceControlView>('/race-control'),
+  penalties: timingGet<PenaltiesView>('/penalties'),
   chaseSeason: seriesGet<ChaseSeasonView>('/chase/season'),
-  pitRoad: seriesGet<PitRoadView>('/pit-road'),
-  cautions: seriesGet<CautionsView>('/cautions'),
-  strategy: seriesGet<StrategyView>('/strategy'),
-  fuel: seriesGet<FuelView>('/fuel'),
-  topSpeed: seriesGet<TopSpeedView>('/top-speed'),
-  laps: seriesGet<LapsView>('/laps'),
+  pitRoad: timingGet<PitRoadView>('/pit-road'),
+  cautions: timingGet<CautionsView>('/cautions'),
+  strategy: timingGet<StrategyView>('/strategy'),
+  fuel: timingGet<FuelView>('/fuel'),
+  topSpeed: timingGet<TopSpeedView>('/top-speed'),
+  laps: timingGet<LapsView>('/laps'),
 };
 
 /** The .ics for a series' season (or 'all'), or for one entry. */
