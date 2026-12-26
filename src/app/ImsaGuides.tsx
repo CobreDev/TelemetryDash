@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { archiveId, calendar, normalizeImsaText, trackDate } from '../data/imsa/calendar';
 import type { ImsaEntry, ImsaGuide } from '../data/imsa/types';
 import { api } from './api';
+import { classStyle } from './ImsaLive';
 
 const base = (guide: ImsaGuide) => `/api/v1/series/weathertech/guides/${guide.id}`;
 export const guideLink = (guide?: ImsaGuide) => guide?.pdf ? `${base(guide)}/guide.pdf` : guide?.sourceUrl;
@@ -56,8 +57,23 @@ export function pictureGuide(
 
 const pictureDate = (guide: ImsaGuide) => raceDate(guide) ?? guide.id.match(/\d{4}$/)?.[0] ?? '';
 
-export function CarPicture({ guide, number, caption }: { guide?: ImsaGuide; number: string; caption?: boolean }) {
+// These guide crops include a printed plate immediately next to the driver labels.
+// The Petit Le Mans plate shifts sideways in a few crops. Keep the cover clear of the labels.
+const petitPlateWidths: Record<string, number> = {
+  '64': 128, '77': 128, '93': 132,
+  '033': 138, '1': 138, '13': 138, '14': 138, '25': 138, '27': 138, '44': 138, '68': 138, '80': 138, '9': 138,
+  '21': 142, '57': 142, '34': 146,
+};
+
+export function CarPicture({ guide, number, classId, caption }: { guide?: ImsaGuide; number: string; classId?: string; caption?: boolean }) {
   if (!guide?.cars.includes(number)) return null;
+  const plateWidth = guide.id === 'road-atlanta-2026' ? (petitPlateWidths[number] ?? 134) / 739
+    : guide.id === archiveId ? 132 / 733 : undefined;
+  const plateColor = classId ? classStyle(classId) : undefined;
   const image = <img className="imsa-picture" src={`${base(guide)}/cars/${number}.jpg`} alt={`Car ${number} in the ${guide.label} spotter guide`} loading="lazy" />;
-  return caption ? <figure className="imsa-figure">{image}<figcaption className="secondary">From the {guide.label} guide</figcaption></figure> : image;
+  const artwork = plateWidth && plateColor ? <span className="imsa-picture-wrap">
+    {image}
+    <span className="imsa-picture-plate" style={{ ...plateColor, width: `${plateWidth * 100}%` }} aria-hidden="true"><b>{number}</b></span>
+  </span> : image;
+  return caption ? <figure className="imsa-figure">{artwork}<figcaption className="secondary">From the {guide.label} guide</figcaption></figure> : artwork;
 }
