@@ -443,6 +443,11 @@ enum GuideDownload {
             .map { ($0.guide.event, $0.guide.revision) }
     }
 
+    /// The automatic pictures live apart from "Save weekend", so neither touches the other's files.
+    static func artRoot(in root: URL = URL.applicationSupportDirectory) -> URL {
+        root.appending(path: "latest-art", directoryHint: .isDirectory)
+    }
+
     /// What the files in a half-finished download belong to.
     private struct Pending: Codable, Equatable {
         let id, label: String

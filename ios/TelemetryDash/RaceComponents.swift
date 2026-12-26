@@ -269,6 +269,9 @@ struct LiveryThumbnail: View {
 enum GuideAssets {
     /// The current server's saved files.
     static var savedFolder: URL?
+    /// The current server's automatic pictures; a copy the user saved comes first.
+    static var artFolder: URL?
+    private static var folders: [URL] { [savedFolder, artFolder].compactMap(\.self) }
 
     /// Full car pictures and saved entry lists, so a screen redrawn each second doesn't re-read them.
     private static let pictures: NSCache<NSString, UIImage> = limitedCache(40_000_000)
@@ -288,12 +291,13 @@ enum GuideAssets {
     }
 
     private static func savedEntries(_ guide: String) -> [CarEntry] {
-        guard let folder = savedFolder else { return [] }
-        let key = "\(folder.path)/\(guide)"
-        if let held = rosters[key] { return held }
-        let entries = GuideDownload.entries(guide, in: folder)
-        rosters[key] = entries
-        return entries
+        for folder in folders {
+            let key = "\(folder.path)/\(guide)"
+            let entries = rosters[key] ?? GuideDownload.entries(guide, in: folder)
+            rosters[key] = entries
+            if !entries.isEmpty { return entries }
+        }
+        return []
     }
 
     /// The newest finished race's guide saved from the server, whose art stands in as on the web.
@@ -319,13 +323,14 @@ enum GuideAssets {
     /// What to call a guide that stands in for the weekend's own.
     static func label(_ guide: String, archive: RaceWeekend?) -> String {
         if guide == "daytona-2026" { return archive?.name ?? "Earlier" }
-        return savedFolder.flatMap { GuideDownload.saved(guide, in: $0) }?.label
-            ?? "Earlier"
+        return folders.lazy.compactMap { GuideDownload.saved(guide, in: $0) }.first?.label ?? "Earlier"
     }
 
     private static func file(_ name: String, guide: String) -> URL? {
-        if let saved = savedFolder?.appending(path: "guides/\(guide)/\(name)"),
-           FileManager.default.fileExists(atPath: saved.path) { return saved }
+        for folder in folders {
+            let saved = folder.appending(path: "guides/\(guide)/\(name)")
+            if FileManager.default.fileExists(atPath: saved.path) { return saved }
+        }
         guard guide == "daytona-2026" else { return nil }
         let parts = name.split(separator: "/").last!.split(separator: ".")
         return Bundle.main.url(forResource: String(parts[0]), withExtension: String(parts[1]),

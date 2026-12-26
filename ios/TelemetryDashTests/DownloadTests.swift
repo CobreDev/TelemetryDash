@@ -228,6 +228,35 @@ private nonisolated final class Stub: URLProtocol, @unchecked Sendable {
         #expect(saved() == "Sebring" && fetched == ["7.jpg", "guide.pdf"])
     }
 
+    @Test @MainActor func automaticPicturesLeaveAHalfSaveAlone() async throws {
+        let server = try #require(RaceServer("guide.local"))
+        var down = "guide.pdf"
+        var fetched: [String] = []
+        func save(in root: URL, withPDF: Bool) async throws {
+            _ = try await GuideDownload.save(
+                for: "x-2027", from: server, in: root, withPDF: withPDF,
+                get: { _ in (Data(#"[{"id":"x-2027","label":"X","cars":["5"],"pdf":true}]"#.utf8), 200) },
+                download: { _, destination, _, _ in
+                    let name = destination.lastPathComponent
+                    if name == down { throw URLError(.notConnectedToInternet) }
+                    fetched.append(name)
+                    try Guide.body(name, "X").write(to: destination)
+                    return nil
+                },
+                progress: { _ in })
+        }
+
+        await #expect(throws: URLError.self) { try await save(in: folder, withPDF: true) }
+        down = ""
+        fetched = []
+        try await save(in: GuideDownload.artRoot(in: folder), withPDF: false)
+        #expect(fetched == ["5.jpg"])
+
+        fetched = []
+        try await save(in: folder, withPDF: true)
+        #expect(fetched == ["guide.pdf"])
+    }
+
     /// A guide whose pictures are real enough to decode, with a version after the picture.
     @MainActor private final class Guide {
         var listing = ""
