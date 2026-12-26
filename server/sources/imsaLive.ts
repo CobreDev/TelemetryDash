@@ -62,7 +62,9 @@ function feedFile<T>(name: string, now: () => number) {
       if (dated < newest && newest <= now() + 60_000) throw new Error(`${name}: older than the last answer`);
       if (dated) newest = dated;
       etag = res.headers.get('etag');
-      last = { data, modified: dated || Date.now() };
+      // With no date, only the answer itself says whether anything changed.
+      if (!dated && last && JSON.stringify(data) === JSON.stringify(last.data)) return { ...last, changed: false };
+      last = { data, modified: dated || now() };
       return { ...last, changed: true };
     },
   };
