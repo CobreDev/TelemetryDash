@@ -5,6 +5,7 @@ import WidgetKit
 extension RaceSnapshot {
     /// What the sport on screen shows, or nil while it has nothing to show.
     @MainActor init?(_ store: RaceStore) {
+        let server = store.server?.base.absoluteString
         if store.series == .imsa {
             guard let session = store.live?.live, !session.cars.isEmpty else { return nil }
             let flag = Flag(TowerFlag(session.flag))
@@ -20,7 +21,8 @@ extension RaceSnapshot {
             let name = session.session.components(separatedBy: " - ").last ?? session.session
             // The flag can be newer than a car table standing still.
             let heard = session.isFinished ? session.updated : max(session.updated, session.heard ?? session.updated)
-            self.init(series: "IMSA", event: session.event, flag: flag, flagText: flag.title,
+            self.init(server: server, session: "\(session.event)|\(session.session)",
+                      series: Self.name(of: .imsa), event: session.event, flag: flag, flagText: flag.title,
                       left: session.isFinished ? nil : session.remaining.flatMap(Self.left),
                       cars: cars, asOf: heard,
                       positionsFrom: heard.timeIntervalSince(session.updated) > 60 ? session.updated : nil,
@@ -30,10 +32,13 @@ extension RaceSnapshot {
         } else {
             guard let timing = store.nascarTiming[store.series] else { return nil }
             let pins = store.nascarPins[store.series] ?? []
-            let series = "NASCAR \(store.series.title)"
+            let series = Self.name(of: store.series)
             if let status = timing.status, let order = timing.order {
                 let flag = Flag(TowerFlag(status.flag))
-                self.init(series: series, event: status.header.raceName, flag: flag, flagText: status.flagTitle,
+                // Qualifying counts as practice, as the server's order does.
+                self.init(server: server,
+                          session: "\(status.header.raceName)|\(order.mode == "practice" ? "practice" : "race")",
+                          series: series, event: status.header.raceName, flag: flag, flagText: status.flagTitle,
                           left: status.final ? nil : status.figure.map { "\($0.value) laps to go" },
                           cars: order.rows.filter { pins.contains($0.carNumber) }
                               .map { Car(number: $0.carNumber, place: "P\($0.position)", gap: $0.gapToLeader) },
@@ -41,7 +46,8 @@ extension RaceSnapshot {
                           finalOf: status.final ? Self.finalLabel(status, order.mode) : nil,
                           stale: timing.cached == true || timing.problem != nil || !timing.running)
             } else if let results = timing.results {
-                self.init(series: series, event: results.raceName, flag: .checkered, flagText: "Final",
+                self.init(server: server, session: "\(results.raceName)|race",
+                          series: series, event: results.raceName, flag: .checkered, flagText: "Final",
                           left: nil,
                           cars: results.rows.filter { pins.contains($0.carNumber) }
                               .map { Car(number: $0.carNumber, place: "P\($0.position)", gap: "") },
@@ -50,6 +56,15 @@ extension RaceSnapshot {
                 return nil
             }
         }
+    }
+
+    static func name(of series: Series) -> String {
+        series == .imsa ? "IMSA" : "NASCAR \(series.title)"
+    }
+
+    /// Whether the series on screen has been read, so having nothing to show means there is nothing.
+    @MainActor static func answered(_ store: RaceStore) -> Bool {
+        store.server == nil || (store.series == .imsa ? store.live != nil : store.nascarTiming[store.series] != nil)
     }
 
     static func day(_ date: Date) -> String { date.formatted(.dateTime.month(.abbreviated).day()) }
@@ -105,9 +120,15 @@ final class Surfaces {
         state == .dismissed && started.map { now.timeIntervalSince($0) < 8 * 3600 } ?? false
     }
 
+    private let write: (RaceSnapshot?) -> Void
     private var written: RaceSnapshot?
     private var sent: (id: String, snapshot: RaceSnapshot)?
     private var polled = Date.distantPast
+
+    init(read: () -> RaceSnapshot? = AppGroup.read, write: @escaping (RaceSnapshot?) -> Void = AppGroup.write) {
+        self.write = write
+        written = read()
+    }
 
     func run(_ store: RaceStore) async {
         while !Task.isCancelled {
@@ -124,12 +145,25 @@ final class Surfaces {
 
     func update(_ store: RaceStore) {
         let snapshot = RaceSnapshot(store)
-        if let snapshot, written.map(snapshot.differs) ?? true {
-            written = snapshot
-            AppGroup.write(snapshot)
-            WidgetCenter.shared.reloadAllTimelines()
+        if let snapshot {
+            if written.map({ snapshot.replaces($0, at: .now) && snapshot.differs(from: $0) }) ?? true {
+                save(snapshot)
+            }
+        } else if let written, Self.clears(written, store) {
+            save(nil)
         }
         updateActivity(store, snapshot)
+    }
+
+    private func save(_ snapshot: RaceSnapshot?) {
+        written = snapshot
+        write(snapshot)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    private static func clears(_ held: RaceSnapshot, _ store: RaceStore) -> Bool {
+        held.isCleared(server: store.server?.base.absoluteString, series: RaceSnapshot.name(of: store.series),
+                       answered: RaceSnapshot.answered(store), at: .now)
     }
 
     // An activity can't be handed to another task, so these find it again by id.
@@ -162,16 +196,24 @@ final class Surfaces {
             for activity in running { Self.end(activity.id, nil, .immediate) }
             return
         }
-        guard let snapshot else { return }
+        guard let snapshot else {
+            for activity in running where Self.clears(activity.content.state, store) {
+                sent = nil
+                Self.end(activity.id, nil, .immediate)
+            }
+            return
+        }
         let content = ActivityContent(state: snapshot,
                                       staleDate: snapshot.finished ? nil
                                           : snapshot.asOf.addingTimeInterval(RaceSnapshot.freshFor))
         if snapshot.finished {
-            sent = nil
-            for activity in running {
+            // Only the race that finished ends its own activity.
+            for activity in running where snapshot.sameSession(as: activity.content.state) {
+                sent = nil
                 Self.end(activity.id, content, .after(.now.addingTimeInterval(3600)))
             }
         } else if let activity = running.first {
+            guard snapshot.replaces(activity.content.state, at: .now) else { return }
             guard sent?.id != activity.id || sent.map({ snapshot.differs(from: $0.snapshot) }) ?? true else { return }
             sent = (activity.id, snapshot)
             Self.update(activity.id, content)

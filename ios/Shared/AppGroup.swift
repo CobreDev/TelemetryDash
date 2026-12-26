@@ -34,8 +34,14 @@ nonisolated enum AppGroup {
             .flatMap { try? JSONDecoder().decode(RaceSnapshot.self, from: $0) }
     }
 
-    static func write(_ snapshot: RaceSnapshot) {
-        guard let file, let data = try? JSONEncoder().encode(snapshot) else { return }
+    /// Nil clears what the widgets show.
+    static func write(_ snapshot: RaceSnapshot?) {
+        guard let file else { return }
+        guard let snapshot else {
+            try? FileManager.default.removeItem(at: file)
+            return
+        }
+        guard let data = try? JSONEncoder().encode(snapshot) else { return }
         // Read by widgets while the phone is locked.
         try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }

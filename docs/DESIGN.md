@@ -487,6 +487,10 @@ Home Screen (small, medium) and Lock Screen (rectangular, inline) widgets, and a
 activity switched on in Settings. All show what the app last saved for the sport on screen: flag,
 time or laps left, up to three pinned cars, and the clock time of the data.
 
+- A visit to another sport doesn't take over a running race with old results or an empty series: the
+  widgets and the activity keep the race until the screen has a live one, it finishes, or nothing
+  has been heard of it for 3 hours. Only a race's own finish ends its activity.
+- With nothing to show (a series with no timing, or another server set), the widgets are cleared.
 - They change only while the app is open or IMSA Radio is playing. Widgets don't fetch.
 - Data 90 seconds old reads **Last seen** with its time, and the flag turns gray. A finished race
   reads **Final** and doesn't age.

@@ -42,7 +42,7 @@ Severity: **Race** (could mislead or miss something during the race), **Fix**, *
 | P4 | Fix | WeakSignal.swift, TelemetryDashApp.swift | A slow Save weekend installs older timing over newer, ringing twice | Compare timestamps before installing each part | Open |
 | P5 | Fix | WeekendFixtures.swift, Downloads.swift, server guides.ts | An update while the server's guide is unreadable replaces a good guide with an empty one | Reject empty manifests and invalid images or PDFs | Open |
 | P6 | Fix | WeekendFixtures.swift | A resumed guide download mixes two editions | Guide revision in the resume identity, or recheck by ETag | Open |
-| P7 | Fix | Surfaces.swift, Shared/RaceSnapshot.swift | Widgets and Lock Screen activity show the previous sport's or server's race | Identify by server, series and session; clear on empty | Open |
+| P7 | Fix | Surfaces.swift, Shared/RaceSnapshot.swift | Widgets and Lock Screen activity show the previous sport's or server's race | Identify by server, series and session; clear on empty | Fixed in tests; Lock Screen activity needs the phone |
 | P8 | Fix | TelemetryDashApp.swift, Alerts.swift | An unsent "alerts off" is delivered to whichever server is set next | Keep pending changes with their server | Open |
 | P9 | Fix | Radio.swift | On a locked phone, reconnect can be suspended before it starts | Background time from the first stall; Play and foreground reconnect at once (needs the phone to confirm) | Open |
 | P10 | Fix | TelemetryDashApp.swift, WeekendFixtures.swift | An IMSA final is lost after an offline relaunch | Save the merged result with its flag | Open |
