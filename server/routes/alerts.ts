@@ -28,7 +28,7 @@ export function alertRoutes(api: Hono) {
     if (!c.req.header('content-type')?.startsWith('application/json')) return c.json({ error: 'expected JSON' }, 415);
     const now = Date.now();
     tests = tests.filter((at) => now - at < 24 * 3600_000);
-    if (tests.length >= TESTS_A_DAY) return c.json({ error: "Today's test alerts are used up" }, 429);
+    if (tests.length >= TESTS_A_DAY) return c.json({ error: 'No test alerts left: 20 in 24 hours' }, 429);
     if (now - (tests.at(-1) ?? 0) < TEST_GAP) return c.json({ error: 'Wait a few seconds before another test' }, 429);
     tests.push(now);
     const sent = await send({ kind: 'green', text: 'Test alert from TelemetryDash' }, 'TelemetryDash');

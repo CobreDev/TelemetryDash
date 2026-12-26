@@ -11,7 +11,7 @@ import { serveWeb } from './web';
 if (existsSync(config.staticDir)) await serveWeb(app, config.staticDir);
 
 const unwritable = await dataDirProblem();
-if (unwritable) console.error(`${unwritable}: nothing will be saved. Check the folder's owner.`);
+if (unwritable) console.error(`${unwritable}: some or all of it won't be saved. Check the folder's owner and free space.`);
 
 void startLiveCollector();
 void startImsaCollector();

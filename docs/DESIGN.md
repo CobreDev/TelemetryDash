@@ -754,7 +754,8 @@ pinned cars pit stops and class lead changes. The choice is kept in `DATA_DIR/al
 - **Limits:** one test alert per 10 seconds and 20 a day (they use ntfy's free daily messages),
   and settings requests of 16 KB at most.
 - **A send that timed out may have arrived,** so after 3 timeouts a red slows to one try every 5
-  minutes. Refused and failed requests keep retrying each minute.
+  minutes, whatever the later failures are. Before that, refused and failed requests retry each
+  minute.
 - **Restarts:** `DATA_DIR/alerts-sent.json` keeps the day's car alert count (150 at most) and the
   red standing, so it doesn't ring twice. A delivered red not seen standing for 10 minutes counts
   as new; one not yet delivered is kept until another session is seen or another flag stands.
@@ -782,7 +783,7 @@ pinned cars pit stops and class lead changes. The choice is kept in `DATA_DIR/al
   remembered for 2 minutes rather than retried every request. Requests give up after 15 seconds,
   and a car number with no badge is asked for again after a day.
 - **Saved copies are replaced whole:** a download that is cut off keeps the old copy.
-- **Data folder:** if it can't be written to, `/api/v1/health` answers 503 and the log says why.
+- **Data folder:** if it can't be written to, `/api/v1/health` answers 503. The log says why if that is so at start.
 - **Finished races** stay on screen (Final) until Monday 00:00 ET, built from the official files,
   then the series shows Upcoming.
 - **Opening series** (once per load, US Eastern days): the live race's; Friday–Sunday the next

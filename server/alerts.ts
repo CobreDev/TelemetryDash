@@ -33,7 +33,7 @@ export const CAR_ALERT_EXPIRES = 2 * 60_000;
 export const RED_RETRY = 60_000;
 /** A delivered red last seen standing within this long is the same one, so a restart doesn't ring it again. */
 const SAME_RED = 10 * 60_000;
-/** A send that timed out may have arrived, so one red is sent this many times that way at most. */
+/** A send that timed out may have arrived, so after this many timeouts a red is tried less often. */
 const RED_TIMEOUTS = 3;
 const SLOW_RED_RETRY = 5 * 60_000;
 

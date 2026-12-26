@@ -302,7 +302,7 @@ describe('sending alerts', () => {
     expect(JSON.parse(await readFile(join(dir, 'alerts-sent.json'), 'utf8')).reds).toEqual({});
   });
 
-  it('sends a red that keeps timing out three times at most, also over a restart', async () => {
+  it('slows a red that keeps timing out, also over a restart', async () => {
     const { feed, fetcher } = unreliable();
     await saveAlertSettings({ enabled: true });
     feed.failure = 'timeout';
