@@ -275,7 +275,8 @@ struct CalendarScreen: View {
 
     private func row(_ event: SeasonCalendar.Event, next: Bool) -> some View {
         let which = series == "all" ? SeasonCalendar.title(event.seriesId) : nil
-        let state = event.done ? "No results saved" : next ? "Next" : nil
+        // NASCAR keeps a finished race's recap and replay; only IMSA has nothing to open.
+        let state = event.done ? (event.seriesId == "weathertech" ? "No results saved" : "Final") : next ? "Next" : nil
         let watch = event.tv ?? "Not announced"
         let spoken = [state, which, event.name, event.track, event.days, event.time, "TV: \(watch)"]
             .compactMap { $0 }.joined(separator: ", ")
