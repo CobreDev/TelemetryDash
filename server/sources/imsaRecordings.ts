@@ -3,11 +3,11 @@ import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createGunzip } from 'node:zlib';
 import { matchImsaEvent } from '../../src/data/imsa/calendar';
-import { finishKeeper, isRaceSession, isWeatherTechSession, toLive, type FeedResults, type FeedSession } from '../../src/data/imsa/live';
+import { finishKeeper, flagAndClock, isRaceSession, isWeatherTechSession, toLive, type FeedResults, type FeedSession } from '../../src/data/imsa/live';
 import { stintTracker, type StintTracker } from '../../src/data/imsa/stints';
 import { SAME_SESSION, type ImsaLive, ImsaRecordedRace } from '../../src/data/imsa/types';
 import { config } from '../config';
-import { flagTracker, type FlagTracker } from './imsaFlags';
+import { flagTracker } from './imsaFlags';
 
 type Recording = ImsaRecordedRace & {
   board: ImsaLive;
@@ -73,7 +73,24 @@ export const observeFrame = (stints: StintTracker, frame: Frame) =>
 
 /** Takes each update into a session's finish, if it has one. */
 export const keepFinish = (keep: ReturnType<typeof finishKeeper>, frame: Frame) =>
-  keep(toLive(frame.results, frame.session, frame.at));
+  keep(flagAndClock(frame.results, frame.session));
+
+/** What a session builds up update by update, in the order they arrived. */
+export function sessionTrackers() {
+  const stints = stintTracker();
+  const flags = flagTracker();
+  const keep = finishKeeper();
+  return {
+    stints,
+    flags,
+    keep,
+    observe(frame: Frame) {
+      observeFrame(stints, frame);
+      flags.observe(frame.results, frame.session, frame.at, undefined, frame.heardAt);
+      keepFinish(keep, frame);
+    },
+  };
+}
 
 /** Every recorded update of one session, oldest first: how stints survive a restart. */
 export async function replaySession(name: string, onFrame: (frame: Frame) => void) {
@@ -84,34 +101,28 @@ export async function replaySession(name: string, onFrame: (frame: Frame) => voi
  * The session most recently written: its last update, stints, flags and newest flag file's date, from
  * one read of its files. The last frame may have no flag file, and older recordings no `flagDated`.
  */
-export async function latestSession(): Promise<{ name: string; frame: Frame; stints: StintTracker; flags: FlagTracker; keep: ReturnType<typeof finishKeeper>; flagDated: number } | undefined> {
+export async function latestSession(): Promise<{ name: string; frame: Frame; trackers: ReturnType<typeof sessionTrackers>; flagDated: number } | undefined> {
   const sessions = await recordingFiles(join(config.dataDir, 'imsa'));
   const files = await Promise.all([...sessions].flatMap(([name, paths]) => paths.map(async (path) =>
     ({ name, path, written: (await stat(path).catch(() => undefined))?.mtimeMs ?? 0 }))));
   // A restart can leave a session's only file without one complete line.
   for (const name of new Set(files.sort((a, b) => b.written - a.written).map((file) => file.name))) {
     let last: Frame | undefined;
-    let stints = stintTracker();
-    let flags = flagTracker();
-    let keep = finishKeeper();
+    let trackers = sessionTrackers();
     let flagDated = 0;
     for (const path of sessions.get(name)!) {
       await readFrames(path, (frame) => {
         // A later year can reuse the name.
         if (last && frame.at - last.at > SAME_SESSION) {
-          stints = stintTracker();
-          flags = flagTracker();
-          keep = finishKeeper();
+          trackers = sessionTrackers();
           flagDated = 0;
         }
-        observeFrame(stints, frame);
-        flags.observe(frame.results, frame.session, frame.at, undefined, frame.heardAt);
+        trackers.observe(frame);
         flagDated = Math.max(flagDated, frame.flagDated ?? frame.sessionAt ?? 0);
-        keepFinish(keep, frame);
         last = frame;
       });
     }
-    if (last) return { name, frame: last, stints, flags, keep, flagDated };
+    if (last) return { name, frame: last, trackers, flagDated };
   }
   return undefined;
 }

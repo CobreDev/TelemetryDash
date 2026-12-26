@@ -25,7 +25,7 @@ extension RaceSnapshot {
                       series: Self.name(of: .imsa), event: session.event, flag: flag, flagText: flag.title,
                       left: session.isFinished ? nil : session.remaining.flatMap(Self.left),
                       cars: cars, asOf: heard,
-                      positionsFrom: heard.timeIntervalSince(session.updated) > 60 ? session.updated : nil,
+                      positionsFrom: heard.timeIntervalSince(session.updated) > RaceStore.flagFreshFor ? session.updated : nil,
                       finished: session.isFinished,
                       finalOf: session.isFinished ? "\(name) · \(Self.day(session.updated))" : nil,
                       stale: store.liveKept)
@@ -166,8 +166,7 @@ final class Surfaces {
 
     private static func clears(_ held: RaceSnapshot, _ store: RaceStore) -> Bool {
         held.isCleared(server: store.server?.base.absoluteString, series: RaceSnapshot.name(of: store.series),
-                       answered: RaceSnapshot.answered(store),
-                       emptyOnce: store.series == .imsa && store.liveEmpty == 1, at: .now)
+                       answered: RaceSnapshot.answered(store), at: .now)
     }
 
     // An activity can't be handed to another task, so these find it again by id.

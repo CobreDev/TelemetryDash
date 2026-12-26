@@ -3,13 +3,11 @@
 import { appendFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { ACTIVE_FOR, finishKeeper, GONE_AFTER, imsaFlag, isWeatherTechSession, STALE_AFTER, toLive, type FeedResults, type FeedSession } from '../../src/data/imsa/live';
-import { stintTracker } from '../../src/data/imsa/stints';
+import { ACTIVE_FOR, GONE_AFTER, imsaFlag, isWeatherTechSession, STALE_AFTER, toLive, type FeedResults, type FeedSession } from '../../src/data/imsa/live';
 import { SAME_SESSION, type ImsaLive } from '../../src/data/imsa/types';
 import { config } from '../config';
 import { alkamel } from './alkamel';
-import { flagTracker } from './imsaFlags';
-import { keepFinish, latestSession, observeFrame, recordingName, replaySession } from './imsaRecordings';
+import { latestSession, recordingName, replaySession, sessionTrackers } from './imsaRecordings';
 
 const ACTIVE_POLL = 10_000;
 const IDLE_POLL = 60_000;
@@ -81,14 +79,12 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
   /** The flag and clock, and when IMSA last answered for them. */
   let lastSession: { data: FeedSession; modified: number; heardAt: number } | null = null;
   let skipped = '';
-  let stints = stintTracker();
-  let flags = flagTracker();
-  let keep = finishKeeper();
+  let trackers = sessionTrackers();
   /** The leaderboard the snapshot's cars came from, and the flag last recorded. */
   let shownBoard: { data: FeedResults; modified: number } | null = null;
   let recordedFlag: string | undefined;
   let tracking = '';
-  let restored = false;
+  let restoring: Promise<void> | undefined;
   // A recording per server run: a write cut off by a restart can't spoil what comes after.
   const run = new Date(now()).toISOString().replace(/[^0-9]/g, '').slice(0, 14);
 
@@ -102,28 +98,22 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
 
   /** Catches up on a session from what was recorded of it. */
   async function catchUp(name: string, newest: number) {
-    const rebuilt = stintTracker();
-    const seen = flagTracker();
-    const finish = finishKeeper();
+    const rebuilt = sessionTrackers();
     await replaySession(name, (frame) => {
       if (frame.at <= newest && newest - frame.at < SAME_SESSION) {
-        observeFrame(rebuilt, frame);
-        seen.observe(frame.results, frame.session, frame.at, undefined, frame.heardAt);
-        keepFinish(finish, frame);
+        rebuilt.observe(frame);
       }
     }).catch((e: Error) => console.warn(`IMSA stint replay failed: ${e.message}`));
-    stints = rebuilt;
-    flags = seen;
-    keep = finish;
+    trackers = rebuilt;
     tracking = name;
   }
 
   function show(results: FeedResults, session: FeedSession | null, updatedAt: number) {
     shownBoard = { data: results, modified: updatedAt };
-    const live = { ...keep(toLive(results, session, updatedAt)), flagHeardAt: session ? lastSession?.heardAt : undefined, feedChangedAt: changedAt };
+    const live = { ...trackers.keep(toLive(results, session, updatedAt)), flagHeardAt: session ? lastSession?.heardAt : undefined, feedChangedAt: changedAt };
     shown = recordingName(results);
     const finished = isFinished(live.flag);
-    snapshot = { ...live, cars: live.cars.map((car) => ({ ...car, pit: stints.info(car.number, finished) })) };
+    snapshot = { ...live, cars: live.cars.map((car) => ({ ...car, pit: trackers.stints.info(car.number, finished) })) };
   }
 
   /** After a restart the last recorded update is shown, at its real age, even if IMSA can't be reached. */
@@ -131,9 +121,7 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
     const latest = await latestSession();
     if (!latest || now() - latest.frame.at >= GONE_AFTER) return;
     const { at, boardAt = at, sessionAt, results: board, session: info } = latest.frame;
-    stints = latest.stints;
-    flags = latest.flags;
-    keep = latest.keep;
+    trackers = latest.trackers;
     recordedFlag = info?.F;
     tracking = latest.name;
     results.restore(board, boardAt, latest.frame.boardAt);
@@ -150,18 +138,19 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
   const gone = ({ flag, updatedAt, feedChangedAt = 0 }: ImsaLive) =>
     now() - (isFinished(flag) ? updatedAt : Math.max(updatedAt, feedChangedAt)) >= GONE_AFTER;
 
+  /** The recording is read once; until then there's no saying that nothing is running. */
+  const ready = () => (restoring ??= restore().catch((e: Error) => console.warn(`IMSA restore failed: ${e.message}`)));
+
   return {
+    ready,
     /** The current or just-finished session; null when nothing has run lately. */
     current: () => (snapshot && !gone(snapshot) ? snapshot : null),
     changedAt: () => changedAt,
     /** The flags seen in the current session. */
-    flags: () => flags.periods(),
+    flags: () => trackers.flags.periods(),
     /** Returns how long to wait before the next poll. Failures keep the last snapshot. */
     async poll(): Promise<number> {
-      if (!restored) {
-        restored = true;
-        await restore().catch((e: Error) => console.warn(`IMSA restore failed: ${e.message}`));
-      }
+      await ready();
       // Retry quickly while a session is in progress, however long IMSA has been out of reach.
       const retry = () => (snapshot && !isFinished(snapshot.flag) && !gone(snapshot) ? ACTIVE_POLL : IDLE_POLL);
       try {
@@ -205,20 +194,22 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
         // A new session, or a restarted server.
         if (name !== tracking) await catchUp(name, newest);
         const empty = !toLive(board.data, null, board.modified).cars.length;
-        if (usable && info) flags.observe(board.data, usable.data, usable.modified, info.heardAt);
+        if (usable && info) trackers.flags.observe(board.data, usable.data, usable.modified, info.heardAt);
         // An empty or missing table doesn't replace a session's cars: keep them, as old as they are.
         const kept = (empty || lost) && snapshot?.cars.length && shown === name;
         if (kept && snapshot) {
-          const { flag, elapsed, remaining } = keep(toLive(board.data, usable?.data ?? null, board.modified));
+          const { flag, elapsed, remaining } = trackers.keep(toLive(board.data, usable?.data ?? null, board.modified));
           snapshot = { ...snapshot, flag, elapsed, remaining, flagHeardAt: usable?.heardAt, feedChangedAt: newest };
         } else {
-          stints.observe(board.data, usable?.data ?? null, board.modified, usable?.modified);
+          trackers.stints.observe(board.data, usable?.data ?? null, board.modified, usable?.modified);
           show(board.data, usable?.data ?? null, board.modified);
         }
         const active = now() - newest < ACTIVE_FOR;
         // A flag that changes over an empty board is recorded with the board still shown.
-        const table = !empty ? board : kept && usable && usable.data.F !== recordedFlag ? shownBoard : null;
-        if (active && table && (empty || board.changed || usable?.changed)) {
+        const table = empty
+          ? (kept && usable && usable.data.F !== recordedFlag ? shownBoard : null)
+          : (board.changed || usable?.changed ? board : null);
+        if (active && table) {
           const raw = { boardAt: table.modified, sessionAt: usable?.modified, flagDated: session.dated() || undefined, heardAt: usable?.heardAt, results: table.data, session: usable?.data ?? null };
           const flag = usable?.data.F;
           await record(newest, raw)

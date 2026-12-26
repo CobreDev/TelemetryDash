@@ -44,7 +44,9 @@ const season = {
 export function imsaRoutes(api: Hono) {
   api.get('/series/weathertech/events', (c) => c.json(season));
   api.get('/series/weathertech/watch', (c) => c.json({ seriesId: 'weathertech', source: watchSource, events: imsaWatch }));
-  api.get('/series/weathertech/live', (c) => {
+  api.get('/series/weathertech/live', async (c) => {
+    // A restarted server answers once it has read back what it recorded.
+    await imsaLive.ready();
     const live = imsaLive.current();
     return c.json({
       // History grows all race and this is polled every few seconds, so it's asked for per car.

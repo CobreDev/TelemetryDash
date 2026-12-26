@@ -1,3 +1,4 @@
+import type { ImsaLive } from './imsa/types';
 // A finished race, lap by lap: the order as each lap was completed. NASCAR's comes from its lap
 // files, IMSA's from this server's recordings. Every figure is one the source gave; no gaps are
 // worked out from lap times (they drift), and a lap nobody recorded has no frame.
@@ -148,11 +149,10 @@ export function imsaReplayBuilder() {
   const cars: ReplayCar[] = [];
   const index = new Map<string, number>();
   const byLap = new Map<number, ReplayFrame>();
-  let last: { lap: number; update: ReplayUpdate } | undefined;
+  let last: { lap: number; live: ImsaLive } | undefined;
   const keep = finishKeeper();
 
-  function frame(lap: number, { results, session, at }: ReplayUpdate): ReplayFrame {
-    const live = keep(toLive(results, session, at));
+  function frame(lap: number, live: ImsaLive): ReplayFrame {
     return {
       lap,
       flag: imsaFlag(live.flag) ?? 'none',
@@ -185,15 +185,15 @@ export function imsaReplayBuilder() {
       if (!classed.length) return;
       const leader = classed.find((c) => c.A === 1);
       const lap = leader?.L ?? Math.max(...classed.map((c) => c.L ?? 0));
-      last = { lap, update };
-      keep(toLive(update.results, update.session, update.at));
-      if (!byLap.has(lap) && byLap.size < MAX_LAPS) byLap.set(lap, frame(lap, update));
+      const live = keep(toLive(update.results, update.session, update.at));
+      last = { lap, live };
+      if (!byLap.has(lap) && byLap.size < MAX_LAPS) byLap.set(lap, frame(lap, live));
     },
     build(head: Head, entries: ImsaEntry[] = []): Replay {
       if (last) {
         // A lap count above where the race ended was a feed fault.
         for (const lap of byLap.keys()) if (lap > last.lap) byLap.delete(lap);
-        byLap.set(last.lap, frame(last.lap, last.update));
+        byLap.set(last.lap, frame(last.lap, last.live));
       }
       const frames = [...byLap.values()].sort((a, b) => a.lap - b.lap);
       const first = frames[0]?.lap ?? 0;

@@ -61,6 +61,13 @@ export function finishKeeper() {
   };
 }
 
+/** The flag and clock of an update, without building its board. */
+export function flagAndClock(results: FeedResults, session: FeedSession | null) {
+  // A clock or flag from another session would be wrong, so drop it.
+  const info = session && session.R === results.R ? session : null;
+  return { flag: value(info?.F), elapsed: value(info?.TT), remaining: value(info?.TR) };
+}
+
 export type LiveState = 'live' | 'stale' | 'finished';
 
 export function liveState(flag: string | null, age: number): LiveState {
@@ -107,8 +114,6 @@ function withBattles(cars: ImsaLiveCar[]): ImsaLiveCar[] {
 }
 
 export function toLive(results: FeedResults, session: FeedSession | null, updatedAt: number): ImsaLive {
-  // A clock or flag from another session would be wrong, so drop it.
-  const info = session && session.R === results.R ? session : null;
   const cars: ImsaLiveCar[] = (results.B ?? [])
     // The safety car and test transponders have no class.
     .filter((car) => car.N && car.C)
@@ -135,9 +140,7 @@ export function toLive(results: FeedResults, session: FeedSession | null, update
     event: results.E ?? '',
     session: results.S ?? '',
     updatedAt,
-    flag: value(info?.F),
-    elapsed: value(info?.TT),
-    remaining: value(info?.TR),
+    ...flagAndClock(results, session),
     // Outside a race the feed's gaps compare best laps, which isn't a battle.
     cars: isRaceSession(results.S ?? '') ? withBattles(cars) : cars,
   };

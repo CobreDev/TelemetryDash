@@ -140,24 +140,6 @@ struct SurfaceTests {
         #expect(held.isCleared(server: nil, series: "IMSA", answered: false, at: .now))
     }
 
-    @Test func oneEmptyAnswerLeavesARunningRaceOnTheWidgets() throws {
-        let widgets = Widgets(), surfaces = surfaces(widgets)
-        let empty = Data(#"{"now":5000000,"live":null}"#.utf8)
-        try store.showLive(answer(flag: "Green"), at: .now)
-        surfaces.update(store)
-        // A restarted server, before its first look at IMSA.
-        try store.showLive(empty, at: .now)
-        surfaces.update(store)
-        #expect(widgets.shown?.series == "IMSA")
-        try store.showLive(answer(flag: "Green"), at: .now)
-        try store.showLive(empty, at: .now)
-        surfaces.update(store)
-        #expect(widgets.shown?.series == "IMSA")
-        try store.showLive(empty, at: .now)
-        surfaces.update(store)
-        #expect(widgets.shown == nil)
-    }
-
     @Test func anActivityFromAnotherServerIsEnded() throws {
         try store.showLive(answer(flag: "Green"), at: .now)
         var held = try #require(RaceSnapshot(store))

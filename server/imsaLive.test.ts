@@ -177,6 +177,9 @@ describe('IMSA live timing', () => {
 
     let clock = START + 30 * 60_000;
     const restarted = imsaCollector(fetcher, () => clock);
+    // What the live route waits for, before any poll.
+    await restarted.ready();
+    expect(restarted.current()).toMatchObject({ updatedAt: START });
     expect(await restarted.poll()).toBe(10_000);
     expect(restarted.current()).toMatchObject({ updatedAt: START, flag: 'Green' });
     expect(restarted.current()?.cars[0]).toMatchObject({ number: '023', pit: { stops: 1 } });

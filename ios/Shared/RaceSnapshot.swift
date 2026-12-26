@@ -52,11 +52,10 @@ nonisolated struct RaceSnapshot: Codable, Hashable, Sendable {
     }
 
     /// Whether this goes when the screen, on `series` of `server`, has nothing to show.
-    /// `answered` is false while nothing has been read yet. A running race isn't cleared by a
-    /// single empty answer from its own series (`emptyOnce`).
-    func isCleared(server: String?, series: String, answered: Bool, emptyOnce: Bool = false, at date: Date) -> Bool {
+    /// `answered` is false while nothing has been read yet.
+    func isCleared(server: String?, series: String, answered: Bool, at date: Date) -> Bool {
         if self.server != server { return true }
-        return answered && (!isRunning(at: date) || (self.series == series && !emptyOnce))
+        return answered && (!isRunning(at: date) || self.series == series)
     }
 
     /// Widgets can't update every second, so data is old soon after its own time.

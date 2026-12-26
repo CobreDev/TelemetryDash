@@ -501,7 +501,8 @@ time or laps left, up to three pinned cars, and the clock time of the data.
   widgets and the activity keep the race until the screen has a live one, it finishes, or nothing
   has been heard of it for 3 hours. Only a race's own finish ends its activity.
 - With nothing to show (a series with no timing, or another server set), the widgets are cleared.
-  A running IMSA race survives one empty answer, as a restarting server sends; a second clears it.
+  A restarted server holds its live IMSA answer until it has read back its recording, so it doesn't
+  send an empty one first.
 - Changing the server ends an activity from the old one at once.
 - They change only while the app is open or IMSA Radio is playing. Widgets don't fetch.
 - Data 90 seconds old reads **Last seen** with its time, and the flag turns gray. A finished race
