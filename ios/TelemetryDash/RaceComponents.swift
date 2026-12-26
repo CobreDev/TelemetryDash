@@ -261,8 +261,35 @@ enum GuideAssets {
     /// The current server's saved files.
     static var savedFolder: URL?
 
+    /// Full car pictures and saved entry lists, so a screen redrawn each second doesn't re-read them.
+    private static let pictures = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.totalCostLimit = 40_000_000
+        return cache
+    }()
+    private static var rosters: [String: [CarEntry]] = [:]
+
     static func clearCache() {
         LiveryThumbnail.cache.removeAllObjects()
+        pictures.removeAllObjects()
+        rosters = [:]
+    }
+
+    private static func picture(_ url: URL) -> UIImage? {
+        if let held = pictures.object(forKey: url.path as NSString) { return held }
+        guard let image = UIImage(contentsOfFile: url.path) else { return nil }
+        let pixels = image.size.width * image.scale * image.size.height * image.scale
+        pictures.setObject(image, forKey: url.path as NSString, cost: Int(pixels) * 4)
+        return image
+    }
+
+    private static func savedEntries(_ guide: String) -> [CarEntry] {
+        guard let folder = savedFolder else { return [] }
+        let key = "\(folder.path)/\(guide)"
+        if let held = rosters[key] { return held }
+        let entries = GuideDownload.entries(guide, in: folder)
+        rosters[key] = entries
+        return entries
     }
 
     /// Last year's art stands in only for the same number run by the same team.
@@ -288,7 +315,7 @@ enum GuideAssets {
                       archive: RaceWeekend?) -> (image: UIImage, guide: String)? {
         for guide in sources(for: car, weekend: weekend, archive: archive) {
             if let url = file("cars/\(car.number).jpg", guide: guide),
-               let image = UIImage(contentsOfFile: url.path) { return (image, guide) }
+               let image = picture(url) { return (image, guide) }
         }
         return nil
     }
@@ -298,8 +325,7 @@ enum GuideAssets {
                     archive: RaceWeekend?) -> (url: URL, page: Int?)? {
         for guide in sources(for: car, weekend: weekend, archive: archive) {
             if let url = file("guide.pdf", guide: guide) {
-                let saved = savedFolder.map { GuideDownload.entries(guide, in: $0) } ?? []
-                let entries = saved + (guide == weekend.id ? weekend.entries : archive?.entries ?? [])
+                let entries = savedEntries(guide) + (guide == weekend.id ? weekend.entries : archive?.entries ?? [])
                 return (url, entries.first { $0.number == car.number && $0.guidePage != nil }?.guidePage)
             }
         }

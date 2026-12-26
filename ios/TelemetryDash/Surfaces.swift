@@ -51,7 +51,8 @@ extension RaceSnapshot {
                           left: nil,
                           cars: results.rows.filter { pins.contains($0.carNumber) }
                               .map { Car(number: $0.carNumber, place: "P\($0.position)", gap: "") },
-                          asOf: timing.asOf, finished: true, finalOf: "Race · \(results.date)", stale: false)
+                          asOf: timing.asOf, finished: true, finalOf: "Race · \(results.date)",
+                          stale: timing.cached == true || timing.problem != nil)
             } else {
                 return nil
             }
