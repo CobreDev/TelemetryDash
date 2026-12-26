@@ -5,6 +5,7 @@ import { cors } from 'hono/cors';
 import { seriesList } from '../src/series/profiles';
 import { getProfile } from './bundle';
 import { config } from './config';
+import { dataDirProblem } from './dataDir';
 import { alertRoutes } from './routes/alerts';
 import { calendarRoutes } from './routes/calendar';
 import { driverRoutes } from './routes/drivers';
@@ -25,7 +26,10 @@ const openToAll = cors();
 api.use('*', (c, next) => (/\/alerts(\/|$)/.test(c.req.path) ? next() : openToAll(c, next)));
 api.use('*', compress());
 
-api.get('/health', (c) => c.json({ ok: true }));
+api.get('/health', async (c) => {
+  const error = await dataDirProblem();
+  return error ? c.json({ ok: false, error }, 503) : c.json({ ok: true });
+});
 api.get('/meta', (c) => c.json({ attribution: config.attributionHandle, sources: ['live'] }));
 /** What's live right now (any series): the top bar's status, and when views should refresh. */
 api.get('/live', (c) => c.json({ live: liveStatus(), now: Date.now() }));

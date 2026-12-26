@@ -3,11 +3,15 @@ import { serve } from '@hono/node-server';
 import { startAlerts } from './alerts';
 import { app } from './app';
 import { config } from './config';
+import { dataDirProblem } from './dataDir';
 import { startImsaCollector } from './sources/imsaLive';
 import { startLiveCollector } from './sources/nascarLive';
 import { serveWeb } from './web';
 
 if (existsSync(config.staticDir)) await serveWeb(app, config.staticDir);
+
+const unwritable = await dataDirProblem();
+if (unwritable) console.error(`${unwritable}: nothing will be saved. Check the folder's owner.`);
 
 void startLiveCollector();
 void startImsaCollector();
