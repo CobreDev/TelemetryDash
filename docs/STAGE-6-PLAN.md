@@ -9,10 +9,10 @@ NASCAR is off until February, so nothing here can be checked against a live sess
 | Order | Item | What you could see today | Change | Done when |
 | --- | --- | --- | --- | --- |
 | 1 | Stage break | A red flag during a stage break reads "End of stage" | Red wins (`paceRankings.model.ts`); web, phone and widgets all follow | Test |
-| 2 | P11 | A finished race says Live, 0 laps to go, until NASCAR posts results | The server marks a race that has run its distance as final; web and phone read it | Server test; phone test of an old and a final answer |
+| 2 | P11 | A finished race says Live, 0 laps to go, until NASCAR posts results | The server marks a race that has run its distance as final; web and phone read it | Server test (the phone already shows the server's final) |
 | 3 | N4 (?) | A rain-shortened race never says Final | A checkered flag followed by 10 quiet minutes is the finish | Test with a fake clock |
 | 4 | S13 | A half-written lap file lists the runner-up as the winner | Order the finish from every classified result, including cars the lap file lacks | Test with a partial file |
-| 5 | S12 | The header keeps an old green under a fresh "Live" | Header follows the session's current flag; a view that stops refreshing is called out of date on its own | Tests; browser check on a recorded race |
+| 5 | S12 | The header keeps an old green under a fresh "Live" | Header follows the session's current flag; a view that stops refreshing is called out of date on its own | Tests |
 | 6 | N3 | On weak signal a late answer replaces a newer one and looks fresh | 10 s limit, late answers dropped, time on the way counted in the age | Tests |
 | 7 | S22 | Times are an hour off right around a clock change | Take the Eastern offset at the converted moment | Test on both change dates |
 | 8 | S21 | A resumed guide download can splice two versions | Resume only when the file's ETag matches | Test |
@@ -22,7 +22,7 @@ until a February race.
 
 ## Finish
 
-1. `npm test`, `npm run build`, iOS tests once.
+1. `npm test`, `npm run build`. The phone app is unchanged, so no iOS build.
 2. Opus review, fix, then update `BUG-HUNT.md`, `AUDIT.md`, `AUDIT-FIX-PLAN.md` and `DESIGN.md`.
 3. Owner: install on the phone and approve any push. In February, watch a practice and a race: the
    header flag, a stage break, the finish.

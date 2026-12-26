@@ -1,11 +1,26 @@
-import type { PaceRankingsCard } from '../cards/paceRankings.model';
+import type { PaceRankingsCard, StatusFlag } from '../cards/paceRankings.model';
+import { flagFromFeed } from '../data/nascar/feed';
 import { isNoLive, type LiveStatus } from './api';
+import { useBehindSince } from './freshness';
 import { LapBar } from './LapBar';
 import { RaceStatus } from './RaceStatus';
 import { TrackLogo } from './TrackLogo';
 import { ago } from './time';
 import { TvLogo } from './TvLogo';
 import { UpcomingHeader } from './UpcomingHeader';
+
+/** A view failing this long is out of date; one missed refresh isn't. */
+const BEHIND_MS = 45_000;
+
+/**
+ * The session's flag, which is asked for more often than the card. The card keeps what only it
+ * knows: the checkered at the distance, and a stage's flag unless it has since gone red.
+ */
+function sessionFlag(card: StatusFlag, code: number): StatusFlag {
+  const now = flagFromFeed(code);
+  if (now === 'none' || card === 'checkered' || (card.startsWith('stage-') && now !== 'red')) return card;
+  return now;
+}
 
 interface Props {
   seriesId: string;
@@ -18,6 +33,7 @@ interface Props {
 
 /** The race scoreboard: name and location, flag band and laps to go, lap bar, TV network and data age; Upcoming when idle. */
 export function RaceHeader({ seriesId, card, cardError, live, stale, age }: Props) {
+  const behindSince = useBehindSince();
   if (!card) {
     // Hold the header's height while the first data loads, so the tabs don't jump.
     if (cardError == null) return <div className="race-meta" aria-hidden />;
@@ -30,8 +46,12 @@ export function RaceHeader({ seriesId, card, cardError, live, stale, age }: Prop
   const { header } = card;
   const current = live?.seriesId === seriesId ? live : null;
   // An unfinished session the server no longer counts as running (suspended overnight) is old news.
-  const old = !card.final && !!live && (stale || !current?.active);
-  const dataAge = current ? age : card.updatedAt ? Date.now() - card.updatedAt : null;
+  // The server can be current while this page isn't: a view that stopped refreshing ages on its own.
+  const behind = behindSince !== null && Date.now() - behindSince > BEHIND_MS ? Date.now() - behindSince : null;
+  const old = !card.final && !!live && (stale || !current?.active || behind !== null);
+  const known = current ? age : card.updatedAt ? Date.now() - card.updatedAt : null;
+  const dataAge = behind === null ? known : Math.max(behind, known ?? 0);
+  const flag = current?.active && !stale && !card.final ? sessionFlag(card.flag, current.flag) : card.flag;
   return (
     <div className="race-meta is-scoreboard">
       <div className="race-summary">
@@ -43,7 +63,7 @@ export function RaceHeader({ seriesId, card, cardError, live, stale, age }: Prop
           </div>
         </div>
       </div>
-      <RaceStatus lines={card.statusLines} flag={card.flag} progress={card.progress} final={card.final} stale={old} />
+      <RaceStatus lines={card.statusLines} flag={flag} progress={card.progress} final={card.final} stale={old} />
       <div className="race-badges">
         {header.tv && <TvLogo network={header.tv} />}
         <StatusBadge running={!!current?.active} stale={old} final={card.final} />

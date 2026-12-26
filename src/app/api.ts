@@ -75,14 +75,16 @@ async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/** Requests made again and again give up on a weak signal instead of piling up. */
+const timeLimit = () => AbortSignal.timeout(10_000);
+
 const seriesGet =
   <T,>(path: string) =>
   (seriesId: string) =>
-    get<T>(`/series/${seriesId}${path}`);
+    get<T>(`/series/${seriesId}${path}`, timeLimit());
 
 export const api = {
-  // Asked every few seconds, so a request stuck on a weak signal is given up on.
-  imsaLive: () => get<{ live: ImsaLive | null; now: number }>('/series/weathertech/live', AbortSignal.timeout(10_000)),
+  imsaLive: () => get<{ live: ImsaLive | null; now: number }>('/series/weathertech/live', timeLimit()),
   imsaCarHistory: (number: string) => get<ImsaCarHistory>(`/series/weathertech/live/cars/${encodeURIComponent(number)}`),
   imsaRecordings: () => get<ImsaRecordedRace[]>('/series/weathertech/recordings'),
   imsaRecording: (id: string) => get<ImsaLive>(`/series/weathertech/recordings/${encodeURIComponent(id)}`),
@@ -91,7 +93,7 @@ export const api = {
   imsaWeekend: () => get<ImsaWeekend>('/series/weathertech/weekend'),
   imsaCarReport: (number: string) => get<ImsaCarReport>(`/series/weathertech/race-report/${encodeURIComponent(number)}`),
   venueMaps: () => get<VenueMap[]>('/series/weathertech/maps'),
-  battles: () => get<BattlesView>('/battles'),
+  battles: () => get<BattlesView>('/battles', timeLimit()),
   series: () => get<SeriesProfile[]>('/series'),
   replays: seriesGet<{ races: ReplayListing[] }>('/replays'),
   replay: (seriesId: string, raceId: string) => get<Replay>(`/series/${seriesId}/replays/${encodeURIComponent(raceId)}`),
@@ -106,7 +108,7 @@ export const api = {
   projection: seriesGet<ProjectionView & { session: { state: string } }>('/projection'),
   standings: seriesGet<StandingsView>('/standings'),
   weather: seriesGet<WeatherView>('/weather'),
-  live: () => get<{ live: LiveStatus | null; now: number }>('/live'),
+  live: () => get<{ live: LiveStatus | null; now: number }>('/live', timeLimit()),
   upcoming: (seriesId: string) => get<UpcomingRace>(`/series/${seriesId}/upcoming`),
   schedule: (seriesId: string) => get<ScheduleView>(`/series/${seriesId}/schedule`),
   results: (seriesId: string) => get<ResultsView>(`/series/${seriesId}/results`),

@@ -46,9 +46,8 @@ or searchable by name.
 
 ## Later (NASCAR, February) and tidy-ups
 
-- S12 header can keep green under a red; S13 runner-up listed as winner; N3 weak-signal late answers
-  on NASCAR web; N4 rain-shortened race never final; P11 finished race says Live; a red at a stage
-  break reads "End of stage"; S22.
+- Fixed (Stage 6): S12, S13, S22, P11, N3 weak-signal late answers on NASCAR web, and the red flag
+  at a stage break. N4, the rain-shortened race, is fixed but unconfirmed until a February race.
 - README, DESIGN.md, BUILD-PLAN.md and RACE-FEATURES-PLAN.md still describe old or removed things.
 - Unused: most of `daytona-timing.json`, `FlagPeriod.seen`, `liveChecked`, `startSeen`,
   `observedAt`, `expectedAt`, `imsaTimingUrl`.

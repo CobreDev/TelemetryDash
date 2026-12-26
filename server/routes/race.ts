@@ -143,7 +143,8 @@ export function raceRoutes(api: Hono) {
         lapTimes: b.lapTimes,
         pits: b.pits,
         atLap: b.atLap,
-        totalLaps: raceLength(b),
+        // A race ended early has nothing left to estimate.
+        totalLaps: isLive(b) && b.over ? b.atLap : raceLength(b),
         order: orderOf(b),
       });
       return c.json({ ...view, session: sessionLabel(b) });

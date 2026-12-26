@@ -12,7 +12,7 @@ Covers every open item from `AUDIT.md` (IDs S and P are from `BUG-HUNT.md`). Bra
 | 3 | Right numbers and weak signal | Jan 14 | Built (`STAGE-3-PLAN.md`); not pushed or on the phone |
 | 4 | Phone behavior and battery | Jan 18 | Built (`STAGE-4-PLAN.md`); not pushed or on the phone |
 | 5 | Confusing screens (IMSA first) | Jan 18 | Built (`STAGE-5-PLAN.md`); not pushed or on the phone |
-| 6 | NASCAR problems | Mid-February | Not started |
+| 6 | NASCAR problems | Mid-February | Built (`STAGE-6-PLAN.md`); not pushed or tried on a live race |
 | 7 | Cleanup, nothing visible | After the Rolex 24 | Not started |
 
 Owner: sign in to Xcode before Jan 1, 6:44 PM; approve the push and copy files to Unraid in stage 2;

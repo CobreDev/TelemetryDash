@@ -170,8 +170,12 @@ contents line up with the centered page under it.
 - **TV network** logo on a white tile (public-domain logos from Wikimedia Commons; unknown
   networks fall back to text).
 - **Badge:** Live (pulsing dot; amber **Out of date** if the server hasn't reached NASCAR for 30 s,
-  or the browser can't reach the server), Final, or Upcoming. Under Live: how long since anything
-  shown last changed.
+  the browser can't reach the server, or a view hasn't refreshed for 45 s), Final, or Upcoming.
+  Under Live: how long since anything shown last changed.
+- **Current flag:** while the session runs, the band follows the session's flag without waiting for
+  the rest of the header. A red flag replaces a stage's end flag.
+- **Weak signal:** a repeated request is given up after 10 s, a late answer never replaces a newer
+  one, and time on the way counts in the age.
 - **Times** are US Eastern, labelled "ET", in the browser's 12- or 24-hour style. A date in another
   year shows the year. A start published as midnight means no time yet: **Time TBA**, and the
   countdown counts days.
@@ -830,7 +834,9 @@ pinned cars pit stops and class lead changes. The choice is kept in `DATA_DIR/al
 - **No Last-Modified date:** an IMSA answer counts as new only when its contents change.
 - **Data folder:** if it can't be written to, `/api/v1/health` answers 503. The log says why if that is so at start.
 - **Finished races** stay on screen (Final) until Monday 00:00 ET, built from the official files,
-  then the series shows Upcoming.
+  then the series shows Upcoming. Until the files are posted, the recorded finish shows as Final. A
+  race counts as finished at its full distance, or after the checkered flag and 10 quiet minutes
+  (ended early).
 - **Opening series** (once per load, US Eastern days): the live race's; Friday–Sunday the next
   race's; Monday–Thursday Cup. The page waits up to 1 s for the server's choice.
 - **Nothing live:** timing tabs say so and name what is live and the next race; the API answers

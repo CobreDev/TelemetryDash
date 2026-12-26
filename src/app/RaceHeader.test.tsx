@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { LiveStatus } from './api';
+import { setFailing } from './freshness';
 import { RaceHeader } from './RaceHeader';
 
 const card = {
@@ -30,5 +31,31 @@ describe('race header for an unfinished session', () => {
 
   it('claims nothing before the first live answer', () => {
     expect(header(null)).not.toContain('Out of date');
+  });
+});
+
+describe('race header while a session runs', () => {
+  const running = (flag: number) => ({ ...live, flag }) as LiveStatus;
+
+  it("shows the session's flag as soon as it changes, ahead of the card", () => {
+    expect(header(running(2))).toContain('Caution');
+    expect(header(running(2))).not.toContain('Red flag');
+  });
+
+  it('is out of date, with that age, once a view has stopped refreshing', () => {
+    const view = {};
+    setFailing(view, Date.now() - 120_000);
+    const html = header(running(1));
+    setFailing(view, null);
+    expect(html).toContain('Out of date');
+    expect(html).toContain('Updated 2m ago');
+  });
+
+  it('rides out one missed refresh', () => {
+    const view = {};
+    setFailing(view, Date.now() - 5_000);
+    const html = header(running(1));
+    setFailing(view, null);
+    expect(html).not.toContain('Out of date');
   });
 });

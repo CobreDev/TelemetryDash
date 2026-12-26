@@ -10,7 +10,7 @@ import { flagFromFeed } from '../../src/data/nascar/feed';
 import { parseDriverName } from '../../src/data/nascar/names';
 import { buildFinish } from '../../src/data/nascar/overview';
 import { trackLocation } from '../../src/data/nascar/tracks';
-import { noRace, raceIsOver, raceLength, scheduleDown, seriesOf } from '../bundle';
+import { noRace, raceIsOver, scheduleDown, seriesOf } from '../bundle';
 import timing from '../data/imsa/daytona-timing.json';
 import weekend from '../data/imsa/daytona-weekend.json';
 import { imsaLive } from '../sources/imsaLive';
@@ -26,7 +26,7 @@ async function nascarBoard(now: number): Promise<BattleBoard | null> {
   const status = liveStatus();
   if (!status?.active || !status.isRace) return null;
   const b = await liveBundle(status.seriesId).catch(() => null);
-  if (!b?.isRace || b.atLap >= raceLength(b)) return null;
+  if (!b?.isRace || b.over) return null;
   const flag = flagFromFeed(b.currentFlag);
   const old = now - status.polledAt > UNHEARD_AFTER || now - status.updatedAt > UNCHANGED_AFTER;
   const paused = old ? 'old-timing' : flag === 'green' || flag === 'white' ? null : 'not-green';

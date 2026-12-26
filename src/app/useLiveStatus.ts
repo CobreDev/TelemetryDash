@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, type LiveStatus } from './api';
+import { newestOnly } from './freshness';
 
 /** The Live badge turns amber when the server hasn't reached NASCAR's feed for this long. */
 const STALE_MS = 30_000;
@@ -27,16 +28,23 @@ export function useLiveStatus() {
   const [failedSince, setFailedSince] = useState<number | null>(null);
   const active = !!live?.active;
 
+  const [ask] = useState(newestOnly);
+
   useEffect(() => {
-    const load = () =>
-      api.live().then(
+    const load = () => {
+      const request = ask();
+      const askedAt = Date.now();
+      return api.live().then(
         (r) => {
+          if (!request.take()) return;
           setFailedSince(null);
           setLive(r.live);
-          setSkew(r.now - Date.now());
+          // Against when we asked, so time on the way counts in every age.
+          setSkew(r.now - askedAt);
         },
-        () => setFailedSince((since) => since ?? Date.now()),
+        () => request.matters() && setFailedSince((since) => since ?? Date.now()),
       );
+    };
     void load();
     const poll = setInterval(load, active ? LIVE_MS : IDLE_MS);
     const tick = setInterval(() => setNow(Date.now()), 1000);
@@ -44,7 +52,7 @@ export function useLiveStatus() {
       clearInterval(poll);
       clearInterval(tick);
     };
-  }, [active]);
+  }, [active, ask]);
 
   return {
     live,
