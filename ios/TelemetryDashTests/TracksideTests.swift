@@ -101,12 +101,6 @@ struct TracksideTests {
                     }, guide: nil)
     }
 
-    @Test func anExactNumberWinsOverTheOnesItBegins() {
-        #expect(daytona.spot("4").map(\.number) == ["4"])
-        #expect(daytona.spot("0").map(\.number) == ["04"])
-        #expect(daytona.spot("").isEmpty)
-    }
-
     @Test func saveTakesTheNewestMapOfTheTrack() async throws {
         let listing = #"""
         [{"id":"daytona-2026","track":"daytona","year":2026,"files":["facility"]},

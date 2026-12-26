@@ -56,7 +56,6 @@ The order can shift when two items would touch the same files.
 | Overnight mode | A test red flag wakes the dimmed app |
 | Widgets | Flag, time left and pinned cars, each with the data's age, on the phone |
 | Catch me up | Changes since the last look, pinned cars first |
-| Spot the car, scanner | Number search shows the livery offline; race control and track radio only |
 | Venue map | Works offline and says which year it is |
 | Phase 4 estimates | Labelled as estimates and checked against a recorded race |
 

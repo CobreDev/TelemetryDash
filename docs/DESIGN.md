@@ -536,11 +536,6 @@ What changed since the last look: pinned cars first, then the flags, then the cl
   minutes before. No penalties or race control: IMSA publishes neither.
 - **NASCAR flags:** race control's flag changes, labelled by lap.
 
-### Spot the car
-
-Type a number for the guide's picture of it, from the saved weekend. An exact number wins over the
-ones it begins.
-
 ### Venue map
 
 The venue's own PDFs, never in git or the image. Put them in
