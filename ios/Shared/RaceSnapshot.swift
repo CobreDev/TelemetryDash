@@ -60,7 +60,8 @@ nonisolated struct RaceSnapshot: Codable, Hashable, Sendable {
     func replaces(_ held: RaceSnapshot, at date: Date) -> Bool {
         if sameSession(as: held) || server != held.server || !held.isRunning(at: date) { return true }
         // Its own series has moved on.
-        if series == held.series { return asOf >= held.asOf }
+        // Results are dated by when they were fetched, so they only take over from a practice.
+        if series == held.series { return asOf >= held.asOf && (!finished || held.isPractice) }
         return !finished && !isOld(at: date)
     }
 

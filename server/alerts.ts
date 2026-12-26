@@ -35,6 +35,7 @@ export const RED_RETRY = 60_000;
 const SAME_RED = 10 * 60_000;
 /** A send that timed out may have arrived, so one red is sent this many times that way at most. */
 const RED_TIMEOUTS = 3;
+const SLOW_RED_RETRY = 5 * 60_000;
 
 const file = () => join(config.dataDir, 'alerts.json');
 const fresh = (): AlertSettings => ({ enabled: false, kinds: [...ALERT_KINDS], pins: {}, topic: `telemetrydash-${randomBytes(12).toString('hex')}` });
@@ -227,9 +228,9 @@ export function alertWatcher(sessions: () => AlertState[] = onTrack, fetcher: ty
       const want = await wanted(alert);
       // Another flag may be showing by the time its turn comes.
       if ((skipped = red.offSince !== undefined)) return;
-      red.done = !want || !(await deliver(alert, red)).error || (red.timeouts ?? 0) >= RED_TIMEOUTS;
+      red.done = !want || !(await deliver(alert, red)).error;
       if (red.done || red.timeouts) save(sent);
-    }).catch(failed).finally(() => nextTry.set(red, skipped ? -Infinity : latest + RED_RETRY));
+    }).catch(failed).finally(() => nextTry.set(red, skipped ? -Infinity : latest + ((red.timeouts ?? 0) >= RED_TIMEOUTS ? SLOW_RED_RETRY : RED_RETRY)));
   }
 
   /** Looks once. Sending carries on behind, so a slow ntfy can't delay the next look. */

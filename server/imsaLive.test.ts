@@ -190,6 +190,15 @@ describe('IMSA live timing', () => {
     expect(muchLater.current()).toBeNull();
   });
 
+  it('with nothing recorded, answers only after its first look at IMSA', async () => {
+    const { fetcher } = fakeFeed();
+    const collector = imsaCollector(fetcher, () => START + 1_000);
+    const first = collector.poll();
+    await collector.ready();
+    expect(collector.current()).toMatchObject({ flag: 'Green' });
+    await first;
+  });
+
   it('keeps a running session\'s cars when the leaderboard comes back empty', async () => {
     const { feed, fetcher } = fakeFeed();
     let clock = START + 1_000;

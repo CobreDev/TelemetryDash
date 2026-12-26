@@ -505,8 +505,8 @@ time or laps left, up to three pinned cars, and the clock time of the data.
   qualifying activity also ends when the same series on the same server shows newer results, such
   as last week's race once the practice is over; it goes at once, without showing them.
 - With nothing to show (a series with no timing, or another server set), the widgets are cleared.
-  A restarted server holds its live IMSA answer until it has read back its recording, so it doesn't
-  send an empty one first.
+  A restarted server holds its live IMSA answer until it has read back its recording, or looked at
+  IMSA once if there is none, so it doesn't send an empty one first.
 - Changing the server ends an activity from the old one at once.
 - They change only while the app is open or IMSA Radio is playing. Widgets don't fetch.
 - Data 90 seconds old reads **Last seen** with its time, and the flag turns gray. A finished race

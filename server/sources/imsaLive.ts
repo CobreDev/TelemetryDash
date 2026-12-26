@@ -138,8 +138,17 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
   const gone = ({ flag, updatedAt, feedChangedAt = 0 }: ImsaLive) =>
     now() - (isFinished(flag) ? updatedAt : Math.max(updatedAt, feedChangedAt)) >= GONE_AFTER;
 
-  /** The recording is read once; until then there's no saying that nothing is running. */
-  const ready = () => (restoring ??= restore().catch((e: Error) => console.warn(`IMSA restore failed: ${e.message}`)));
+  /** The recording is read once, before the first look at IMSA. */
+  const restored = () => (restoring ??= restore().catch((e: Error) => console.warn(`IMSA restore failed: ${e.message}`)));
+  let polling = false;
+  let looked = () => {};
+  const firstLook = new Promise<void>((resolve) => { looked = resolve; });
+
+  /** Until then, and until a first look if nothing was recorded, there's no saying that nothing is running. */
+  async function ready() {
+    await restored();
+    if (!snapshot && polling) await firstLook;
+  }
 
   return {
     ready,
@@ -150,7 +159,8 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
     flags: () => trackers.flags.periods(),
     /** Returns how long to wait before the next poll. Failures keep the last snapshot. */
     async poll(): Promise<number> {
-      await ready();
+      polling = true;
+      await restored();
       // Retry quickly while a session is in progress, however long IMSA has been out of reach.
       const retry = () => (snapshot && !isFinished(snapshot.flag) && !gone(snapshot) ? ACTIVE_POLL : IDLE_POLL);
       try {
@@ -221,6 +231,8 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
       } catch (e) {
         console.warn(`IMSA live timing: ${(e as Error).message}`);
         return retry();
+      } finally {
+        looked();
       }
     },
   };

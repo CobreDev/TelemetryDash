@@ -311,7 +311,15 @@ describe('sending alerts', () => {
     await first(0);
     const restarted = alertWatcher(() => [state], fetcher);
     for (let i = 1; i <= 5; i++) await restarted(i * RED_RETRY);
-    expect(feed.tries).toBe(3);
+    // Three quick tries, then one every five minutes: a dead connection times out too.
+    const quick = feed.tries;
+    expect(quick).toBeLessThanOrEqual(4);
+    await restarted(5 * RED_RETRY + 30_000);
+    expect(feed.tries).toBe(quick);
+    feed.failure = null;
+    await restarted(11 * RED_RETRY);
+    await restarted(17 * RED_RETRY);
+    expect(feed.delivered).toEqual(['Red flag']);
   }, 15_000);
 
   it.each(['refused', 'offline'] as const)('keeps retrying a red that was %s, then delivers it once', async (failure) => {

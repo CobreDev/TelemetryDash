@@ -147,6 +147,7 @@ struct SurfaceTests {
         var race = practice
         race.session = "This week|race"
         #expect(!results.ends(race, at: .now))
+        #expect(!results.replaces(race, at: .now) && results.replaces(practice, at: .now))
         // Nor does anything end another series', another server's, or newer timing.
         var imsa = practice
         imsa.series = "IMSA"
