@@ -336,12 +336,6 @@ struct RaceServer: Equatable {
         base = url
     }
 
-    func data(_ path: String, series: Series = .imsa) async throws -> Data {
-        let (data, status) = try await fetch("series/\(series.rawValue)/\(path)")
-        guard status == 200 else { throw URLError(.badServerResponse) }
-        return data
-    }
-
     /// A weak signal can trickle for minutes, so each request also has a total limit.
     static let quick = session(limit: 30)
     /// What a save reads can take as long as it keeps arriving.

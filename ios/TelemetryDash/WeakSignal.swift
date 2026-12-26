@@ -239,7 +239,7 @@ struct NascarSaved: Codable {
         }
         // The screens may have read something newer while the art came in.
         func meanwhile<Value: Decodable>(_ file: URL) -> Value? {
-            (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Value.self, from: $0) }
+            SavedCopies.read(file).flatMap { try? JSONDecoder().decode(Value.self, from: $0) }
         }
         weekend = weekend.keeping(newer: meanwhile(staging.appending(path: "weekend.json")))
         timing = timing.keeping(newer: meanwhile(staging.appending(path: "timing.json")))

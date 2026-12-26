@@ -167,7 +167,7 @@ export function imsaReplayBuilder() {
         if (car === undefined) {
           index.set(c.number, (car = cars.push({ number: c.number, name: c.vehicle ?? `Car ${c.number}`, classId: c.classId, badge: null }) - 1));
         }
-        const stops = stints.info(c.number)?.stops ?? c.pitStops;
+        const stops = stints.withPit(c).pitStops;
         return {
           car,
           pos: c.position,

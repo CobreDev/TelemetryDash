@@ -413,7 +413,7 @@ struct RaceCars: View {
             }
         } detail: { selected in
             let chosen: CarEntry? = if case .car(let car) = selected {
-                weekend.entries.first { $0.number == car.number } ?? car
+                weekend.current(car)
             } else {
                 nil
             }
@@ -630,7 +630,7 @@ struct RaceTiming: View {
         } detail: { car in
             if let car, let weekend = weekend ?? unmatched {
                 let now = timed.first { $0.car.number == car.number }
-                CarDetail(car: now?.car ?? weekend.entries.first { $0.number == car.number } ?? car,
+                CarDetail(car: now?.car ?? weekend.current(car),
                           weekend: weekend, store: store, standing: now?.standing)
             } else if session == nil, let next = store.upcoming() {
                 WeekendDetail(weekend: next, store: store, label: noSession,
@@ -786,4 +786,9 @@ struct CoverageRow: View {
         .panel(edge: RacePalette.line)
         .accessibilityElement(children: .combine)
     }
+}
+
+private extension RaceWeekend {
+    /// The roster's entry for this car now, which a guide saved since may have changed.
+    func current(_ car: CarEntry) -> CarEntry { entries.first { $0.number == car.number } ?? car }
 }

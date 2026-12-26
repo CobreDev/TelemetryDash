@@ -42,7 +42,7 @@ async function readGuide(id: string): Promise<ImsaGuide | null> {
   const cars = files.filter((f) => f.endsWith('.jpg')).map((f) => f.slice(0, -4)).filter((n) => CAR.test(n)).sort();
   const names = ['guide.json', 'guide.pdf', ...cars.map((n) => `cars/${n}.jpg`)];
   const marks = await Promise.all(names.map((name) => mark(join(dir, name))));
-  const pdf = marks[1] !== undefined;
+  const pdf = marks[names.indexOf('guide.pdf')] !== undefined;
   if (!pdf && !cars.length) return null;
   return {
     id,
@@ -54,7 +54,7 @@ async function readGuide(id: string): Promise<ImsaGuide | null> {
     eventId: typeof meta.eventId === 'string' && GUIDE_ID.test(meta.eventId) ? meta.eventId : undefined,
     entries: Array.isArray(meta.entries) ? meta.entries.filter(isEntry) : undefined,
     sourceUrl: typeof meta.sourceUrl === 'string' && /^https:\/\//.test(meta.sourceUrl) ? meta.sourceUrl : undefined,
-  } as ImsaGuide & { revision: string };
+  };
 }
 
 export async function listGuides(): Promise<ImsaGuide[]> {

@@ -158,6 +158,8 @@ export interface ImsaGuide {
   /** Car numbers that have a picture. */
   cars: string[];
   pdf: boolean;
+  /** Changes with any of the guide's files; older servers don't send it. */
+  revision?: string;
   eventId?: string;
   entries?: ImsaEntry[];
   sourceUrl?: string;
