@@ -1,5 +1,5 @@
 // Whether the server can save what it has to: recordings, cached files and alert settings.
-import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { config } from './config';
 
@@ -9,10 +9,10 @@ const INSIDE = ['live', 'nascar', 'imsa'];
 /** An empty file can be made on a full disk, so the check writes something. */
 const PROBE = Buffer.alloc(16 * 1024);
 
-async function probe(dir: string) {
+async function probe(dir: string, data: Buffer | string) {
   const file = join(dir, `.write-check-${process.pid}-${Math.random().toString(36).slice(2)}`);
   try {
-    await writeFile(file, PROBE);
+    await writeFile(file, data);
   } finally {
     await rm(file, { force: true });
   }
@@ -23,12 +23,13 @@ export async function dataDirProblem(): Promise<string | null> {
   let name = 'The data folder';
   try {
     await mkdir(config.dataDir, { recursive: true });
-    await probe(config.dataDir);
+    await probe(config.dataDir, PROBE);
     for (const sub of INSIDE) {
       name = `The ${sub} folder in the data folder`;
-      const dir = join(config.dataDir, sub);
-      // One that isn't there yet gets made when it's needed.
-      if (await stat(dir).then(() => true, (e: NodeJS.ErrnoException) => e.code !== 'ENOENT')) await probe(dir);
+      // Same disk, so an empty file is enough here. One not made yet gets made when it's needed.
+      await probe(join(config.dataDir, sub), '').catch((e: NodeJS.ErrnoException) => {
+        if (e.code !== 'ENOENT') throw e;
+      });
     }
     return null;
   } catch (e) {

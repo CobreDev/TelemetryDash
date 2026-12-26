@@ -43,17 +43,17 @@ export async function cachedJson<T>(path: string, url: string, maxAgeMs = Infini
   } catch {
     /* not cached yet */
   }
-  let text: string;
-  let value: T;
   try {
     const failed = failedAt.get(url);
     if (failed && Date.now() - failed.at < RETRY_AFTER_MS) throw failed.error;
     const res = await fetch(url, { headers: UA, signal: timeLimit() });
     if (!res.ok) throw new Error(`${res.status} ${url}`);
-    text = await res.text();
+    const text = await res.text();
     // Read before it's saved: a cut-off download mustn't replace a good copy.
-    value = JSON.parse(text) as T;
+    const value = JSON.parse(text) as T;
     failedAt.delete(url);
+    await keep(file, text);
+    return value;
   } catch (e) {
     // Remember a fresh failure (not one replayed from the map) for RETRY_AFTER_MS.
     if (failedAt.get(url)?.error !== e) failedAt.set(url, { at: Date.now(), error: e as Error });
@@ -63,8 +63,6 @@ export async function cachedJson<T>(path: string, url: string, maxAgeMs = Infini
     if (stale !== undefined) return JSON.parse(stale) as T;
     throw e;
   }
-  await keep(file, text);
-  return value;
 }
 
 /** A race from the season schedule (refreshed hourly), by id. */
