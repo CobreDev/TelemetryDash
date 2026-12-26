@@ -499,7 +499,6 @@ final class RaceStore {
             parts.append("track weather from \(Stamp.text(asOf))")
         }
         if held?.watch != nil { parts.append("where to watch") }
-        if series == .imsa, scanner.value?.channels.isEmpty == false { parts.append("your scanner list") }
         if live?.live?.cars.isEmpty == false { parts.append("the last live timing") }
         return parts.isEmpty ? nil : "Also kept: \(parts.joined(separator: ", "))."
     }
@@ -666,12 +665,10 @@ final class RaceStore {
         }
         // The guide's share of the bar; the venue map can be as large.
         let guideShare = 0.6
-        var scannerSaved = true
         do {
             try await Retry.run { guard await refresh() else { throw URLError(.cannotConnectToHost) } }
             try await Retry.run { guard await loadConditions(.imsa, forced: true) else { throw URLError(.networkConnectionLost) } }
             await pollLive()
-            scannerSaved = await saveScanner(from: server)
             if try await GuideDownload.save(
                 for: weekend.id, from: server,
                 get: { try await server.persistentFetch($0) },
@@ -696,9 +693,6 @@ final class RaceStore {
                                     progress: { report(guideShare + $0 * (1 - guideShare)) })
         } catch {
             if server == self.server, downloadProblem == nil { downloadProblem = "Venue map not saved. Try again." }
-        }
-        if !scannerSaved, server == self.server, downloadProblem == nil {
-            downloadProblem = "Scanner list not updated. Try again."
         }
         downloading = nil
         GuideAssets.clearCache()

@@ -17,7 +17,6 @@ import type { RaceControlView } from '../cards/raceControl.model';
 import type { PenaltiesView } from '../cards/penalties.model';
 import type { WeatherView } from '../data/weather';
 import type { ImsaCarHistory, ImsaCarReport, ImsaGuide, ImsaLive, ImsaRecordedRace, ImsaSnapshot, ImsaWeekend, VenueMap } from '../data/imsa/types';
-import type { ScannerChannel, ScannerList } from '../data/scanner';
 import type { ChaseSeasonView } from '../cards/chaseSeason.model';
 import type { FuelView, LapsView, PitRoadView, StrategyView, TopSpeedView } from '../cards/tabs.model';
 import type { SeriesProfile } from '../series/types';
@@ -76,15 +75,6 @@ async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-/** A change, given up on after 15 seconds so the page can say it wasn't made. */
-async function send(method: 'PUT' | 'POST', path: string, body: unknown): Promise<Response> {
-  const res = await fetch(`/api/v1${path}`, {
-    method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000),
-  });
-  if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null));
-  return res;
-}
-
 const seriesGet =
   <T,>(path: string) =>
   (seriesId: string) =>
@@ -102,13 +92,6 @@ export const api = {
   imsaSnapshot: (id: string) => get<ImsaSnapshot>(`/series/weathertech/timing/${encodeURIComponent(id)}`),
   imsaCarReport: (number: string) => get<ImsaCarReport>(`/series/weathertech/race-report/${encodeURIComponent(number)}`),
   venueMaps: () => get<VenueMap[]>('/series/weathertech/maps'),
-  scanner: () => get<ScannerList>('/scanner'),
-  saveScanner: async (revision: number, channels: ScannerChannel[]) =>
-    await (await send('PUT', '/scanner', { revision, channels })).json() as ScannerList,
-  /** The file for Bearpaw. The server remembers which channels went out in it. */
-  exportScanner: async (revision: number) => (await send('POST', '/scanner/export', { revision })).text(),
-  /** The owner has erased these channels in Bearpaw. */
-  clearedScanner: async (channels: number[]) => await (await send('POST', '/scanner/cleared', { channels })).json() as ScannerList,
   battles: () => get<BattlesView>('/battles'),
   series: () => get<SeriesProfile[]>('/series'),
   replays: seriesGet<{ races: ReplayListing[] }>('/replays'),

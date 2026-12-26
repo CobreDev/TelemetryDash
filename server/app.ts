@@ -13,7 +13,6 @@ import { imsaCatchUpRoutes } from './routes/imsaCatchUp';
 import { raceRoutes } from './routes/race';
 import { raceDayRoutes } from './routes/raceDay';
 import { replayRoutes } from './routes/replay';
-import { scannerRoutes } from './routes/scanner';
 import { standingsRoutes } from './routes/standings';
 import { venueMapRoutes } from './routes/venueMap';
 import { weatherRoutes } from './routes/weather';
@@ -21,10 +20,9 @@ import { weekendRoutes } from './routes/weekend';
 import { liveStatus } from './sources/nascarLive';
 
 export const api = new Hono();
-// Other web pages may read the race, but not the alert settings (the topic is private) or the
-// owner's scanner list.
+// Other web pages may read the race, but not the alert settings: the topic is private.
 const openToAll = cors();
-api.use('*', (c, next) => (/\/(alerts|scanner)(\/|$)/.test(c.req.path) ? next() : openToAll(c, next)));
+api.use('*', (c, next) => (/\/alerts(\/|$)/.test(c.req.path) ? next() : openToAll(c, next)));
 api.use('*', compress());
 
 api.get('/health', (c) => c.json({ ok: true }));
@@ -49,7 +47,6 @@ weekendRoutes(api);
 calendarRoutes(api);
 driverRoutes(api);
 alertRoutes(api);
-scannerRoutes(api);
 
 api.notFound((c) => c.json({ error: 'not found' }, 404));
 

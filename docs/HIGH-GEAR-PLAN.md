@@ -29,7 +29,7 @@ recap, replay and My drivers. Merge, test, outside review, fix.
 
 ### B. Your two files
 
-**B1. Scanner list (new feature).**
+**B1. Scanner list (new feature).** *Built, then removed on Dec 25, 2026 along with the frequencies screen: the owner had no use for it.*
 - A **Scanner** tab on the dashboard: your channels by bank; add, edit, remove; priority and
   lockout switches; import and export the CSV that Bearpaw 1.2.0 reads.
 - The server keeps one list (`DATA_DIR/scanner/list.json`, never in git). Your CSV is the start.

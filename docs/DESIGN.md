@@ -347,42 +347,6 @@ figures per series. The server keeps no list, so the iPhone can keep its own.
 phone, as are the last figures, each card with its age. A series the server can't read keeps its
 earlier block and that block's date.
 
-## Scanner list
-
-The owner's channels for a Uniden BC125AT: a **Scanner** view on IMSA. The radio is programmed with
-the Mac app Bearpaw, so the list goes in and out as its CSV file. The server keeps one list, in
-`DATA_DIR/scanner/list.json` (never in git). These are the owner's own channels; the published ones
-stay in [Spot the car and scanner](#spot-the-car-and-scanner).
-
-- **Banks:** 10 of 50, worked out from the channel number. A **Bank** filter shows one.
-- **Finding:** digits are a car's first digits or a channel number, `#4` is car 4 only (never 04),
-  and anything else is in the tag, team or a driver's name.
-- **A car's channel** has a tag that starts with `#` and the number, zeros kept: `#04`, `#033`. Its
-  row takes the class color and team from the next race's entry list.
-- **Saving:** edits wait in the page until **Save** (or Command-S). The bar over the radio bar always
-  says whether they're saved, and offers **Undo** for the last one. Leaving with unsaved edits asks
-  first, in the page too. A failed save says so and keeps them.
-- **Two windows:** a save carries the list's `revision`. If another window has saved since, nothing is
-  written, and the owner picks: load that list, or save over it.
-- **Import:** the file is read in the browser, and any line left out is listed with its number and
-  the reason before anything changes. Then **Replace my list** or **Add to my list**. A missing
-  Modulation is AUTO and a missing Delay is 2. Frequency 0 is an empty channel and is skipped.
-- **What's refused** is what the radio or Bearpaw 1.2.0 would refuse: a number outside 1 to 500, a
-  frequency outside 25–54, 108–174, 225–380 or 400–512 MHz or finer than 100 Hz, another delay, a
-  tone that isn't one of the radio's 50 CTCSS tones, a tag over 16 characters, or one with anything but
-  plain letters, numbers, spaces and `! @ # $ % & * ( ) - / < > . ?`. (Bearpaw lets other
-  punctuation into the file, then the radio rejects the channel.) DCS tones can't be imported by CSV.
-- **One priority channel a bank:** turning it on takes it from the bank's other channel, as the radio
-  does. An import can't leave the radio's bank with none, which is said where it's turned off.
-- **Clear these in Bearpaw:** its import never erases a channel. One that was downloaded and has since
-  been deleted here is listed until the owner says it's cleared, or the number is used again; a later
-  download doesn't shorten the list. Channels that went to the radio some other way aren't known.
-- **Cars with no channel:** entrants of the next race (not the Roar) without one, with the entry
-  list named. Choosing one starts a channel in the bank that holds most of its class. No entry
-  list, no warning. It never stops a save.
-- **API:** `GET` and `PUT /scanner`, `POST /scanner/export` (the CSV) and `POST /scanner/cleared`.
-  There's no login, so other websites are kept out: no CORS, and a change must be sent as JSON.
-
 ## Projected finish
 
 An estimate of where each running car finishes, NASCAR only. `GET /series/{id}/projection` gives
@@ -572,24 +536,10 @@ What changed since the last look: pinned cars first, then the flags, then the cl
   minutes before. No penalties or race control: IMSA publishes neither.
 - **NASCAR flags:** race control's flag changes, labelled by lap.
 
-### Spot the car and scanner
+### Spot the car
 
-- **Spot the car:** type a number for the guide's picture of it, from the saved weekend, with that
-  car's channels from your scanner list. An exact number wins over the ones it begins.
-- **Scanner:** two lists that are never on screen together, **Your list** and **Published**.
-- **Published:** only frequencies that are officially published, each with its source and the date
-  checked (`Trackside.swift`): IMSA race control primary and backup (2026 Sporting Regulations)
-  and Daytona's public address FM. No team radios.
-- **Your list:** the owner's own channels (`GET /scanner`), read only here and edited on the web
-  dashboard. Grouped by bank (50 channels each), with the channel number as the large figure because
-  it is what gets typed into the scanner. Priority and Locked out are said in words with a symbol; a
-  locked-out number is also muted. Car numbers are text: 04 and 4 are different cars.
-- **Search:** a car number, or part of a channel's name. A number finds that car, else the cars it
-  begins.
-- **Saved copy:** kept each time the list is read and by Save weekend, with when it was saved. It
-  stays when the server can't be reached or answers with an error, and when the server says it has
-  never had a list (revision 0), as the phone may hold the only copy. A list the owner emptied is
-  shown as empty.
+Type a number for the guide's picture of it, from the saved weekend. An exact number wins over the
+ones it begins.
 
 ### Venue map
 

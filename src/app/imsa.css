@@ -57,7 +57,7 @@
   white-space: nowrap;
 }
 .imsa-brand img { display: block; width: clamp(65px, 20vw, 110px); height: auto; aspect-ratio: 150 / 31; }
-/* Nine views: on a phone the row scrolls, and never the page. */
+/* Eight views: on a phone the row scrolls, and never the page. */
 .imsa-view-switch { display: flex; gap: 22px; overflow-x: auto; }
 .imsa-view-switch button { flex: none; white-space: nowrap; }
 .imsa-view-switch button {
@@ -444,62 +444,6 @@
 }
 .imsa-play:disabled { opacity: .6; }
 
-/* Scanner channels. The save bar sits on the radio bar, in reach from anywhere on a long list. */
-.scanner { max-width: 940px; }
-/* Clear of both bars when the keyboard brings one into view. */
-.scanner :is(button, input, select, .scanner-form) { scroll-margin-block: 12px 140px; }
-.scanner-tools { align-items: flex-end; }
-.scanner .scanner-box { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1); }
-.scanner-box > p, .scanner-save p { margin: 0 0 8px; }
-.imsa-main .scanner-hint { margin: 6px 0; font-size: 13px; }
-.scanner-removed, .scanner-lines, .scanner-save ul { list-style: none; margin: 0 0 10px; padding: 0; }
-.scanner-removed { display: flex; flex-wrap: wrap; gap: 4px 18px; }
-.scanner-lines { max-height: 220px; overflow-y: auto; font-size: 14px; }
-.scanner-lines li { padding: 3px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
-.scanner-missing { display: flex; flex-wrap: wrap; gap: 6px; }
-.imsa-main .scanner-missing button { padding: 2px; border-color: transparent; background: transparent; }
-.scanner-missing button:hover { outline: 2px solid var(--text-primary); }
-.scanner-bank { margin-bottom: 22px; }
-.scanner-bank > header { display: flex; align-items: center; gap: 12px; padding-bottom: 4px; border-bottom: 3px solid var(--text-primary); }
-.scanner-bank h2 { margin: 0; font-family: var(--font-tower); font-size: 20px; font-weight: 900; }
-.scanner-bank > header button { margin-left: auto; }
-.scanner-table { font-family: var(--font-tower); }
-.scanner-table th[scope="row"] { width: 100%; font-weight: 400; overflow-wrap: anywhere; }
-.scanner-table th strong { display: block; font-size: 17px; font-weight: 700; line-height: 1.2; }
-.scanner-table small { display: block; font-size: 13px; }
-.scanner-table .scanner-index { padding-left: 14px; font-size: 17px; font-weight: 700; text-align: right; }
-.scanner-mhz { font-size: 18px; font-weight: 700; }
-.scanner-table .is-locked strong, .scanner-table .is-locked .scanner-mhz { color: var(--text-muted); }
-.scanner-table .scanner-switch { padding: 0; text-align: center; }
-.scanner-switch label { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; cursor: pointer; }
-.scanner input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
-.scanner-actions button + button { margin-left: 6px; }
-.scanner-table .scanner-narrow { display: none; }
-.scanner-table tbody tr.imsa-row:hover { background: var(--surface-2); }
-.scanner-form { padding: 6px 0; font-family: var(--font-sans); white-space: normal; }
-.scanner-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: 10px 14px; }
-.scanner-field { min-width: 0; font-size: 13px; }
-.scanner-field label { display: grid; gap: 4px; }
-.scanner-field input, .scanner-field select { width: 100%; min-height: 36px; padding: 5px 10px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-1); color: var(--text-primary); font: inherit; font-size: 16px; }
-.scanner-field [aria-invalid="true"] { border-color: var(--danger); }
-.scanner-field p { margin: 4px 0 0; }
-.scanner-checks { display: flex; gap: 22px; margin: 10px 0; }
-.scanner-checks label { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
-.imsa-main .scanner button.scanner-primary { border-color: var(--text-primary); background: var(--text-primary); color: var(--bg); font-weight: 700; }
-.imsa-main .scanner button.scanner-delete { margin-left: auto; color: var(--danger); }
-.scanner button:disabled { opacity: .45; cursor: default; }
-.scanner-save { position: sticky; bottom: calc(61px + env(safe-area-inset-bottom, 0px)); z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 8px 0; border-top: 1px solid var(--border); background: var(--bg); }
-.scanner-save > :first-child { min-width: 0; overflow-wrap: anywhere; }
-.scanner-save p:last-child, .scanner-save ul:last-child { margin-bottom: 0; }
-.scanner-save-buttons { flex: none; display: flex; gap: 8px; }
-.scanner-choices { display: flex; flex-wrap: wrap; gap: 8px; }
-
-@media (max-width: 780px) {
-  .imsa-main .scanner .scanner-wide { display: none; }
-  .scanner-table .scanner-narrow { display: block; }
-  .scanner-table th, .scanner-table td { padding-inline: 4px; }
-  .scanner-table .scanner-index { padding-left: 10px; }
-}
 @media (max-width: 780px) {
   .imsa-main .imsa-live-table .imsa-wide { display: none; }
   .imsa-main .imsa-live-table span.imsa-narrow { display: inline; }

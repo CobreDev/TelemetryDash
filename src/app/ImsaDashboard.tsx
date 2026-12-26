@@ -5,7 +5,6 @@ import {
 } from '../data/imsa/calendar';
 import rosters from '../data/imsa/daytona-2027-entries.json';
 import type { ImsaEntry, ImsaGuide, ImsaLive, ImsaLiveCar, ImsaRecordedRace, ImsaResult, ImsaSnapshot, ImsaWeekend } from '../data/imsa/types';
-import { nextImsaRace } from '../cards/raceDay.model';
 import { weathertech } from '../series/profiles';
 import { themeVars } from '../tokens/tokens';
 import { api, calendarFile } from './api';
@@ -15,12 +14,10 @@ import { CarPicture, guideFor, guideLink, pictureGuide, useImsaGuides } from './
 import { CarStatus, ClassBattle, Stints, trackClock, type HistorySession } from './ImsaStints';
 import { CarNumber, ClassFilters, classNameOf, classStyle, ImsaLiveBoard, ImsaTimingStatus, sectorText, useImsaLive } from './ImsaLive';
 import { driverColor, reportTimeline, Timeline } from './ImsaTimeline';
-import { mayLeave } from './leave';
 import { MyDriversTab } from './MyDriversTab';
 import { countdown, NextUp } from './NextUp';
 import { RacePreviewView, RaceRecapView } from './RaceDay';
 import { ReplayTab } from './ReplayTab';
-import { ScannerView } from './ScannerView';
 import { StandingsTab } from './StandingsTab';
 import { SeriesStripes } from './SeriesStripes';
 import { ago } from './time';
@@ -37,7 +34,7 @@ const timingUrl = 'https://scoring.imsa.com/';
 const alKamelUrl = 'https://livetiming.alkamelsystems.com/IMSA';
 const streamUrl = 'https://direct-radioshow.sharp-stream.com/radioshow2.mp3';
 const imsaLogo = 'https://res.cloudinary.com/nascarnextgen/image/upload/c_scale,w_150/q_auto/f_auto/v1/688503726780c9ca9b3a881d_IMSA_4C_imsa';
-const views = ['Timing', 'Cars', 'Schedule', 'Preview', 'Recap', 'Replay', 'Standings', 'My drivers', 'Scanner'] as const;
+const views = ['Timing', 'Cars', 'Schedule', 'Preview', 'Recap', 'Replay', 'Standings', 'My drivers'] as const;
 type View = typeof views[number];
 type CarSelection = {
   number: string;
@@ -115,7 +112,6 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
   }, []);
 
   function switchView(next: View) {
-    if (next === view && next === 'Scanner' || !mayLeave()) return;
     setView(next);
     setCar(undefined);
     setPastId(undefined);
@@ -170,8 +166,6 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
   const carArtwork = car && pictureGuide(withArchiveEntries, currentGuide, car.number, selectedEntry ?? (
     carTiming?.team && carTiming.vehicle ? { team: carTiming.team, vehicle: carTiming.vehicle } : undefined
   ));
-  const nextRace = nextImsaRace(live.now);
-  const raceEntries = (nextRace && officialEntries[nextRace.id]) ?? guideFor(guides, nextRace?.id)?.entries;
   const radioEvent = live.data ? liveEvent : view === 'Cars' ? carEvent : nextEvent;
 
   return <div className="dash imsa-dash" style={style}>
@@ -221,8 +215,6 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
         {view === 'Replay' && <ReplayTab seriesId="weathertech" />}
         {view === 'Standings' && <StandingsTab seriesId="weathertech" />}
         {view === 'My drivers' && <MyDriversTab />}
-        {view === 'Scanner' && <ScannerView
-          entryList={nextRace && raceEntries?.length ? { name: `${nextRace.name} ${nextRace.starts.slice(0, 4)}`, entries: raceEntries } : undefined} />}
 
         {view === 'Cars' && <CarsView
           contextId={carContextId} setContextId={setCarEventId} event={carEvent} installed={installed}

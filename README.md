@@ -69,8 +69,6 @@ display-ready strings, so every client shows the same numbers.
 | `GET /api/v1/drivers` · `/drivers/follow?ids=` | Drivers to follow, and where the followed ones stand |
 | `GET /api/v1/calendar` | Every published race of the season, NASCAR and IMSA (`?series=cup,weathertech`) |
 | `GET /api/v1/calendar.ics` | The same as a calendar file (`?series=`, or `?event={id}` for one) |
-| `GET` · `PUT /api/v1/scanner` | The owner's scanner channels. A `PUT` sends the `revision` it changed; `409` if that's old |
-| `POST /api/v1/scanner/export` · `/scanner/cleared` | The channels as Bearpaw's CSV; channels erased from the radio by hand |
 | `GET /api/v1/series` · `/series/:id` | Series profiles |
 | `/cards/pace-rankings` | Header data and pace rankings (`?limit=10` for a top 10) |
 | `/overview` | Running order, or best-lap timing in practice and qualifying |
