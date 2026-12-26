@@ -141,7 +141,7 @@ describe("a shortened race's points", () => {
     const pause = setTimeout;
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout'] });
     vi.setSystemTime(start + 9 * 60_000);
-    const points = [{ car_number: '5' }];
+    const points = [{ driver_id: 1, car_number: '5', points: 40 }];
     const { live, asked } = await freshServer(data, (url) =>
       url.endsWith('live_points.json') ? Response.json(points) : url.endsWith('race_list_basic.json') ? Response.json({ series_1: [race] }) : url.endsWith('live-feed.json') ? new Response(null, { status: 304 }) : new Response('', { status: 403 }),
     );

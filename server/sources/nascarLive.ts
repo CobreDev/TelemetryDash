@@ -121,7 +121,7 @@ async function load() {
   // A missing or damaged file mustn't stop the collector.
   finals = await readFile(finalsFile(), 'utf8')
     .then((text) => Object.fromEntries(Object.entries(JSON.parse(text) as typeof finals)
-      .filter(([, kept]) => typeof kept?.raceId === 'number' && Array.isArray(kept.points) && kept.points.every((p) => p && typeof p === 'object'))) as typeof finals)
+      .filter(([, kept]) => typeof kept?.raceId === 'number' && Array.isArray(kept.points) && kept.points.every((p) => typeof p?.driver_id === 'number' && typeof p.points === 'number'))) as typeof finals)
     .catch(() => ({}));
   try {
     const saved = JSON.parse(await readFile(stateFile(), 'utf8'));

@@ -106,7 +106,7 @@ export async function imsaStandings(now = Date.now()): Promise<StandingsView> {
   kept ??= await readFile(file(), 'utf8').then((text) => {
     const saved = JSON.parse(text) as Partial<Kept> | null;
     const whole = Array.isArray(saved?.view?.groups)
-      && saved.view.groups.every((group) => Array.isArray(group?.rows) && group.rows.every((row) => row && typeof row === 'object'));
+      && saved.view.groups.every((group) => Array.isArray(group?.rows) && group.rows.every((row) => typeof row?.lastName === 'string' && typeof row.points === 'string'));
     return whole && typeof saved.lookedAt === 'number' ? (saved as Kept) : null;
   }).catch(() => null);
   if (now - (kept?.lookedAt ?? 0) >= LOOK_EVERY && now - failedAt >= RETRY_AFTER) {

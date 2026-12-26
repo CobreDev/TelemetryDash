@@ -418,12 +418,14 @@ export async function chaseRaces(seriesId: string, now = Date.now()): Promise<Ch
   return Promise.all(
     races.map(async (race): Promise<ChaseRaceFiles> => {
       if (easternToEpoch(race.race_date) > now) return { race };
-      const [livePoints, weekend] = await Promise.all([
-        raceFile<FeedLivePoints[]>(feedSeries, race, 'live_points.json', livePointsUrl(feedSeries, race.race_id)).catch(() => undefined),
-        raceFile<{ weekend_race: FeedWeekendRace[] }>(feedSeries, race, 'weekend-feed.json')
-          .then((w) => weekendRace(w, race.race_id))
-          .catch(() => undefined),
-      ]);
+      const weekend = await raceFile<{ weekend_race: FeedWeekendRace[] }>(feedSeries, race, 'weekend-feed.json')
+        .then((w) => weekendRace(w, race.race_id))
+        .catch(() => undefined);
+      // Until the race is over its points are kept apart, so a copy from mid-race can't pass for
+      // the final one (standings), however long NASCAR is out of reach afterwards.
+      const over = startedLongAgo(race, now) && !!postedResults(weekend, 0);
+      const livePoints = await raceFile<FeedLivePoints[]>(feedSeries, race, over ? 'live_points.json' : 'live_points-unfinished.json', livePointsUrl(feedSeries, race.race_id))
+        .catch(() => undefined);
       const results = weekend?.results;
       return { race, livePoints, results: results?.length ? results : undefined, provisional: !postedResults(weekend, 0) };
     }),
