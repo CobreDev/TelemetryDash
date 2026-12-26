@@ -10,7 +10,7 @@ Covers every open item from `AUDIT.md` (IDs S and P are from `BUG-HUNT.md`). Bra
 | 1 | Red flag display, lost finish, alerts, widgets | Jan 3 | Done, on the phone, not pushed. Review fixes in `REVIEW-FIX-PLAN.md`; the last three were not re-reviewed |
 | 2 | Server ready for Unraid | Jan 8 | Built (`STAGE-2-PLAN.md`); not pushed or tried on Unraid |
 | 3 | Right numbers and weak signal | Jan 14 | Built (`STAGE-3-PLAN.md`); not pushed or on the phone |
-| 4 | Phone behavior and battery | Jan 18 | Not started |
+| 4 | Phone behavior and battery | Jan 18 | Built (`STAGE-4-PLAN.md`); not pushed or on the phone |
 | 5 | Confusing screens (IMSA first) | Jan 18 | Not started |
 | 6 | NASCAR problems | Mid-February | Not started |
 | 7 | Cleanup, nothing visible | After the Rolex 24 | Not started |

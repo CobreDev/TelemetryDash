@@ -546,6 +546,9 @@ What changed since the last look: pinned cars first, then the flags, then the cl
   minutes before. No penalties or race control: IMSA publishes neither.
 - **NASCAR flags:** race control's flag changes, labelled by lap.
 
+A departure is compared once: returning uses it, and Control Center doesn't replace the comparison.
+Every series with timing is remembered, and Start over drops the earlier one.
+
 ### Venue map
 
 The venue's own PDFs, never in git or the image. Put them in
@@ -727,6 +730,20 @@ Per race, live or finished (until the weekend ends). No season-long rankings.
   "Subscribe in Calendar" opens the server's file as a `webcal://` address, which Calendar adds as a
   subscription (over plain http it may ask to continue without SSL). A series the server couldn't
   read keeps its races, shown with when they were last read.
+
+## Radio, screens and battery (iPhone)
+
+- **IMSA Radio** keeps playing when you switch to NASCAR; NASCAR screens show a Stop IMSA Radio
+  button while it plays. Background time is held from the first silent second, and Play or return
+  to the app retries at once.
+- **NASCAR > Automatic** closes open pages and follows the server; a car beside the list doesn't
+  stop it following.
+- **Battery:** battles back off to once a minute when nothing answers. Radar and flag reads run only
+  while on screen, and image caches are capped.
+- **A server you've left** is told to stop alerting every 5 minutes and on return to the app, until
+  it hears.
+- **Narrow panes:** timing rows put the gap or points under the name.
+- **Saved NASCAR results** read back from the phone say "Saved copy".
 
 ## Race data (iPhone)
 

@@ -44,13 +44,13 @@ Severity: **Race** (could mislead or miss something during the race), **Fix**, *
 | P6 | Fix | WeekendFixtures.swift | A resumed guide download mixes two editions | Guide revision in the resume identity, or recheck by ETag | Fixed with a server that sends the guide revision |
 | P7 | Fix | Surfaces.swift, Shared/RaceSnapshot.swift | Widgets and Lock Screen activity show the previous sport's or server's race | Identify by server, series and session; clear on empty | Fixed in tests; Lock Screen activity needs the phone |
 | P8 | Fix | TelemetryDashApp.swift, Alerts.swift | An unsent "alerts off" is delivered to whichever server is set next | Keep pending changes with their server | Fixed in tests; old-server delivery needs the phone |
-| P9 | Fix | Radio.swift | On a locked phone, reconnect can be suspended before it starts | Background time from the first stall; Play and foreground reconnect at once (needs the phone to confirm) | Open |
+| P9 | Fix | Radio.swift | On a locked phone, reconnect can be suspended before it starts | Background time from the first stall; Play and foreground reconnect at once (needs the phone to confirm) | Fixed in tests; needs the phone |
 | P10 | Fix | TelemetryDashApp.swift, WeekendFixtures.swift | An IMSA final is lost after an offline relaunch | Save the merged result with its flag | Fixed: the carried flag is saved |
 | P11 | Fix | Nascar.swift, NascarTimingScreen.swift | A finished race still says Live, 0 laps to go | Use the server's session state | Open |
 | P12 | Fix | TelemetryDashApp.swift, RaceScreens.swift | A guide update leaves old drivers, teams and classes | Rebuild guide rosters after install or removal; live class for running cars | Fixed: rosters rebuild at once; the live class wins |
-| P13 | Fix | ConditionsScreens.swift, CatchUp.swift | Radar and polling keep working on a locked phone; image caches unbounded | Pause when inactive, keep visible tiles, cap caches | Open |
-| P14 | Minor | CatchUp.swift, TelemetryDashApp.swift | "Start over from now" can bring back the old comparison | Clear the departure snapshot and old flag history | Open |
-| P15 | Minor | RaceBrowser.swift, TimingTower.swift | A narrow Duo pane squeezes out driver names | Stacked row by available width | Open |
+| P13 | Fix | ConditionsScreens.swift, CatchUp.swift | Radar and polling keep working on a locked phone; image caches unbounded | Pause when inactive, keep visible tiles, cap caches | Fixed: loops stop off screen, caches capped |
+| P14 | Minor | CatchUp.swift, TelemetryDashApp.swift | "Start over from now" can bring back the old comparison | Clear the departure snapshot and old flag history | Fixed: a departure is used once; Start over clears it |
+| P15 | Minor | RaceBrowser.swift, TimingTower.swift | A narrow Duo pane squeezes out driver names | Stacked row by available width | Fixed: figures move under the name in a narrow pane |
 
 ## Checked and fine
 
