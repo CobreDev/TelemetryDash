@@ -479,28 +479,6 @@ look the same. A row is never shorter than 29 stage pixels; cars that don't fit 
   else the last race (how a car finished if it wasn't running at the end). IMSA adds the last
   recorded class winners.
 
-## Overnight mode (iPhone)
-
-The moon button opens one dim screen (black, muted amber, brightness 12%, kept awake) to leave on
-beside the bed: clock, series and event, the flag in large letters, time or laps left, pinned cars
-and how old the timing is. It follows the sport on screen and asks the server every 10 seconds.
-Brightness and auto-lock are put back on leaving, on any step off screen and, if the app was closed
-while dimmed, at the next launch.
-
-- **Alarm:** a siren and vibration, with a flashing full-brightness screen and one large **Stop
-  alarm** button. It plays as media, so the ring/silent switch doesn't mute it, but the media volume
-  does; a volume under 60%, sound going elsewhere than the speaker and a phone not charging are
-  warned about.
-- **It rings** once each time a red flag comes out. A red already showing when the screen opens has
-  been seen. Lost or old data neither rings nor counts as the flag clearing. IMSA's file can stand
-  still under a red, so a red flag counts for 10 minutes after the last change; other news needs an
-  answer in the last 30 seconds.
-- **A second red:** with an IMSA red still out, each later answer is checked against the server's flag
-  history, and it rings again only if the server first heard another flag after it last heard that red. If the server
-  saw neither, or for NASCAR across a signal gap, the second red stays quiet.
-- **Lost the server:** no answer for 30 seconds, said in red with "A red flag would not wake you."
-- **It only works with this screen open.** Closed or locked, only the ntfy alert reaches the phone.
-
 ## Widgets and Lock Screen activity (iPhone)
 
 Home Screen (small, medium) and Lock Screen (rectangular, inline) widgets, and a Lock Screen
@@ -524,8 +502,8 @@ Each has its own toolbar button. NASCAR has Catch me up only.
 
 What changed since the last look: pinned cars first, then the flags, then the class leaders.
 
-- **Last look:** the standings as they were when the app was left (or overnight mode opened). An
-  absence under 5 minutes doesn't replace it, so a glance doesn't lose the night. **Start over
+- **Last look:** the standings as they were when the app was left. An
+  absence under 5 minutes doesn't replace it, so a glance doesn't lose what happened over a long break. **Start over
   from now** replaces it. A new session is said, not compared. NASCAR: races only.
 - **Pinned cars:** position then and now (in class for IMSA), pit stops made, "In the pits now",
   and an IMSA driver change ("at least" when stints were missed). IMSA stops are the difference of

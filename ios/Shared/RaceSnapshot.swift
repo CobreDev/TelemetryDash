@@ -1,7 +1,7 @@
 import ActivityKit
 import Foundation
 
-/// What the app last saw, for the widgets, the Lock Screen activity and overnight mode.
+/// What the app last saw, for the widgets and the Lock Screen activity.
 nonisolated struct RaceSnapshot: Codable, Hashable, Sendable {
     enum Flag: String, Codable, Sendable { case green, yellow, red, white, checkered, none }
     struct Car: Codable, Hashable, Sendable {

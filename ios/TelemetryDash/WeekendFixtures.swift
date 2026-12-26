@@ -246,17 +246,9 @@ struct LiveFeed: Decodable {
         /// When IMSA last changed its file, in epoch milliseconds.
         let updatedAt: Double
         var flag, remaining, elapsed: String?
-        /// When the server last heard the flag, by its clock; older servers don't send it.
-        var flagHeardAt: Double?
-        /// When the leaderboard or the flag and clock last changed; older servers don't send it.
-        var feedChangedAt: Double?
         let cars: [Car]
         /// When IMSA's last change happened by this phone's clock; never sent by the server.
         var seen: Date?
-        /// `flagHeardAt` by this phone's clock; never sent by the server.
-        var heard: Date?
-        /// `feedChangedAt` by this phone's clock; never sent by the server.
-        var changed: Date?
 
         var updated: Date { seen ?? Date(timeIntervalSince1970: updatedAt / 1000) }
         var isFinished: Bool { TowerFlag(flag) == .checkered }
@@ -271,8 +263,6 @@ struct LiveFeed: Decodable {
     mutating func received(at date: Date) {
         guard let now, let updatedAt = live?.updatedAt else { return }
         live?.seen = date.addingTimeInterval(-max(0, now - updatedAt) / 1000)
-        if let heardAt = live?.flagHeardAt { live?.heard = date.addingTimeInterval(-max(0, now - heardAt) / 1000) }
-        if let changedAt = live?.feedChangedAt { live?.changed = date.addingTimeInterval(-max(0, now - changedAt) / 1000) }
     }
 
     /// How long a final result stays up after its session, once the server has dropped it.

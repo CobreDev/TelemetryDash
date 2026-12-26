@@ -37,7 +37,7 @@ struct Looks: Codable, Equatable {
     var left: Look?
     var leftAt: Date?
 
-    /// Shorter absences are part of the same look, so a glance doesn't lose what happened overnight.
+    /// Shorter absences are part of the same look, so a glance doesn't lose what happened in a long break.
     static let away: TimeInterval = 5 * 60
 
     mutating func leaving(_ now: Look?, at date: Date) {
@@ -147,8 +147,6 @@ struct FlagHistory: Decodable {
         let from: Double
         let to: Double?
         let gapBefore: Bool
-        /// When the server first heard it, by its own clock; `from` is often IMSA's. Nil from an older server.
-        var seen: Double? = nil
     }
     struct Session: Decodable {
         let event, session: String
@@ -264,15 +262,13 @@ extension RaceStore {
         }
     }
 
-    /// Called as the app is left, and as overnight mode covers the timing.
+    /// Called as the app is left.
     func leftTiming(at date: Date = .now) { looks.leaving(currentLook, at: date) }
 
     func backToTiming(at date: Date = .now) { looks.returning(at: date) }
 
-    /// Overnight mode keeps reading while locked: the look to compare with stays the one from
-    /// when it was opened.
     func enteredBackground(at date: Date = .now) {
-        if !showsOvernight { leftTiming(at: date) }
+        leftTiming(at: date)
         // iOS may end a suspended app, so nothing is left waiting to be written.
         SavedCopies.flush()
     }

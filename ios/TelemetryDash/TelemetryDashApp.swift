@@ -166,7 +166,6 @@ final class RaceStore {
     @ObservationIgnored private var alertSync: Task<Void, Never>?
     /// When the server last answered a live timing poll.
     private(set) var liveChecked: Date?
-    var showsOvernight = false
     /// The trackside screen that is open.
     var trackside: Trackside?
     /// Bumped when the copy "Catch me up" compares with changes.
@@ -908,20 +907,14 @@ struct RaceDashboard: View {
             }
         }
         .task { await store.loadReminders() }
-        // A copy closed while dimmed puts the brightness back here.
-        .task { if !store.showsOvernight { ScreenDim.restore() } }
         .task { await surfaces.run(store) }
         // What "Catch me up" compares with.
-        .task(id: scenePhase == .active) { if scenePhase == .active, !store.showsOvernight { store.backToTiming() } }
+        .task(id: scenePhase == .active) { if scenePhase == .active { store.backToTiming() } }
         .onChange(of: scenePhase) { if scenePhase == .background { store.enteredBackground() } }
-        .onChange(of: store.showsOvernight) {
-            if store.showsOvernight { store.leftTiming() } else { store.backToTiming() }
-        }
         .sheet(item: $store.trackside) { TracksideSheet(screen: $0, store: store) }
         // The last word to the widgets before iOS may suspend the app.
         .onChange(of: scenePhase) { surfaces.update(store) }
         .onChange(of: store.activityOn) { surfaces.update(store) }
-        .fullScreenCover(isPresented: $store.showsOvernight) { OvernightScreen(store: store) }
         // An alert change lost to a weak signal is sent again while the app is open.
         .task(id: scenePhase == .active) {
             while scenePhase == .active, !Task.isCancelled {

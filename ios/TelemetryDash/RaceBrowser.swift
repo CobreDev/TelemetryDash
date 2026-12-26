@@ -174,9 +174,6 @@ struct RaceBrowser<Item: Hashable, Primary: View, Detail: View>: View {
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Overnight mode", systemImage: "moon") { store.showsOvernight = true }
-                }
-                ToolbarItem(placement: .primaryAction) {
                     Button("Settings", systemImage: "gearshape", action: openSettings)
                 }
             }
