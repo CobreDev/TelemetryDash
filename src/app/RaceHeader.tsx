@@ -52,7 +52,8 @@ export function RaceHeader({ seriesId, card, cardError, live, stale, age }: Prop
   const old = !card.final && !!live && (stale || !current?.active || behind);
   const known = current ? age : card.updatedAt ? Date.now() - card.updatedAt : null;
   const dataAge = behind ? Math.max(lag, known ?? 0) : known;
-  const flag = current?.active && !stale && !card.final ? sessionFlag(card.flag, current.flag) : card.flag;
+  // Also once out of date: "last:" must not fall back to a flag older than one already shown.
+  const flag = current?.active && !card.final ? sessionFlag(card.flag, current.flag) : card.flag;
   return (
     <div className="race-meta is-scoreboard">
       <div className="race-summary">

@@ -92,7 +92,9 @@ async function keepFinal() {
     finishAt = 0;
     return;
   }
-  finishAt ||= Date.now();
+  // A race ended early is only known to be over once quiet, when points are no longer asked
+  // for: those read since its last change are the ones from after the finish.
+  finishAt ||= state.lap >= state.lapsInRace ? Date.now() : state.updatedAt;
   if (!points?.length || pointsAt < finishAt) return;
   const kept = { raceId: state.raceId, points };
   if (JSON.stringify(finals[state.seriesId]) === JSON.stringify(kept)) return;
@@ -155,7 +157,8 @@ async function poll(): Promise<number> {
     const snap = (await res.json()) as FeedLiveSnapshot;
     // Don't start recording a race that has already finished (e.g. the saved copy was cleared,
     // or the server came up after the checkered): the replay files cover it.
-    if (!state && snap.run_type === 3 && snap.lap_number >= snap.laps_in_race) return IDLE_MS;
+    const over = snap.lap_number >= snap.laps_in_race || (snap.flag_state === CHECKERED && snap.lap_number > 0);
+    if (!state && snap.run_type === 3 && over) return IDLE_MS;
     // The feed's car status codes aren't documented; log new ones so they can be mapped.
     for (const v of snap.vehicles) {
       if (!seenStatus.has(v.status)) {

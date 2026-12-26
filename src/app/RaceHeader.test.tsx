@@ -42,6 +42,10 @@ describe('race header while a session runs', () => {
     expect(header(running(2))).not.toContain('Red flag');
   });
 
+  it('keeps that flag as the last one once the connection drops', () => {
+    expect(header(running(2), true)).toContain('Out of date · last: Caution');
+  });
+
   it('is out of date, with that age, once a view has stopped refreshing', () => {
     const view = {};
     setFailing(view, Date.now() - 120_000);

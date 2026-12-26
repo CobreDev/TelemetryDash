@@ -23,7 +23,7 @@ beforeAll(async () => {
   // Rain ended it at lap 6 of 10, under the checkered flag.
   const state = { key: `1-${RACE}-1`, seriesId: 1, raceId: RACE, runId: 1, runName: 'Race', runType: 3, lapsInRace: 10, lapsToGo: 4, trackName: 'Test', lap: 6, flag: 9, flags: {}, cars: { '5': { fullName: 'Test Driver', laps, pos: 1, delta: 0, status: 1 } }, updatedAt: start };
   await writeFile(join(dir, 'live', 'current.json'), JSON.stringify({ state, pits: [] }));
-  vi.stubGlobal('fetch', async (url: string) => (url.endsWith('race_list_basic.json') ? Response.json({ series_1: [race] }) : new Response('', { status: url.endsWith('live-feed.json') ? 304 : 403 })));
+  vi.stubGlobal('fetch', async (url: string) => (url.endsWith('race_list_basic.json') ? Response.json({ series_1: [race] }) : url.endsWith('live-feed.json') ? new Response(null, { status: 304 }) : new Response('', { status: 403 })));
   await startLiveCollector();
 });
 afterAll(async () => {
@@ -67,5 +67,50 @@ describe('a race that has run its distance, before the official results', () => 
     (await import('./config')).config.dataDir = dir;
     await (await import('./sources/nascarLive')).startLiveCollector();
     expect(await card(fresh.app)).toMatchObject({ final: true, session: { state: 'final' } });
+  });
+});
+
+/** A fresh server on an empty or given data folder; NASCAR's answers come from `answer`. */
+async function freshServer(data: string, answer: (url: string) => Response) {
+  vi.resetModules();
+  (await import('./config')).config.dataDir = data;
+  const asked: string[] = [];
+  vi.stubGlobal('fetch', async (url: string) => (asked.push(url), answer(url)));
+  const live = await import('./sources/nascarLive');
+  await live.startLiveCollector();
+  return { live, asked };
+}
+
+describe('a shortened race whose saved session is gone', () => {
+  it('is not recorded again as running', async () => {
+    const snap = { series_id: 1, race_id: RACE, run_id: 1, run_name: 'Race', run_type: 3, lap_number: 6, laps_in_race: 10, flag_state: 9, track_name: 'Test', vehicles: [] };
+    const { live, asked } = await freshServer(join(dir, 'empty'), (url) => (url.endsWith('live-feed.json') ? Response.json(snap) : new Response('', { status: 403 })));
+    await vi.waitFor(() => expect(asked.length).toBeGreaterThan(0));
+    await new Promise((done) => setTimeout(done, 50));
+    expect(live.liveStatus()).toBeNull();
+  });
+});
+
+describe("a shortened race's points", () => {
+  it('are kept, though the finish is only known after they stop being asked for', async () => {
+    const data = join(dir, 'points');
+    await mkdir(join(data, 'live'), { recursive: true });
+    const state = { key: `1-${RACE}-1`, seriesId: 1, raceId: RACE, runId: 1, runName: 'Race', runType: 3, lapsInRace: 10, trackName: 'Test', lap: 6, flag: 9, flags: {}, cars: {}, updatedAt: start };
+    await writeFile(join(data, 'live', 'current.json'), JSON.stringify({ state, pits: [] }));
+    vi.useRealTimers();
+    const pause = setTimeout;
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout'] });
+    vi.setSystemTime(start + 9 * 60_000);
+    const points = [{ car_number: '5' }];
+    const { live, asked } = await freshServer(data, (url) =>
+      url.endsWith('live_points.json') ? Response.json(points) : url.endsWith('race_list_basic.json') ? Response.json({ series_1: [race] }) : url.endsWith('live-feed.json') ? new Response(null, { status: 304 }) : new Response('', { status: 403 }),
+    );
+    // Each round lets one poll finish its file work, then moves on to the next.
+    for (let i = 0; i < 10 && !live.seenFinish(1); i++) {
+      await new Promise((done) => pause(done, 20));
+      await vi.advanceTimersByTimeAsync(30_000);
+    }
+    expect(asked.some((url) => url.endsWith('live_points.json'))).toBe(true);
+    expect(live.seenFinish(1)).toEqual({ raceId: RACE, points });
   });
 });

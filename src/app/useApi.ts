@@ -33,6 +33,11 @@ export function useSeriesApi<T>(fetcher: ((seriesId: string) => Promise<T>) & { 
   const [ask] = useState(newestOnly);
   const [view] = useState(() => ({}));
   useEffect(() => () => setFailing(view, null), [view, seriesId]);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => void (mounted.current = false);
+  }, []);
 
   const load = (key: string, isCurrent: () => boolean) => {
     const request = ask();
@@ -47,7 +52,8 @@ export function useSeriesApi<T>(fetcher: ((seriesId: string) => Promise<T>) & { 
         setError(null);
       },
       (e) => {
-        if (!isCurrent() || !request.matters()) return;
+        // "Nothing live" takes its place like data: an older answer must not undo it.
+        if (!isCurrent() || !(isNoLive(e) ? request.take() : request.matters())) return;
         // "Nothing live" and "none" are answers; any other failure leaves what's on screen to age.
         const answered = isNoLive(e) || (e instanceof ApiError && e.status === 404);
         setFailing(view, hasData.current && !answered && fetcher.timing ? loadedAt.current : null);
@@ -85,7 +91,8 @@ export function useSeriesApi<T>(fetcher: ((seriesId: string) => Promise<T>) & { 
     }
     if (!isLiveSeries || !liveDataAt) return;
     const key = seriesId;
-    void load(key, () => keyRef.current === key);
+    // Not after the view has gone: a late failure would leave it counted as behind for good.
+    void load(key, () => mounted.current && keyRef.current === key);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveDataAt]);
 
