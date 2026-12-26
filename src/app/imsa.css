@@ -320,25 +320,7 @@
 .imsa-card-blank { display: flex; align-items: center; justify-content: center; aspect-ratio: 7 / 2; background: var(--class, #49494c); color: #fff; font-family: var(--font-tower); font-size: 52px; font-weight: 900; }
 .imsa-car-card-label { display: flex; align-items: center; gap: 8px; }
 .imsa-car-card-label small, .imsa-past-row small, .imsa-schedule summary small { display: block; font-size: 13px; }
-.imsa-picture, .imsa-picture-wrap { display: block; width: 100%; max-width: 720px; height: auto; }
-.imsa-picture-wrap { position: relative; container-type: inline-size; overflow: hidden; }
-.imsa-picture-plate {
-  position: absolute;
-  inset: 0 auto auto 0;
-  height: 44%;
-  box-sizing: border-box;
-  padding: .5cqw .7cqw .7cqw;
-  background: #fff;
-  color: #fff;
-  pointer-events: none;
-}
-.imsa-picture-plate b {
-  display: grid;
-  place-items: center;
-  height: 100%;
-  background: var(--class);
-  font: 900 8cqw/1 var(--font-tower);
-}
+.imsa-picture { display: block; width: 100%; max-width: 720px; height: auto; }
 .imsa-back { margin-top: 14px; scroll-margin-block-start: 12px; }
 .imsa-car-detail { max-width: 880px; margin-inline: auto; }
 .imsa-car-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 28px; align-items: start; }
@@ -365,7 +347,7 @@
 .imsa-car-heading p { font-weight: 700; }
 .imsa-car-heading .imsa-number { min-width: 68px; height: 50px; font-size: 32px; border: 2px solid #fff; }
 .imsa-figure { margin: 0; padding: 0 16px 10px; }
-.imsa-figure :is(.imsa-picture, .imsa-picture-wrap) { max-width: 820px; margin-inline: auto; border-radius: 3px; }
+.imsa-figure .imsa-picture { max-width: 820px; margin-inline: auto; border-radius: 3px; }
 .imsa-figure figcaption { margin-top: 5px; font-size: 12px; color: #fff; }
 .imsa-car-stats {
   display: grid;

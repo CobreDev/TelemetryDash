@@ -217,7 +217,7 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
 
       {car && <CarDetails key={`${car.eventId}:${car.number}`} number={car.number} entry={selectedEntry} timing={carTiming}
         stale={carStale} status={carStatus} session={carSession}
-        picture={<CarPicture guide={carArtwork} number={car.number} classId={selectedEntry?.classId || carTiming?.classId} caption />}
+        picture={<CarPicture guide={carArtwork} number={car.number} caption />}
         guideUrl={guideLink(currentGuide) ?? (car.eventId === archiveId ? weekend?.guideUrl : undefined)}
         zone={calendar.find(({ id }) => id === car.eventId)?.zone}
         archive={car.eventId === archiveId} onClose={closeCar} />}
@@ -414,7 +414,7 @@ function CarsView({ contextId, setContextId, event, installed, guides, weekend, 
           return <li key={number}>
             <button type="button" style={classStyle(classId)}
               onClick={() => onOpen({ number, eventId: contextId || undefined, guide })}>
-              {guide?.cars.includes(number) ? <CarPicture guide={guide} number={number} classId={classId} />
+              {guide?.cars.includes(number) ? <CarPicture guide={guide} number={number} />
                 : <span className="imsa-card-blank" aria-hidden="true">{number}</span>}
               <span className="imsa-car-card-label">
                 <CarNumber number={number} classId={classId} />
