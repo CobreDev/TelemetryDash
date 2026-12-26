@@ -57,6 +57,10 @@ describe('statusFlag', () => {
     expect(statusFlag(raceProgress(30, 134, stages), 'yellow', flags(30, 'green'))).toBe('stage-green');
   });
 
+  it('shows a red flag over the end of a stage', () => {
+    expect(statusFlag(raceProgress(30, 134, stages), 'red', flags(30, 'yellow'))).toBe('red');
+  });
+
   it('shows the yellow/white checkered when the stage ends under caution', () => {
     expect(statusFlag(raceProgress(60, 134, stages), 'yellow', flags(60, 'yellow'))).toBe('stage-yellow');
   });

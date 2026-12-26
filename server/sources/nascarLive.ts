@@ -56,8 +56,10 @@ let dataAt = 0;
 let started = false;
 const seenStatus = new Set<number>([1]);
 
-/** A race that has run its full distance. */
-const isFinished = (s: LiveState) => isRaceState(s) && s.lap >= s.lapsInRace;
+const CHECKERED = 9;
+/** A race that has run its full distance, or was ended early: the checkered flag, then nothing more. */
+const isFinished = (s: LiveState, now = Date.now()) =>
+  isRaceState(s) && (s.lap >= s.lapsInRace || (s.flag === CHECKERED && now - s.updatedAt > IDLE_AFTER_MS));
 
 const stateFile = () => join(config.dataDir, 'live', 'current.json');
 /** Kept apart from the session: it outlives it. */
@@ -305,7 +307,7 @@ export interface LiveBundle extends RaceBundle {
   /** Feed run type: 1 practice, 2 qualifying, 3 race. */
   runType: number;
   isRace: boolean;
-  /** The race has run its full distance. Never set for practice or qualifying. */
+  /** The race has finished, at full distance or early. Never set for practice or qualifying. */
   over: boolean;
   updatedAt: number;
   /** NASCAR's laps to go (races). */

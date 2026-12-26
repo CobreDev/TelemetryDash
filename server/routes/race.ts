@@ -60,10 +60,12 @@ export function raceRoutes(api: Hono) {
       });
       // From the day after a finished race (ET), the Overview also shows the next race.
       const showNextRace = !!b.finished && etDateKey(Date.now()) > b.race.race_date.slice(0, 10);
+      // Over on the live feed counts too: official results can take a while.
+      const final = !!b.finished || (isLive(b) && b.over);
       return cc.json({
         ...buildPaceRankings(data, p, config.attributionHandle, opts),
         updatedAt: isLive(b) ? b.updatedAt : null,
-        final: !!b.finished,
+        final,
         // The day a final result is from.
         raceDate: b.race.race_date.slice(0, 10),
         showNextRace,
@@ -174,7 +176,7 @@ export function raceRoutes(api: Hono) {
     '/series/:id/race-control',
     withBundle((c, _profile, b) => {
       if (isLive(b) && !b.isRace) return c.json({ error: 'not a race' }, 404);
-      const finished = b.atLap >= raceLength(b);
+      const finished = isLive(b) ? b.over : b.atLap >= raceLength(b);
       const lapFlags = lapFlagsOf(b);
       // Live, the lap in progress counts too, so a caution shows the moment it's thrown.
       if (isLive(b) && !finished) lapFlags.push(flagFromFeed(b.currentFlag));
@@ -204,7 +206,7 @@ export function raceRoutes(api: Hono) {
     try {
       const races = await chaseRaces(profile.id);
       const b = await liveBundle(profile.id);
-      const running = b?.isRace && b.atLap < raceLength(b) && races.some((r) => r.race.race_id === b.race.race_id) && b.livePoints?.some((d) => d.is_in_chase);
+      const running = b?.isRace && !b.over && races.some((r) => r.race.race_id === b.race.race_id) && b.livePoints?.some((d) => d.is_in_chase);
       const live = running ? { raceId: b.race.race_id, livePoints: b.livePoints!, entries: liveChaseEntries(b) } : undefined;
       return c.json(buildChaseSeasonView(profile, races, live));
     } catch (e) {

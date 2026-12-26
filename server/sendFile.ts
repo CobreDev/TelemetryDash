@@ -31,7 +31,7 @@ export async function sendFile(c: Context, file: FileHandle, type: string, extra
     if (holds(c.req.header('If-None-Match'), etag)) return c.body(null, 304, headers);
     // If-Range: a part of a file that has since changed would be useless, so send it all.
     const since = c.req.header('If-Range');
-    const range = !since || since === etag || since === modified ? byteRange(c.req.header('Range'), size) : null;
+    const range = !since || since === etag ? byteRange(c.req.header('Range'), size) : null;
     if (range === 'none') return c.body(null, 416, { ...headers, 'Content-Range': `bytes */${size}` });
     const { start, end } = range ?? { start: 0, end: size - 1 };
     headers['Content-Length'] = String(end - start + 1);

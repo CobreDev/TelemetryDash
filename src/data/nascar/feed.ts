@@ -149,15 +149,21 @@ export const flagFromFeed = (code: number | undefined): TrackFlag => (code === u
  */
 export function easternToEpoch(s: string): number {
   const asUtc = Date.parse(`${s}Z`);
-  // Offset of New York at that instant: format the UTC guess in ET and compare.
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/New_York',
-    hourCycle: 'h23',
-    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
-  }).formatToParts(new Date(asUtc));
+  // Near a clock change the guess can sit on the other side of it, so ask again at the answer.
+  return asUtc + easternOffset(asUtc + easternOffset(asUtc));
+}
+
+const EASTERN = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York',
+  hourCycle: 'h23',
+  year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+});
+
+/** How far New York is behind UTC at that instant, in ms. */
+function easternOffset(at: number): number {
+  const parts = EASTERN.formatToParts(new Date(at));
   const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
-  const shown = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
-  return asUtc + (asUtc - shown);
+  return at - Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
 }
 
 /**

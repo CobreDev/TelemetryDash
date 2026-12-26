@@ -184,7 +184,11 @@ export function buildFinish(lapTimes: FeedLapTimes, pits: FeedPitStop[], atLap: 
   const official = new Map(results?.filter((r) => r.finishing_position > 0).map((r) => [r.car_number, r]));
   const stopped = official.size ? undefined : stoppedEarly(lapTimes);
 
-  const rows = lapTimes.laps.map((car) => {
+  // A classified car the lap file lacks still finished where NASCAR says.
+  const filed = new Set(lapTimes.laps.map((car) => car.Number));
+  const unfiled = [...official.values()].filter((r) => !filed.has(r.car_number)).map((r) => ({ Number: r.car_number, FullName: r.driver_fullname, Laps: [] }));
+
+  const rows = [...lapTimes.laps, ...unfiled].map((car) => {
     const r = official.get(car.Number);
     const last = car.Laps.at(-1);
     const done = r?.laps_completed ?? Math.min(atLap, last?.Lap ?? 0);
@@ -205,7 +209,9 @@ export function buildFinish(lapTimes: FeedLapTimes, pits: FeedPitStop[], atLap: 
     };
   });
   // Equal places (Infinity - Infinity is NaN) fall through to the next test.
-  rows.sort((a, b) => a.place - b.place || b.entry.lapsCompleted - a.entry.lapsCompleted || a.running - b.running);
+  // Before the results, a car one lap short may only be missing that lap from the file.
+  const laps = ({ entry }: (typeof rows)[number]) => (entry.lapsCompleted >= atLap - 1 ? atLap : entry.lapsCompleted);
+  rows.sort((a, b) => a.place - b.place || laps(b) - laps(a) || a.running - b.running);
 
   const gaps = rows.map(({ gap, entry }, i) => (i === 0 ? 0 : entry.out || entry.lapsDown > 0 ? null : gap));
   return rows.map(({ entry }, i) => ({

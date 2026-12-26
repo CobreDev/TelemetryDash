@@ -33,6 +33,17 @@ describe('finished race order', () => {
     expect(rows[1]!.interval).toBe(1.25);
   });
 
+  it('lists every classified car, also one the lap file lacks', () => {
+    const { '1': _winner, ...partial } = cars;
+    const rows = buildFinish(file(partial), [], 20, [result('1', 1, 20, { driver_fullname: 'Driver 1' }), result('2', 2, 20, { diff_time: 1250 })]);
+    expect(rows.slice(0, 2).map((r) => [r.position, r.carNumber, r.fullName, r.lapsDown, r.gapToLeader])).toEqual([[1, '1', 'Driver 1', 0, 0], [2, '2', 'Driver 2', 0, 1.25]]);
+  });
+
+  it("before the results, doesn't drop the winner behind the field for one lap missing from the file", () => {
+    const short = { ...cars, '1': { times: laps(19), pos: 1 } };
+    expect(buildFinish(file(short), [], 20).slice(0, 2).map((r) => r.carNumber)).toEqual(['1', '2']);
+  });
+
   it('gives no gap to a car disqualified or without a time', () => {
     const rows = buildFinish(file(cars), [], 20, [result('1', 1, 20), result('4', 2, 20), result('2', 4, 20, { diff_time: 100, disqualified: true }), result('3', 3, 8)]);
     expect(rows.map((r) => [r.carNumber, r.gapToLeader, r.interval])).toEqual([['1', 0, null], ['4', null, null], ['3', null, null], ['2', null, null]]);

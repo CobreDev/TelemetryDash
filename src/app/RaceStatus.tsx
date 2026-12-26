@@ -22,7 +22,8 @@ export function RaceStatus({ lines, flag, progress, final, stale }: {
   lines: StatusLine[]; flag: StatusFlag; progress: RaceProgress | null; final?: boolean; stale?: boolean;
 }) {
   if (lines.length === 0 && !final) return null;
-  const done = !!progress && progress.lap >= progress.totalLaps;
+  // A race can be final short of its distance: show the laps it ran, not laps to go.
+  const done = !!progress && (final || progress.lap >= progress.totalLaps);
   // Practice and qualifying have one line: the session and "N laps".
   const session = progress || final ? undefined : lines[0];
   const stage = progress && !done && progress.stage !== null ? lines[0] : undefined;
@@ -36,7 +37,7 @@ export function RaceStatus({ lines, flag, progress, final, stale }: {
       </div>
       {progress && (
         <p className="score-clock">
-          <b>{done ? progress.totalLaps : progress.lapsToGo}</b>
+          <b>{done ? progress.lap : progress.lapsToGo}</b>
           <span className="score-unit">{done ? 'laps run' : `${progress.lapsToGo === 1 ? 'lap' : 'laps'} to go`}</span>
           <span className="score-lap">Lap <ScoreValue value={`${progress.lap}|${progress.totalLaps}`} /></span>
         </p>

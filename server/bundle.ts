@@ -72,7 +72,7 @@ export function raceIsOver(race: Pick<FeedRace, 'race_id' | 'race_date'>): boole
  */
 async function bundleFor(c: Context, profile: SeriesProfile): Promise<Bundle | Response> {
   const b = await liveBundle(profile.id);
-  if (b && !(b.isRace && b.atLap >= raceLength(b))) return b;
+  if (b && !b.over) return b;
   const fin = await finishedRaceBundle(profile.id, raceIsOver).catch(() => undefined);
   if (fin) return fin;
   if (b) return b; // official files not out yet: keep the recorded finish

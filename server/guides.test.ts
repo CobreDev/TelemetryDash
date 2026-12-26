@@ -58,9 +58,9 @@ describe('guide PDF', () => {
 
   it('resumes only the same file (If-Range)', async () => {
     const first = await get({}, 'HEAD');
-    for (const validator of [first.headers.get('etag')!, first.headers.get('last-modified')!]) {
-      expect((await get({ Range: 'bytes=10-', 'If-Range': validator })).status).toBe(206);
-    }
+    expect((await get({ Range: 'bytes=10-', 'If-Range': first.headers.get('etag')! })).status).toBe(206);
+    // A replaced file can keep its date.
+    expect((await get({ Range: 'bytes=10-', 'If-Range': first.headers.get('last-modified')! })).status).toBe(200);
     const changed = await get({ Range: 'bytes=10-', 'If-Range': '"other"' });
     expect(changed.status).toBe(200);
     expect(await bytes(changed)).toEqual(pdf);
