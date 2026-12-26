@@ -47,6 +47,12 @@ nonisolated struct Replay: Decodable {
 
     var isImsa: Bool { source == "imsa-recording" }
 
+    /// The first step with a lap run; before it there is only the grid.
+    var openingStep: Int { frames.firstIndex { $0.lap >= 1 } ?? 0 }
+
+    /// Where play goes next; nil stops it, at the last step.
+    static func playStep(after step: Int, last: Int) -> Int? { step < last ? step + 1 : nil }
+
     /// The order on one step, for one class or all. A row naming no car is left out.
     func order(_ step: Int, classId: String?) -> [(car: Car, row: Row, position: Int?)] {
         guard frames.indices.contains(step) else { return [] }
@@ -192,6 +198,8 @@ private struct ReplayPlayer: View {
     @State private var step = 0.0
     @State private var raceClass: RaceClass?
     @State private var attempt = 0
+    @State private var playing = false
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -229,6 +237,20 @@ private struct ReplayPlayer: View {
         }
         .background(RacePalette.background)
         .task(id: attempt) { await load() }
+        // One lap a second, while the screen is up and the app is in use.
+        .task(id: playing) {
+            while playing, !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled, let replay else { return }
+                if let next = Replay.playStep(after: Int(step), last: replay.frames.count - 1) {
+                    step = Double(next)
+                } else {
+                    playing = false
+                }
+            }
+        }
+        .onChange(of: scenePhase) { if scenePhase != .active { playing = false } }
+        .onDisappear { playing = false }
     }
 
     @ViewBuilder private var header: some View {
@@ -276,6 +298,14 @@ private struct ReplayPlayer: View {
                 }
             }
             HStack(spacing: 4) {
+                if last > 0 {
+                    Button(playing ? "Pause replay" : "Play replay", systemImage: playing ? "pause.fill" : "play.fill") {
+                        // From the end it starts again.
+                        if !playing, current == last { step = Double(replay.openingStep) }
+                        playing.toggle()
+                    }
+                    .frame(minWidth: 44, minHeight: 44)
+                }
                 Button("Previous lap", systemImage: "chevron.backward") { step = Double(current - 1) }
                     .disabled(current == 0)
                     .frame(minWidth: 44, minHeight: 44)
@@ -346,6 +376,7 @@ private struct ReplayPlayer: View {
         guard let server = store.server, let file = server.replayFile(store.series, race.id) else { return }
         if replay == nil, let kept = await RaceServer.keptReplay(file) {
             replay = kept.replay
+            step = Double(kept.replay.openingStep)
             savedFrom = kept.date
         }
         problem = nil
@@ -354,6 +385,8 @@ private struct ReplayPlayer: View {
                 try await server.fetch($0, download: true)
             }
             guard !Task.isCancelled else { return }
+            // The place already reached stays when the server's copy replaces the phone's.
+            if replay == nil { step = Double(fresh.openingStep) }
             replay = fresh
             savedFrom = nil
             await saved()
