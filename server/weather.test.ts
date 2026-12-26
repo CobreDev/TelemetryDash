@@ -77,6 +77,39 @@ describe('track weather', () => {
     expect(calls).toBe(2);
   });
 
+  it.each([
+    ['an empty current reading', { ...data, current: {} }],
+    ['a null temperature', { ...data, current: { ...data.current, temperature_2m: null } }],
+    ['no hours', { ...data, hourly: { time: [], temperature_2m: [], precipitation_probability: [], precipitation: [], weather_code: [], wind_speed_10m: [], wind_direction_10m: [] } }],
+    ['hours full of nulls', { ...data, hourly: { ...data.hourly, temperature_2m: hours.map(() => null) } }],
+    ['a missing list', { ...data, hourly: { time: data.hourly.time } }],
+  ])('keeps the last good forecast over %s, or says there is none', async (_, bad) => {
+    let now = NOON;
+    let body: unknown = bad;
+    const source = weatherSource((async () => Response.json(body)) as typeof fetch, () => now);
+    const venue = venueByName(place.track)!;
+    expect(await source(venue)).toBeUndefined();
+    now += 3600_000;
+    body = data;
+    expect(await source(venue)).toMatchObject({ fetchedAt: now });
+    const good = now;
+    now += 3600_000;
+    body = bad;
+    expect(await source(venue)).toMatchObject({ data, fetchedAt: good });
+  });
+
+  it('leaves out hours with no figures instead of showing zeros', () => {
+    const gap = { ...data, hourly: { ...data.hourly, temperature_2m: hours.map((_, i) => (i === 13 ? null as unknown as number : 60)), precipitation: hours.map(() => null as unknown as number), precipitation_probability: hours.map(() => null) } };
+    const view = buildWeather(gap, place);
+    expect(view.hourly.map((h) => h.temperature)).not.toContain('0°F');
+    expect(view.hourly.map((h) => h.at)).not.toContain(hours[13]);
+    expect(view.rain).toEqual({ expectedAt: null, text: 'Rain forecast unavailable' });
+  });
+
+  it('does not promise a dry spell past the end of an old forecast', () => {
+    expect(buildWeather(data, { ...place, now: NOON + 100 * 3600_000 }).rain.text).toBe('Rain forecast unavailable');
+  });
+
   it('knows where every IMSA track is', () => {
     expect(calendar.filter((event) => !venueByName(event.track))).toEqual([]);
   });
