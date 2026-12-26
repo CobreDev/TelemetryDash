@@ -33,7 +33,7 @@ beforeAll(async () => {
   const start = Date.parse('2026-10-10T17:00:00Z');
   await mkdir(join(config.dataDir, 'imsa'), { recursive: true });
   await writeFile(join(config.dataDir, 'imsa', '7-test-track-weathertech-championship-race-20261010170000.jsonl.gz'),
-    Buffer.concat([update(start, 1, 'Green'), update(start + 100_000, 2, 'Green'), update(start + 200_000, 3, 'Checkered')].map((u) => gzipSync(`${JSON.stringify(u)}\n`))));
+    Buffer.concat([update(start, 1, 'Green'), update(start + 100_000, 2, 'Green'), update(start + 200_000, 3, 'Checkered'), update(start + 300_000, 3, '')].map((u) => gzipSync(`${JSON.stringify(u)}\n`))));
   vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-25T17:00:00Z') });
   vi.stubGlobal('fetch', async () => new Response('', { status: 403 }));
 });

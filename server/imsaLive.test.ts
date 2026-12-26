@@ -8,6 +8,7 @@ import { GONE_AFTER, liveState, toLive } from '../src/data/imsa/live';
 import { config } from './config';
 import { app } from './app';
 import { imsaCollector, imsaLive, parseJsonp } from './sources/imsaLive';
+import { recordedRaces } from './sources/imsaRecordings';
 
 const START = Date.UTC(2027, 0, 30, 19);
 const car = (A: number, N: string, extra = {}) =>
@@ -295,6 +296,38 @@ describe('IMSA live timing', () => {
     feed.modified = clock = START + GONE_AFTER + 60_000;
     await restarted.poll();
     expect(restarted.current()?.flag).toBe('Red');
+  });
+
+  it.each(['on a full board', 'on an empty board'])('keeps a finish seen %s through a blank flag and a restart', async (kind) => {
+    const { feed, fetcher } = fakeFeed();
+    let clock = START + 1_000;
+    const collector = imsaCollector(fetcher, () => clock);
+    const update = async (at: number, F: string, cars = [car(1, '023')]) => {
+      feed.results = board(cars);
+      feed.session = { R: 1, F, TR: '00:00:00' };
+      feed.modified = clock = START + at;
+      await collector.poll();
+    };
+    await update(0, 'Green');
+    const atFinish = kind === 'on a full board' ? undefined : [];
+    await update(20_000, 'Checkered', atFinish);
+    await update(40_000, '', atFinish);
+    expect(collector.current()).toMatchObject({ flag: 'Checkered', cars: [{ number: '023' }] });
+    expect((await recordedRaces())[0]?.board.flag).toBe('Checkered');
+
+    feed.down = true;
+    const restarted = imsaCollector(fetcher, () => clock + 60_000);
+    await restarted.poll();
+    expect(restarted.current()).toMatchObject({ flag: 'Checkered', cars: [{ number: '023' }] });
+    expect(restarted.flags().map((p) => p.flag)).toEqual(['green', 'checkered']);
+
+    // The next session starts clean.
+    feed.down = false;
+    feed.results = board([car(1, '023')], 2);
+    feed.session = { R: 2, F: '', TR: '01:00:00' };
+    feed.modified = clock = START + 120_000;
+    await restarted.poll();
+    expect(restarted.current()?.flag).toBeNull();
   });
 
   it('calls a session with the chequered flag finished, not stale', () => {

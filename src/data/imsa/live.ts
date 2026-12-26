@@ -36,6 +36,21 @@ export function imsaFlag(flag: string | null | undefined): ImsaFlag | null {
   return text.includes('green') ? 'green' : null;
 }
 
+type FlagAndClock = { flag: string | null; elapsed?: string | null; remaining?: string | null };
+
+/**
+ * One per session, given each look at it in turn. The chequered flag can't be taken back, so a
+ * blank flag, or anything else, after it reads as the finish still.
+ */
+export function finishKeeper() {
+  let finish: FlagAndClock | undefined;
+  return <T extends FlagAndClock>(live: T): T => {
+    if (imsaFlag(live.flag) === 'checkered') finish = { flag: live.flag, elapsed: live.elapsed, remaining: live.remaining };
+    else if (finish) return { ...live, flag: finish.flag, elapsed: live.elapsed ?? finish.elapsed, remaining: live.remaining ?? finish.remaining };
+    return live;
+  };
+}
+
 export type LiveState = 'live' | 'stale' | 'finished';
 
 export function liveState(flag: string | null, age: number): LiveState {

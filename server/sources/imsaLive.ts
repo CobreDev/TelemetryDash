@@ -3,13 +3,13 @@
 import { appendFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { ACTIVE_FOR, GONE_AFTER, imsaFlag, isWeatherTechSession, STALE_AFTER, toLive, type FeedResults, type FeedSession } from '../../src/data/imsa/live';
+import { ACTIVE_FOR, finishKeeper, GONE_AFTER, imsaFlag, isWeatherTechSession, STALE_AFTER, toLive, type FeedResults, type FeedSession } from '../../src/data/imsa/live';
 import { stintTracker } from '../../src/data/imsa/stints';
 import { SAME_SESSION, type ImsaLive } from '../../src/data/imsa/types';
 import { config } from '../config';
 import { alkamel } from './alkamel';
 import { flagTracker } from './imsaFlags';
-import { latestSession, observeFrame, recordingName, replaySession } from './imsaRecordings';
+import { keepFinish, latestSession, observeFrame, recordingName, replaySession } from './imsaRecordings';
 
 const ACTIVE_POLL = 10_000;
 const IDLE_POLL = 60_000;
@@ -83,6 +83,10 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
   let skipped = '';
   let stints = stintTracker();
   let flags = flagTracker();
+  let keep = finishKeeper();
+  /** The leaderboard the snapshot's cars came from, and the flag last recorded. */
+  let shownBoard: { data: FeedResults; modified: number } | null = null;
+  let recordedFlag: string | undefined;
   let tracking = '';
   let restored = false;
   // A recording per server run: a write cut off by a restart can't spoil what comes after.
@@ -100,19 +104,23 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
   async function catchUp(name: string, newest: number) {
     const rebuilt = stintTracker();
     const seen = flagTracker();
+    const finish = finishKeeper();
     await replaySession(name, (frame) => {
       if (frame.at <= newest && newest - frame.at < SAME_SESSION) {
         observeFrame(rebuilt, frame);
         seen.observe(frame.results, frame.session, frame.at, undefined, frame.heardAt);
+        keepFinish(finish, frame);
       }
     }).catch((e: Error) => console.warn(`IMSA stint replay failed: ${e.message}`));
     stints = rebuilt;
     flags = seen;
+    keep = finish;
     tracking = name;
   }
 
   function show(results: FeedResults, session: FeedSession | null, updatedAt: number) {
-    const live = { ...toLive(results, session, updatedAt), flagHeardAt: session ? lastSession?.heardAt : undefined, feedChangedAt: changedAt };
+    shownBoard = { data: results, modified: updatedAt };
+    const live = { ...keep(toLive(results, session, updatedAt)), flagHeardAt: session ? lastSession?.heardAt : undefined, feedChangedAt: changedAt };
     shown = recordingName(results);
     const finished = isFinished(live.flag);
     snapshot = { ...live, cars: live.cars.map((car) => ({ ...car, pit: stints.info(car.number, finished) })) };
@@ -125,6 +133,8 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
     const { at, boardAt = at, sessionAt, results: board, session: info } = latest.frame;
     stints = latest.stints;
     flags = latest.flags;
+    keep = latest.keep;
+    recordedFlag = info?.F;
     tracking = latest.name;
     results.restore(board, boardAt, latest.frame.boardAt);
     if (info) {
@@ -197,16 +207,20 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
         const empty = !toLive(board.data, null, board.modified).cars.length;
         if (usable && info) flags.observe(board.data, usable.data, usable.modified, info.heardAt);
         // An empty or missing table doesn't replace a session's cars: keep them, as old as they are.
-        if ((empty || lost) && snapshot?.cars.length && shown === name) {
-          const { flag, elapsed, remaining } = toLive(board.data, usable?.data ?? null, board.modified);
+        const kept = (empty || lost) && snapshot?.cars.length && shown === name;
+        if (kept && snapshot) {
+          const { flag, elapsed, remaining } = keep(toLive(board.data, usable?.data ?? null, board.modified));
           snapshot = { ...snapshot, flag, elapsed, remaining, flagHeardAt: usable?.heardAt, feedChangedAt: newest };
         } else {
           stints.observe(board.data, usable?.data ?? null, board.modified, usable?.modified);
           show(board.data, usable?.data ?? null, board.modified);
         }
         const active = now() - newest < ACTIVE_FOR;
-        if (active && !empty && (board.changed || usable?.changed)) {
-          const raw = { boardAt: board.modified, sessionAt: usable?.modified, flagDated: session.dated() || undefined, heardAt: usable?.heardAt, results: board.data, session: usable?.data ?? null };
+        // A flag that changes over an empty board is recorded with the board still shown.
+        const table = !empty ? board : kept && usable && usable.data.F !== recordedFlag ? shownBoard : null;
+        if (active && table && (empty || board.changed || usable?.changed)) {
+          recordedFlag = usable?.data.F;
+          const raw = { boardAt: table.modified, sessionAt: usable?.modified, flagDated: session.dated() || undefined, heardAt: usable?.heardAt, results: table.data, session: usable?.data ?? null };
           await record(newest, raw)
             .catch((e: Error) => console.warn(`IMSA recording failed: ${e.message}`));
         }

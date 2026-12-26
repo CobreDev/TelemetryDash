@@ -430,6 +430,9 @@ nothing more. `weathertech` too.
   class gap, driver, last lap, laps, stops and pit road, as the feed gave them. Laps never
   recorded have no step, and the note says how many. Always unofficial.
 - **Flag:** the one the lap ran under (NASCAR), or showing at that moment (IMSA).
+- **IMSA finish:** once the checkered flag has been seen, that session stays finished whatever the
+  feed says next (a blank flag, say): live, after a restart, in recaps and in replay. A flag that
+  changes while IMSA's leaderboard is empty is recorded with the last board, so a restart keeps it.
 - **Server load:** a replay is built once, one at a time, and the last four are kept gzipped in
   memory (NASCAR's for 10 minutes, as its files can change).
 

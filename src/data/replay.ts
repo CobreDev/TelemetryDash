@@ -2,7 +2,7 @@
 // files, IMSA's from this server's recordings. Every figure is one the source gave; no gaps are
 // worked out from lap times (they drift), and a lap nobody recorded has no frame.
 import { lapTime } from '../format/format';
-import { isRaceSession, imsaFlag, toLive, type FeedResults, type FeedSession } from './imsa/live';
+import { isRaceSession, imsaFlag, toLive, type FeedResults, type FeedSession, finishKeeper } from './imsa/live';
 import type { ImsaEntry } from './imsa/types';
 import { flagFromFeed, NO_TIME, type FeedLapTimes, type FeedPitStop, type FeedRaceResult } from './nascar/feed';
 import { parseDriverName } from './nascar/names';
@@ -149,9 +149,10 @@ export function imsaReplayBuilder() {
   const index = new Map<string, number>();
   const byLap = new Map<number, ReplayFrame>();
   let last: { lap: number; update: ReplayUpdate } | undefined;
+  const keep = finishKeeper();
 
   function frame(lap: number, { results, session, at }: ReplayUpdate): ReplayFrame {
-    const live = toLive(results, session, at);
+    const live = keep(toLive(results, session, at));
     return {
       lap,
       flag: imsaFlag(live.flag) ?? 'none',
@@ -185,6 +186,7 @@ export function imsaReplayBuilder() {
       const leader = classed.find((c) => c.A === 1);
       const lap = leader?.L ?? Math.max(...classed.map((c) => c.L ?? 0));
       last = { lap, update };
+      keep(toLive(update.results, update.session, update.at));
       if (!byLap.has(lap) && byLap.size < MAX_LAPS) byLap.set(lap, frame(lap, update));
     },
     build(head: Head, entries: ImsaEntry[] = []): Replay {

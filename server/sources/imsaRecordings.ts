@@ -3,7 +3,7 @@ import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createGunzip } from 'node:zlib';
 import { matchImsaEvent } from '../../src/data/imsa/calendar';
-import { isRaceSession, isWeatherTechSession, toLive, type FeedResults, type FeedSession } from '../../src/data/imsa/live';
+import { finishKeeper, isRaceSession, isWeatherTechSession, toLive, type FeedResults, type FeedSession } from '../../src/data/imsa/live';
 import { stintTracker, type StintTracker } from '../../src/data/imsa/stints';
 import { SAME_SESSION, type ImsaLive, ImsaRecordedRace } from '../../src/data/imsa/types';
 import { config } from '../config';
@@ -71,6 +71,10 @@ async function readFrames(path: string, onFrame: (frame: Frame) => void) {
 export const observeFrame = (stints: StintTracker, frame: Frame) =>
   stints.observe(frame.results, frame.session, frame.boardAt ?? frame.at, frame.at);
 
+/** Takes each update into a session's finish, if it has one. */
+export const keepFinish = (keep: ReturnType<typeof finishKeeper>, frame: Frame) =>
+  keep(toLive(frame.results, frame.session, frame.at));
+
 /** Every recorded update of one session, oldest first: how stints survive a restart. */
 export async function replaySession(name: string, onFrame: (frame: Frame) => void) {
   for (const path of (await recordingFiles(join(config.dataDir, 'imsa'))).get(name) ?? []) await readFrames(path, onFrame);
@@ -80,7 +84,7 @@ export async function replaySession(name: string, onFrame: (frame: Frame) => voi
  * The session most recently written: its last update, stints, flags and newest flag file's date, from
  * one read of its files. The last frame may have no flag file, and older recordings no `flagDated`.
  */
-export async function latestSession(): Promise<{ name: string; frame: Frame; stints: StintTracker; flags: FlagTracker; flagDated: number } | undefined> {
+export async function latestSession(): Promise<{ name: string; frame: Frame; stints: StintTracker; flags: FlagTracker; keep: ReturnType<typeof finishKeeper>; flagDated: number } | undefined> {
   const sessions = await recordingFiles(join(config.dataDir, 'imsa'));
   const files = await Promise.all([...sessions].flatMap(([name, paths]) => paths.map(async (path) =>
     ({ name, path, written: (await stat(path).catch(() => undefined))?.mtimeMs ?? 0 }))));
@@ -89,6 +93,7 @@ export async function latestSession(): Promise<{ name: string; frame: Frame; sti
     let last: Frame | undefined;
     let stints = stintTracker();
     let flags = flagTracker();
+    let keep = finishKeeper();
     let flagDated = 0;
     for (const path of sessions.get(name)!) {
       await readFrames(path, (frame) => {
@@ -96,15 +101,17 @@ export async function latestSession(): Promise<{ name: string; frame: Frame; sti
         if (last && frame.at - last.at > SAME_SESSION) {
           stints = stintTracker();
           flags = flagTracker();
+          keep = finishKeeper();
           flagDated = 0;
         }
         observeFrame(stints, frame);
         flags.observe(frame.results, frame.session, frame.at, undefined, frame.heardAt);
         flagDated = Math.max(flagDated, frame.flagDated ?? frame.sessionAt ?? 0);
+        keepFinish(keep, frame);
         last = frame;
       });
     }
-    if (last) return { name, frame: last, stints, flags, flagDated };
+    if (last) return { name, frame: last, stints, flags, keep, flagDated };
   }
   return undefined;
 }
@@ -114,10 +121,10 @@ function raceFrame(frame: Frame) {
   return isWeatherTechSession(title) && isRaceSession(title) && frame.results.B!.length > 0;
 }
 
-interface Run { first: number; last: Frame; stints: StintTracker }
+interface Run { first: number; last: Frame; stints: StintTracker; keep: ReturnType<typeof finishKeeper> }
 
-function recordingOf({ first, last, stints }: Run, paths: string[]): Recording | undefined {
-  const live = toLive(last.results, last.session, last.boardAt ?? last.at);
+function recordingOf({ first, last, stints, keep }: Run, paths: string[]): Recording | undefined {
+  const live = keep(toLive(last.results, last.session, last.boardAt ?? last.at));
   if (!live.cars.length || !live.event.trim()) return undefined;
   // A recording is over, so there's no next stop to estimate.
   const board = { ...live, cars: live.cars.map((car) => ({ ...car, pit: stints.info(car.number, true) })) };
@@ -134,9 +141,10 @@ async function readRaces(paths: string[]): Promise<Recording[]> {
     await readFrames(path, (frame) => {
       if (!raceFrame(frame)) return;
       let run = runs.at(-1);
-      if (!run || frame.at - run.last.at > SAME_SESSION) runs.push((run = { first: frame.at, last: frame, stints: stintTracker() }));
+      if (!run || frame.at - run.last.at > SAME_SESSION) runs.push((run = { first: frame.at, last: frame, stints: stintTracker(), keep: finishKeeper() }));
       if (frame.at >= run.last.at) run.last = frame;
       observeFrame(run.stints, frame);
+      keepFinish(run.keep, frame);
     });
   }
   return runs.map((run) => recordingOf(run, paths)).filter((race): race is Recording => !!race);
