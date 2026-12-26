@@ -249,12 +249,18 @@ private nonisolated final class Stub: URLProtocol, @unchecked Sendable {
         await #expect(throws: URLError.self) { try await save(in: folder, withPDF: true) }
         down = ""
         fetched = []
-        try await save(in: GuideDownload.artRoot(in: folder), withPDF: false)
+        try await save(in: GuideDownload.artRoot(for: server, in: folder), withPDF: false)
         #expect(fetched == ["5.jpg"])
 
         fetched = []
         try await save(in: folder, withPDF: true)
         #expect(fetched == ["guide.pdf"])
+    }
+
+    @Test func addressesThatLookAlikeKeepTheirOwnPictures() throws {
+        let first = try #require(RaceServer("guide.local/race-a"))
+        let second = try #require(RaceServer("guide.local/race_a"))
+        #expect(GuideDownload.artRoot(for: first) != GuideDownload.artRoot(for: second))
     }
 
     /// A guide whose pictures are real enough to decode, with a version after the picture.

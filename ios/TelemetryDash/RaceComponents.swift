@@ -276,11 +276,13 @@ enum GuideAssets {
     /// Full car pictures and saved entry lists, so a screen redrawn each second doesn't re-read them.
     private static let pictures: NSCache<NSString, UIImage> = limitedCache(40_000_000)
     private static var rosters: [String: [CarEntry]] = [:]
+    private static var newestFirst: [String: [URL]] = [:]
 
     static func clearCache() {
         LiveryThumbnail.cache.removeAllObjects()
         pictures.removeAllObjects()
         rosters = [:]
+        newestFirst = [:]
     }
 
     private static func picture(_ url: URL, keep: Bool) -> UIImage? {
@@ -290,14 +292,27 @@ enum GuideAssets {
         return image
     }
 
-    private static func savedEntries(_ guide: String) -> [CarEntry] {
-        for folder in folders {
-            let key = "\(folder.path)/\(guide)"
-            let entries = rosters[key] ?? GuideDownload.entries(guide, in: folder)
-            rosters[key] = entries
-            if !entries.isEmpty { return entries }
-        }
-        return []
+    /// The folders holding a copy of a guide, the most recently saved first. Its list, pictures
+    /// and name all come from the first, so a number can't get another copy's car.
+    private static func copies(_ guide: String) -> [URL] {
+        let key = folders.map(\.path).joined(separator: "|") + "|" + guide
+        if let held = newestFirst[key] { return held }
+        let found = folders
+            .filter { FileManager.default.fileExists(atPath: $0.appending(path: "guides/\(guide)").path) }
+            .map { ($0, GuideDownload.saved(guide, in: $0)?.savedAt ?? .distantPast) }
+            .sorted { $0.1 > $1.1 }
+            .map(\.0)
+        newestFirst[key] = found
+        return found
+    }
+
+    private static func savedEntries(_ guide: String, in folder: URL?) -> [CarEntry] {
+        guard let folder else { return [] }
+        let key = "\(folder.path)/\(guide)"
+        if let held = rosters[key] { return held }
+        let entries = GuideDownload.entries(guide, in: folder)
+        rosters[key] = entries
+        return entries
     }
 
     /// The newest finished race's guide saved from the server, whose art stands in as on the web.
@@ -312,7 +327,8 @@ enum GuideAssets {
         }
         var guides = [weekend.id]
         for guide in [latestRace, "daytona-2026"].compactMap(\.self) where !guides.contains(guide) {
-            let entries = guide == "daytona-2026" ? archive?.entries ?? [] : savedEntries(guide)
+            let entries = guide == "daytona-2026"
+                ? archive?.entries ?? [] : savedEntries(guide, in: copies(guide).first)
             if entries.contains(where: {
                 $0.number == car.number && key($0.team) == key(car.team) && key($0.vehicle) == key(car.vehicle)
             }) { guides.append(guide) }
@@ -323,10 +339,12 @@ enum GuideAssets {
     /// What to call a guide that stands in for the weekend's own.
     static func label(_ guide: String, archive: RaceWeekend?) -> String {
         if guide == "daytona-2026" { return archive?.name ?? "Earlier" }
-        return folders.lazy.compactMap { GuideDownload.saved(guide, in: $0) }.first?.label ?? "Earlier"
+        return copies(guide).first.flatMap { GuideDownload.saved(guide, in: $0) }?.label ?? "Earlier"
     }
 
     private static func file(_ name: String, guide: String) -> URL? {
+        // A picture only from the newest copy; the PDF from any, since automatic copies have none.
+        let folders = name == "guide.pdf" ? copies(guide) : Array(copies(guide).prefix(1))
         for folder in folders {
             let saved = folder.appending(path: "guides/\(guide)/\(name)")
             if FileManager.default.fileExists(atPath: saved.path) { return saved }
@@ -352,7 +370,9 @@ enum GuideAssets {
                     archive: RaceWeekend?) -> (url: URL, page: Int?)? {
         for guide in sources(for: car, weekend: weekend, archive: archive) {
             if let url = file("guide.pdf", guide: guide) {
-                let entries = savedEntries(guide)
+                // Page numbers come from the copy the PDF is in.
+                let holder = copies(guide).first { url.path.hasPrefix($0.path + "/") }
+                let entries = savedEntries(guide, in: holder)
                     + (guide == weekend.id ? weekend.entries : guide == "daytona-2026" ? archive?.entries ?? [] : [])
                 return (url, entries.first { $0.number == car.number && $0.guidePage != nil }?.guidePage)
             }

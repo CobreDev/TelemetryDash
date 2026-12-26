@@ -19,6 +19,33 @@ struct SavedDataTests {
                     source: URL(string: "https://example.com")!, sourceTitle: "", sessions: [], entries: [], guide: nil)
     }
 
+    @Test func anOlderCopyNeverSuppliesAPictureTheNewerOneDropped() throws {
+        let folder = try folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let saved = folder.appending(path: "saved"), art = folder.appending(path: "art")
+        func write(_ root: URL, at time: TimeInterval, picture: Bool) throws {
+            let guide = root.appending(path: "guides/x-2027")
+            try FileManager.default.createDirectory(at: guide.appending(path: "cars"),
+                                                    withIntermediateDirectories: true)
+            let info = SavedGuide(label: "X", savedAt: Date(timeIntervalSince1970: time),
+                                  pictures: 1, hasPDF: false, bytes: 1)
+            try JSONEncoder().encode(info).write(to: guide.appending(path: "info.json"))
+            guard picture else { return }
+            try UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).jpegData(withCompressionQuality: 1) { _ in }
+                .write(to: guide.appending(path: "cars/7.jpg"))
+        }
+        let before = (GuideAssets.savedFolder, GuideAssets.artFolder)
+        defer {
+            (GuideAssets.savedFolder, GuideAssets.artFolder) = before
+            GuideAssets.clearCache()
+        }
+        (GuideAssets.savedFolder, GuideAssets.artFolder) = (saved, art)
+        try write(saved, at: 1, picture: true)
+        try write(art, at: 2, picture: false)
+        GuideAssets.clearCache()
+        #expect(GuideAssets.image(for: car, weekend: weekend, archive: nil) == nil)
+    }
+
     @Test func aCarPictureAndTheEntryListAreReadOnce() throws {
         let folder = try folder()
         defer { try? FileManager.default.removeItem(at: folder) }

@@ -325,7 +325,7 @@ final class RaceStore {
         published = bundled.weekends
         radioStream = bundled.radio
         GuideAssets.savedFolder = server?.folder()
-        GuideAssets.artFolder = server?.folder(in: GuideDownload.artRoot())
+        GuideAssets.artFolder = server.map { $0.folder(in: GuideDownload.artRoot(for: $0)) }
         GuideAssets.latestRace = server.flatMap { defaults.string(forKey: Self.latestArtKey($0)) }
         // The last copy from this server works without a signal.
         if let file = server?.folder().appending(path: "season.json"),
@@ -445,7 +445,7 @@ final class RaceStore {
             guard let latest = try await GuideDownload.latestRace(
                 before: clock().formatted(days), ends: ends, get: { try await server.fetch($0) }),
                 server == self.server else { return false }
-            let root = GuideDownload.artRoot()
+            let root = GuideDownload.artRoot(for: server)
             let held = GuideDownload.saved(latest.event, in: server.folder(in: root))
             // The 2026 pictures are built in. Pictures only: the PDF waits for "Save weekend".
             if latest.event != "daytona-2026", held == nil || held?.revision != latest.revision {

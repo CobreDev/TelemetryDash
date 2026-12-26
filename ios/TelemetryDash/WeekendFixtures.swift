@@ -1,3 +1,4 @@
+import CryptoKit
 import UIKit
 
 enum RaceClass: String, CaseIterable, Codable {
@@ -444,8 +445,11 @@ enum GuideDownload {
     }
 
     /// The automatic pictures live apart from "Save weekend", so neither touches the other's files.
-    static func artRoot(in root: URL = URL.applicationSupportDirectory) -> URL {
-        root.appending(path: "latest-art", directoryHint: .isDirectory)
+    /// Named by a hash of the whole address: `folder(in:)` alone reads "/race-a" and "/race_a" alike.
+    static func artRoot(for server: RaceServer, in root: URL = URL.applicationSupportDirectory) -> URL {
+        let address = SHA256.hash(data: Data(server.base.absoluteString.utf8))
+            .prefix(8).map { String(format: "%02x", $0) }.joined()
+        return root.appending(path: "latest-art/\(address)", directoryHint: .isDirectory)
     }
 
     /// What the files in a half-finished download belong to.
