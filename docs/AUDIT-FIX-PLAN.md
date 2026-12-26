@@ -3,6 +3,24 @@
 Covers every open item from `AUDIT.md` (IDs S and P are from `BUG-HUNT.md`). Branch
 `race-features`. Line numbers move; search by name.
 
+## Roadmap and status (updated December 25, 2026)
+
+| Stage | What gets fixed | Target | Status |
+| --- | --- | --- | --- |
+| 1 | Red flag display, lost finish, alerts, widgets | Jan 3 | Done, on the phone, not pushed. Review fixes in `REVIEW-FIX-PLAN.md`; the last three were not re-reviewed |
+| 2 | Server ready for Unraid | Jan 8 | Next |
+| 3 | Right numbers and weak signal | Jan 14 | Not started |
+| 4 | Phone behavior and battery | Jan 18 | Not started |
+| 5 | Confusing screens (IMSA first) | Jan 18 | Not started |
+| 6 | NASCAR problems | Mid-February | Not started |
+| 7 | Cleanup, nothing visible | After the Rolex 24 | Not started |
+
+Owner: sign in to Xcode before Jan 1, 6:44 PM; approve the push and copy files to Unraid in stage 2;
+use the Roar (Jan 22 to 24) to check red flags, alerts, widgets, radio and battery.
+
+Not in any stage (after the Rolex 24): track map and "coming around" timer; race log, share cards and
+photo helper; Siri and car-screen controls; IndyCar.
+
 ## Rules
 
 - Sonnet 5.6 builds, Haiku 5.5 runs tests, Opus 5.6 reviews each stage. Commit per fix group.
