@@ -554,9 +554,9 @@ final class RaceStore {
                                                   get: { try await server.persistentFetch($0) },
                                                   progress: { downloading = (id, $0) })
             if server == self.server {
-                nascar[series] = copy.weekend
-                nascarTiming[series] = copy.timing
-                conditions[series] = copy.conditions
+                nascar[series] = (nascar[series] ?? copy.weekend).keeping(newer: copy.weekend)
+                nascarTiming[series] = (nascarTiming[series] ?? copy.timing).keeping(newer: copy.timing)
+                conditions[series] = (conditions[series] ?? copy.conditions).keeping(newer: copy.conditions)
                 if copy.weekend.problem == nil, let schedule = copy.weekend.schedule {
                     await updateReminders(series, with: schedule)
                 }

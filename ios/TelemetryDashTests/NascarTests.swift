@@ -148,7 +148,7 @@ struct NascarStalenessTests {
 }
 
 /// Stands in for the server: a path ending decides the answer, and `down` cuts the signal there.
-private struct FakeServer {
+struct FakeServer {
     var race = "Daytona 500"
     var down: String?
     var missing: [String] = []

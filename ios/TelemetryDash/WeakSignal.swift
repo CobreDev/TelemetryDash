@@ -177,10 +177,10 @@ struct NascarSaved: Codable {
                      in root: URL = URL.applicationSupportDirectory, get: @escaping RaceGet,
                      progress: (Double) -> Void) async throws
         -> (weekend: NascarWeekend, timing: NascarTiming, conditions: TrackConditions) {
-        let (weekend, failure) = await RaceServer.nascarWeekend(series, after: held, get: get)
+        var (weekend, failure) = await RaceServer.nascarWeekend(series, after: held, get: get)
         if let failure { throw failure }
-        let timing = try await RaceServer.nascarTiming(series, get: get)
-        let (conditions, lost) = await RaceServer.conditions(
+        var timing = try await RaceServer.nascarTiming(series, get: get)
+        var (conditions, lost) = await RaceServer.conditions(
             series, after: server.keptConditions(series, in: root) ?? TrackConditions(), get: get)
         if let lost { throw lost }
 
@@ -237,6 +237,13 @@ struct NascarSaved: Codable {
             try? files.removeItem(at: target)
             try files.copyItem(at: file, to: target)
         }
+        // The screens may have read something newer while the art came in.
+        func meanwhile<Value: Decodable>(_ file: URL) -> Value? {
+            (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Value.self, from: $0) }
+        }
+        weekend = weekend.keeping(newer: meanwhile(staging.appending(path: "weekend.json")))
+        timing = timing.keeping(newer: meanwhile(staging.appending(path: "timing.json")))
+        conditions = conditions.keeping(newer: meanwhile(server.conditionsFile(series, in: root)))
         try JSONEncoder().encode(weekend).write(to: staging.appending(path: "weekend.json"))
         try JSONEncoder().encode(timing).write(to: staging.appending(path: "timing.json"))
         let art = try files.contentsOfDirectory(at: badges, includingPropertiesForKeys: [.fileSizeKey])

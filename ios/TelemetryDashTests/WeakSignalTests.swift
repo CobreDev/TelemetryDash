@@ -100,4 +100,39 @@ struct WeakSignalTests {
         #expect(forecast)
         await saving.value
     }
+
+    // P4
+    @Test func aSlowSaveKeepsWhatTheScreensReadMeanwhile() async throws {
+        let server = try #require(RaceServer(host()))
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: root) }
+        var polled = false
+        let later = Date(timeIntervalSince1970: (Date.now.timeIntervalSince1970 + 100).rounded())
+        let fake = FakeServer()
+        let saved = try await NascarSaved.save(.cup, from: server, after: NascarWeekend(), in: root, get: { path in
+            // The screens read again while the pictures are still coming.
+            if path.hasSuffix(".png"), !polled {
+                polled = true
+                server.keepJSON(NascarTiming(problem: "newer"), at: server.nascarFile(.cup, "timing.json", in: root))
+                let weekend = NascarWeekend(problem: "newer", checked: .now, chaseChecked: .now)
+                server.keepJSON(weekend, at: server.nascarFile(.cup, "weekend.json", in: root))
+                var conditions = TrackConditions()
+                conditions.weatherChecked = later
+                conditions.watchChecked = later
+                server.keep(conditions, .cup, in: root)
+            }
+            return try await fake.get(path)
+        }, progress: { _ in })
+        func file<Value: Decodable>(_ name: String) throws -> Value {
+            try JSONDecoder().decode(Value.self, from: Data(contentsOf: server.nascarFile(.cup, name, in: root)))
+        }
+        let timing: NascarTiming = try file("timing.json")
+        let weekend: NascarWeekend = try file("weekend.json")
+        #expect(timing.problem == "newer" && saved.timing.problem == "newer")
+        #expect(weekend.problem == "newer" && saved.weekend.problem == "newer")
+        SavedCopies.flush()
+        let conditions = try #require(server.keptConditions(.cup, in: root))
+        #expect(conditions.weatherChecked == later && conditions.watchChecked == later)
+        #expect(saved.conditions.weatherChecked == later && saved.conditions.watchChecked == later)
+    }
 }

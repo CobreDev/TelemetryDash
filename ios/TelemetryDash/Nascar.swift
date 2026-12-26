@@ -230,6 +230,13 @@ struct NascarTiming: Codable {
     var staleFrom: Date { checked.addingTimeInterval(90 - feedAge) }
 }
 
+extension NascarTiming {
+    /// This, unless `other` was fetched since.
+    func keeping(newer other: NascarTiming?) -> NascarTiming {
+        other.map { $0.checked > checked ? $0 : self } ?? self
+    }
+}
+
 /// What the server last said about one NASCAR series.
 struct NascarWeekend: Codable {
     var schedule: NascarSchedule?
@@ -240,6 +247,23 @@ struct NascarWeekend: Codable {
     /// When the schedule and qualifying, and the standings, were last fetched.
     var checked: Date?
     var chaseChecked: Date?
+
+    /// This, with whatever `other` fetched since.
+    func keeping(newer other: NascarWeekend?) -> NascarWeekend {
+        guard let other else { return self }
+        var next = self
+        if other.checked ?? .distantPast > checked ?? .distantPast {
+            next.schedule = other.schedule
+            next.qualifying = other.qualifying
+            next.problem = other.problem
+            next.checked = other.checked
+        }
+        if other.chaseChecked ?? .distantPast > chaseChecked ?? .distantPast {
+            next.chase = other.chase
+            next.chaseChecked = other.chaseChecked
+        }
+        return next
+    }
 
     /// Between seasons "no upcoming race" is an answer, not a failure.
     var answeredNoRace: Bool { problem == RaceServer.noRace || problem == RaceServer.noRaceListed }
