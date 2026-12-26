@@ -60,7 +60,6 @@ struct RaceBrowser<Item: Hashable, Primary: View, Detail: View>: View {
                 NavigationStack(path: $path) {
                     chrome {
                         primary(.single) { path = [$0] }
-                            .onAppear { store.showsPanes = false }
                     }
                     .navigationDestination(for: Item.self) { item in
                         detail(item)
@@ -68,6 +67,8 @@ struct RaceBrowser<Item: Hashable, Primary: View, Detail: View>: View {
                             .navigationBarTitleDisplayMode(.inline)
                     }
                 }
+                // On the stack, as folding with a car open shows that page and not the list.
+                .onAppear { store.showsPanes = false }
             case .columns, .tabletop:
                 NavigationStack {
                     chrome {

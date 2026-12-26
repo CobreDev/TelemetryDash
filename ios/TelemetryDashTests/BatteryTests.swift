@@ -42,6 +42,48 @@ struct BatteryTests {
         #expect(surfaces.due(store, at: start.addingTimeInterval(60)))
     }
 
+    @Test func theLockedRadioKeepsImsaOnTheLockScreenFromANascarTab() throws {
+        let radio = Radio(live: false) { _ in nil }
+        let store = RaceStore(defaults: defaults, radio: radio)
+        radio.play(try #require(URL(string: "https://radio.example.com")))
+        try store.showLive(Data(#"""
+        {"now":5000000,"live":{"event":"E","session":"Race","updatedAt":4999000,"flag":"Red",
+        "cars":[{"number":"7","classId":"GTP"}]}}
+        """#.utf8))
+        store.series = .cup
+        var shown: RaceSnapshot?
+        let surfaces = Surfaces(read: { nil }, write: { shown = $0 })
+        #expect(surfaces.due(store, at: start))
+        surfaces.update(store, background: true)
+        #expect(shown?.series == "IMSA" && shown?.flag == .red)
+    }
+
+    @Test func alertsTurnedOffWhileAnOldAddressFailsStillReachTheServer() async {
+        let (first, second) = (host(), host())
+        let store = store()
+        var last: Bool?
+        var turnOff = true
+        store.sendChoices = { server, choices in
+            if server.base.host() == first, choices?.enabled == false {
+                if turnOff {
+                    turnOff = false
+                    store.alertsOn = false
+                }
+                throw URLError(.cannotFindHost)
+            }
+            if let choices { last = choices.enabled }
+            return AlertsAnswer(topic: "t")
+        }
+        await store.connect(to: first)
+        store.alertsOn = true
+        await store.syncAlerts()
+        await store.connect(to: second)
+        await store.syncAlerts()
+        await store.syncAlerts()
+        #expect(!turnOff)
+        #expect(last == false)
+    }
+
     @Test func aRetiredAddressIsTriedEveryFiveMinutesAndOnReturn() async {
         let (first, second) = (host(), host())
         let store = store()

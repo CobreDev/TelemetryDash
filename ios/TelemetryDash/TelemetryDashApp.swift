@@ -715,13 +715,15 @@ final class RaceStore {
             var off = alertChoices
             off.enabled = false
             let unsent = alertsUnsent
+            let choices = alertChoices
             if alertsOn { defaults.set(true, forKey: Self.alertsUnsentKey) }
             do {
                 _ = try await sendChoices(old, off)
                 alertsRetired.removeAll { $0 == address }
             } catch let error as URLError where Self.neverSent.contains(error.code) {
-                // It can't have taken the "off", so there is nothing to send again.
-                defaults.set(unsent, forKey: Self.alertsUnsentKey)
+                // It can't have taken the "off", so there is nothing to send again. A change made
+                // meanwhile still has to go.
+                if choices == alertChoices { defaults.set(unsent, forKey: Self.alertsUnsentKey) }
                 continue
             } catch {}
             tried = true

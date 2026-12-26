@@ -736,6 +736,8 @@ Per race, live or finished (until the weekend ends). No season-long rankings.
 - **IMSA Radio** keeps playing when you switch to NASCAR; NASCAR screens show a Stop IMSA Radio
   button while it plays. Background time is held from the first silent second, and Play or return
   to the app retries at once.
+- **Locked with the radio on,** IMSA is polled and shown on the Lock Screen and widgets whichever
+  sport was left open.
 - **NASCAR > Automatic** closes open pages and follows the server; a car beside the list doesn't
   stop it following.
 - **Battery:** battles back off to once a minute when nothing answers. Radar and flag reads run only

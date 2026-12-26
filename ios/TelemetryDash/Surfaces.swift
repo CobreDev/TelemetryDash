@@ -3,10 +3,11 @@ import UIKit
 import WidgetKit
 
 extension RaceSnapshot {
-    /// What the sport on screen shows, or nil while it has nothing to show.
-    @MainActor init?(_ store: RaceStore) {
+    /// What `series`, by default the sport on screen, shows, or nil while it has nothing to show.
+    @MainActor init?(_ store: RaceStore, series shown: Series? = nil) {
         let server = store.server?.base.absoluteString
-        if store.series == .imsa {
+        let shown = shown ?? store.series
+        if shown == .imsa {
             guard let session = store.live?.live, !session.cars.isEmpty else { return nil }
             let flag = Flag(TowerFlag(session.flag))
             let cars = session.cars.filter { store.favorites.contains($0.number) }
@@ -30,9 +31,9 @@ extension RaceSnapshot {
                       finalOf: session.isFinished ? "\(name) · \(Self.day(session.updated))" : nil,
                       stale: store.liveKept)
         } else {
-            guard let timing = store.nascarTiming[store.series] else { return nil }
-            let pins = store.nascarPins[store.series] ?? []
-            let series = Self.name(of: store.series)
+            guard let timing = store.nascarTiming[shown] else { return nil }
+            let pins = store.nascarPins[shown] ?? []
+            let series = Self.name(of: shown)
             if let status = timing.status, let order = timing.order {
                 let flag = Flag(TowerFlag(status.flag))
                 // Qualifying counts as practice, as the server's order does.
@@ -147,14 +148,16 @@ final class Surfaces {
 
     /// Whether the radio's background poll is due, which it then counts as made.
     func due(_ store: RaceStore, at now: Date) -> Bool {
-        guard store.radio.isOn, store.series == .imsa,
+        guard store.radio.isOn,
               now.timeIntervalSince(polled) >= Double(store.livePollWait(at: now)) else { return false }
         polled = now
         return true
     }
 
-    func update(_ store: RaceStore) {
-        let snapshot = RaceSnapshot(store)
+    func update(_ store: RaceStore, background: Bool = UIApplication.shared.applicationState == .background) {
+        // Locked with the radio on, IMSA is what's being followed, whichever sport was left open.
+        let radio = background && store.radio.isOn ? RaceSnapshot(store, series: .imsa) : nil
+        let snapshot = radio ?? RaceSnapshot(store)
         if let snapshot {
             if written.map({ snapshot.replaces($0, at: .now) && snapshot.differs(from: $0) }) ?? true {
                 save(snapshot)
