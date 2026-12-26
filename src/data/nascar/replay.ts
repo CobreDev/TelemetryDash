@@ -1,6 +1,6 @@
 import { lapTime } from '../../format/format';
 import type { PaceDataset } from '../types';
-import { flagFromFeed, type FeedLapTimes, type FeedPitStop, type FeedRace } from './feed';
+import { flagFromFeed, type FeedLapTimes, type FeedPitStop, type FeedRace, stageLengths } from './feed';
 import { parseDriverName } from './names';
 import { trackLocation, type FeedTrack } from './tracks';
 import { computePace } from './pace';
@@ -38,9 +38,7 @@ export function replayPaceDataset(
       tv: race.television_broadcaster || undefined,
       year: race.race_season,
       totalLaps: race.actual_laps ?? race.scheduled_laps,
-      stageLaps: [race.stage_1_laps, race.stage_2_laps, race.stage_3_laps, race.stage_4_laps].filter(
-        (n): n is number => !!n && n > 0,
-      ),
+      stageLaps: stageLengths(race),
     },
     lapFrom: 1,
     lapTo: upToLap,

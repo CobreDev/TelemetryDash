@@ -6,7 +6,7 @@ import { lapTime } from '../format/format';
 import { isRaceSession, imsaFlag, toLive, type FeedResults, type FeedSession, finishKeeper } from './imsa/live';
 import { stintTracker } from './imsa/stints';
 import type { ImsaEntry } from './imsa/types';
-import { flagFromFeed, NO_TIME, type FeedLapTimes, type FeedPitStop, type FeedRaceResult } from './nascar/feed';
+import { flagFromFeed, NO_TIME, type FeedLapTimes, type FeedPitStop, type FeedRaceResult, lapsIn } from './nascar/feed';
 import { parseDriverName } from './nascar/names';
 import type { TrackFlag } from './types';
 
@@ -72,7 +72,7 @@ export interface Replay {
 type Head = Pick<Replay, 'seriesId' | 'id' | 'name' | 'venue' | 'date'>;
 
 export function nascarReplay(head: Head, lapTimes: FeedLapTimes, pits: FeedPitStop[], results?: FeedRaceResult[]): Replay {
-  const recorded = Math.max(0, ...lapTimes.laps.map((c) => c.Laps.at(-1)?.Lap ?? 0));
+  const recorded = lapsIn(lapTimes);
   // The file can run on to the lap back to the pits; the winner's laps are the race's.
   const total = results?.find((r) => r.finishing_position === 1)?.laps_completed ?? recorded;
   const cars = lapTimes.laps.map((c) => {

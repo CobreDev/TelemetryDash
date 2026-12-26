@@ -3,7 +3,7 @@
 import { appendFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { ACTIVE_FOR, GONE_AFTER, imsaFlag, isWeatherTechSession, STALE_AFTER, toLive, type FeedResults, type FeedSession } from '../../src/data/imsa/live';
+import { ACTIVE_FOR, GONE_AFTER, imsaFlag, isWeatherTechSession, STALE_AFTER, isRacingCar, toLive, type FeedResults, type FeedSession } from '../../src/data/imsa/live';
 import { SAME_SESSION, type ImsaLive } from '../../src/data/imsa/types';
 import { config } from '../config';
 import { alkamel } from './alkamel';
@@ -214,7 +214,7 @@ export function imsaCollector(fetcher: typeof fetch = fetch, now = Date.now) {
         changedAt = newest;
         // A new session, or a restarted server.
         if (name !== tracking) await catchUp(name, newest);
-        const empty = !toLive(board.data, null, board.modified).cars.length;
+        const empty = !(board.data.B ?? []).some(isRacingCar);
         if (usable && info) observeFlag(trackers, board.data, usable.data, usable.modified, info.heardAt);
         // An empty or missing table doesn't replace a session's cars: keep them, as old as they are.
         const kept = (empty || lost) && snapshot?.cars.length && shown === name;

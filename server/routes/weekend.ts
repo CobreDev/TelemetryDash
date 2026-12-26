@@ -1,5 +1,6 @@
 // Between races: which series to open to, the next race and its schedule, qualifying, the
 // last race's results and Chase standings, and team number art.
+import { stageLengths } from '../../src/data/nascar/feed';
 import type { Hono } from 'hono';
 import { buildChaseStandingsView } from '../../src/cards/chase.model';
 import { buildQualifyingView, entriesFromLive, entriesFromRun, runHasTimes } from '../../src/cards/qualifying.model';
@@ -39,7 +40,7 @@ export function weekendRoutes(api: Hono) {
     if (race === null) return scheduleDown(c);
     if (!race) return noRace(c);
     const track = await trackInfo(race.track_id);
-    const stageLaps = [race.stage_1_laps, race.stage_2_laps, race.stage_3_laps, race.stage_4_laps].filter((n): n is number => !!n && n > 0);
+    const stageLaps = stageLengths(race);
     return c.json({
       raceName: race.race_name,
       venue: race.track_name,

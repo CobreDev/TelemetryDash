@@ -4,7 +4,7 @@
 // here, so neither is filled in.
 import { calendar, trackDate } from './imsa/calendar';
 import type { ImsaEntry, ImsaResult } from './imsa/types';
-import { easternToEpoch, type FeedRace, type FeedRaceResult } from './nascar/feed';
+import { type FeedRace, type FeedRaceResult, publishedStart } from './nascar/feed';
 import { parseDriverName } from './nascar/names';
 import type { FeedLivePoints } from './nascar/points';
 import { CALENDAR_LABEL, type CalendarSeries } from './calendar';
@@ -134,7 +134,7 @@ export function buildDriverCards(nascar: NascarSeriesData[], imsa: ImsaDriverDat
     if (!next) continue;
     const upcoming = {
       name: next.race_name.trim(), venue: next.track_name, date: next.race_date.slice(0, 10),
-      startsAt: next.race_date.endsWith('T00:00:00') ? null : easternToEpoch(next.race_date), entered: null,
+      startsAt: publishedStart(next), entered: null,
     };
     for (const card of cards.values()) for (const s of card.series) if (s.seriesId === seriesId) s.next = upcoming;
   }

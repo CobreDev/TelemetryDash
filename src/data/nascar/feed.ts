@@ -134,6 +134,19 @@ export interface FeedWeekendRace {
   results: FeedRaceResult[];
 }
 
+/** The last lap any car has a record of. */
+export const lapsIn = (lapTimes: FeedLapTimes) => Math.max(0, ...lapTimes.laps.map((c) => c.Laps.at(-1)?.Lap ?? 0));
+
+/** The stage lengths a race has, in order. */
+export const stageLengths = (race: FeedRace) =>
+  [race.stage_1_laps, race.stage_2_laps, race.stage_3_laps, race.stage_4_laps].filter((n): n is number => !!n && n > 0);
+
+/** Exhibitions pay no points. */
+export const isPointsRace = (race: Pick<FeedRace, 'race_type_id'>) => (race.race_type_id ?? 1) === 1;
+
+/** The race's start, or null while the schedule's midnight stands in for an unpublished time. */
+export const publishedStart = (race: FeedRace) => (race.race_date.endsWith('T00:00:00') ? null : easternToEpoch(race.race_date));
+
 export const FLAG_GREEN = 1;
 
 /**

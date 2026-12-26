@@ -3,7 +3,7 @@
 // ends, stage results, lap flags.
 import type { Context } from 'hono';
 import type { StageResult } from '../src/cards/raceControl.model';
-import { easternToEpoch, flagFromFeed, type FeedRace } from '../src/data/nascar/feed';
+import { easternToEpoch, flagFromFeed, type FeedRace, stageLengths } from '../src/data/nascar/feed';
 import { parseDriverName } from '../src/data/nascar/names';
 import { buildFinish, buildOverview } from '../src/data/nascar/overview';
 import { chaseStandings } from '../src/data/nascar/points';
@@ -115,7 +115,7 @@ export const runningOrder = (b: Bundle) => new Map(orderOf(b).filter((r) => !r.o
 
 /** Laps each stage (but the last) ends on; empty unless the stage lengths add up to the race. */
 export function stageEndsOf(b: Bundle): number[] {
-  const lengths = [b.race.stage_1_laps, b.race.stage_2_laps, b.race.stage_3_laps, b.race.stage_4_laps].filter((n): n is number => !!n && n > 0);
+  const lengths = stageLengths(b.race);
   if (lengths.reduce((a, n) => a + n, 0) !== raceLength(b)) return [];
   return lengths.slice(0, -1).map((_, i) => lengths.slice(0, i + 1).reduce((a, n) => a + n, 0));
 }

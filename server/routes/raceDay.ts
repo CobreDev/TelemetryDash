@@ -4,9 +4,8 @@ import type { Hono } from 'hono';
 import { imsaPreview, imsaRecap, nascarPreview, nascarRecap, nextImsaRace } from '../../src/cards/raceDay.model';
 import { BATTLE_WITHIN, imsaBattles, nascarBattles, type BattleBoard, type BattlesView } from '../../src/data/battles';
 import { archiveId, calendar } from '../../src/data/imsa/calendar';
-import rosters from '../../src/data/imsa/daytona-2027-entries.json';
-import type { ImsaEntry } from '../../src/data/imsa/types';
-import { flagFromFeed } from '../../src/data/nascar/feed';
+import { officialEntries } from '../../src/data/imsa/entries';
+import { flagFromFeed, lapsIn } from '../../src/data/nascar/feed';
 import { parseDriverName } from '../../src/data/nascar/names';
 import { buildFinish } from '../../src/data/nascar/overview';
 import { trackLocation } from '../../src/data/nascar/tracks';
@@ -44,8 +43,6 @@ async function nascarBoard(now: number): Promise<BattleBoard | null> {
   };
 }
 
-const entries: Record<string, ImsaEntry[]> = rosters;
-
 /** Last year's imported official results for the same event: only the 2026 Rolex 24 so far. */
 const previousAt = (eventId: string) => (eventId === 'daytona-2027'
   ? { year: archiveId.slice(-4), results: timing.results, entries: weekend.entries }
@@ -62,14 +59,14 @@ export function raceDayRoutes(api: Hono) {
   api.get('/series/weathertech/preview', (c) => {
     const event = nextImsaRace(Date.now());
     if (!event) return noRace(c);
-    return c.json(imsaPreview(event, { entries: entries[event.id], previous: previousAt(event.id) }));
+    return c.json(imsaPreview(event, { entries: officialEntries[event.id], previous: previousAt(event.id) }));
   });
 
   api.get('/series/weathertech/recap', async (c) => {
     // Only the newest recording: an older one with a finish wouldn't be the last race.
     const [last] = await recordedRaces();
     const id = last && calendar.find((e) => e.id === last.id)?.id;
-    const recap = last && imsaRecap(last, id ? entries[id] : undefined);
+    const recap = last && imsaRecap(last, id ? officialEntries[id] : undefined);
     return recap ? c.json(recap) : noRace(c, 'this server has no recording of the last race’s finish');
   });
 
@@ -96,7 +93,7 @@ export function raceDayRoutes(api: Hono) {
     if (files === null) return scheduleDown(c);
     if (!files) return noRace(c, 'no finished race yet');
     const { race, weekend: feed, results, lapTimes, pits, livePoints } = files;
-    const atLap = Math.max(0, ...lapTimes?.laps.map((car) => car.Laps.at(-1)?.Lap ?? 0) ?? []);
+    const atLap = lapTimes ? lapsIn(lapTimes) : 0;
     const order = !results && lapTimes ? buildFinish(lapTimes, pits, atLap) : [];
     // Neither official results nor laps: nothing to show yet.
     if (!results && !order.length) return c.json({ error: 'no results published yet' }, 503);

@@ -1,9 +1,9 @@
 // IMSA WeatherTech: live timing, and the 2026 Rolex 24 imported from the published timing reports.
 import type { Hono } from 'hono';
 import { archiveId, archiveResultsUrl, calendar, calendarVerified, matchImsaEvent } from '../../src/data/imsa/calendar';
-import rosters from '../../src/data/imsa/daytona-2027-entries.json';
+import { officialEntries } from '../../src/data/imsa/entries';
 import { imsaWatch, watchSource } from '../../src/data/imsa/watch';
-import type { ImsaCarHistory, ImsaCarReport, ImsaEntry, ImsaWeekend } from '../../src/data/imsa/types';
+import type { ImsaCarHistory, ImsaCarReport, ImsaWeekend } from '../../src/data/imsa/types';
 import reports from '../data/imsa/daytona-reports.json';
 import weekend from '../data/imsa/daytona-weekend.json';
 import { alkamel, withAlKamel } from '../sources/alkamel';
@@ -14,8 +14,6 @@ import { recordedRaces } from '../sources/imsaRecordings';
 
 // A map, so an id like "constructor" is a miss rather than something inherited from Object.
 const carReports = new Map<string, ImsaCarReport>(Object.entries(reports));
-
-const entries: Record<string, ImsaEntry[]> = rosters;
 
 // The season as the iPhone app reads it: the archived weekend, then the calendar with its entry lists.
 const season = {
@@ -36,7 +34,7 @@ const season = {
       entries: weekend.entries,
     },
     ...calendar.map(({ id, name, track, starts, ends, zone, url, frequency, sessions }) => ({
-      id, name, track, starts, ends, zone, url, frequency, sessions: sessions ?? [], entries: entries[id] ?? [],
+      id, name, track, starts, ends, zone, url, frequency, sessions: sessions ?? [], entries: officialEntries[id] ?? [],
     })),
   ],
 };

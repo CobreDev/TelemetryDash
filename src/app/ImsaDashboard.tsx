@@ -3,7 +3,7 @@ import {
   archiveId, calendar, calendarSource, calendarVerified, matchImsaEvent,
   radioUrl, resultsUrl, trackDate, type ImsaEvent, type ImsaScheduledSession,
 } from '../data/imsa/calendar';
-import rosters from '../data/imsa/daytona-2027-entries.json';
+import { officialEntries } from '../data/imsa/entries';
 import type { ImsaEntry, ImsaGuide, ImsaLive, ImsaLiveCar, ImsaWeekend } from '../data/imsa/types';
 import { weathertech } from '../series/profiles';
 import { themeVars } from '../tokens/tokens';
@@ -28,8 +28,6 @@ import { imsaFlag } from '../data/imsa/live';
 import { imsaWatch, watchSource } from '../data/imsa/watch';
 import './imsa.css';
 import { RETRY, useOnce } from './useOnce';
-
-const officialEntries: Record<string, ImsaEntry[]> = rosters;
 const timingUrl = 'https://scoring.imsa.com/';
 const alKamelUrl = 'https://livetiming.alkamelsystems.com/IMSA';
 const streamUrl = 'https://direct-radioshow.sharp-stream.com/radioshow2.mp3';

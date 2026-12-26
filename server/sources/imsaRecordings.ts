@@ -3,7 +3,7 @@ import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createGunzip } from 'node:zlib';
 import { matchImsaEvent } from '../../src/data/imsa/calendar';
-import { finishKeeper, flagAndClock, isRaceSession, isWeatherTechSession, toLive, type FeedResults, type FeedSession } from '../../src/data/imsa/live';
+import { finishKeeper, flagAndClock, imsaFlag, isRaceSession, isWeatherTechSession, toLive, type FeedResults, type FeedSession } from '../../src/data/imsa/live';
 import { stintTracker, type StintTracker } from '../../src/data/imsa/stints';
 import { SAME_SESSION, type ImsaLive, ImsaRecordedRace } from '../../src/data/imsa/types';
 import { config } from '../config';
@@ -202,3 +202,6 @@ export async function recordingUpdates({ updatedAt, source }: Recording, onFrame
     });
   }
 }
+
+/** Recorded races whose finish was seen: only they say how anyone finished. Newest first. */
+export const finishedRecordings = async () => (await recordedRaces()).filter((race) => imsaFlag(race.board.flag) === 'checkered');

@@ -1,17 +1,16 @@
 // "My drivers": who can be followed, and where the followed ones stand. The list of followed
 // drivers lives on each device; the server keeps none.
+import { isPointsRace } from '../../src/data/nascar/feed';
 import type { Hono } from 'hono';
 import { buildDriverCards, type DriverCard, type DriverList, type FollowedDrivers, type ImsaDriverData, type NascarSeriesData } from '../../src/data/drivers';
 import type { CalendarSeries } from '../../src/data/calendar';
 import { nextImsaRace } from '../../src/cards/raceDay.model';
 import { archiveId, calendar, trackDate } from '../../src/data/imsa/calendar';
-import rosters from '../../src/data/imsa/daytona-2027-entries.json';
-import { imsaFlag } from '../../src/data/imsa/live';
-import type { ImsaEntry } from '../../src/data/imsa/types';
+import { officialEntries } from '../../src/data/imsa/entries';
 import { raceIsOver } from '../bundle';
 import timing from '../data/imsa/daytona-timing.json';
 import weekend from '../data/imsa/daytona-weekend.json';
-import { recordedRaces } from '../sources/imsaRecordings';
+import { finishedRecordings } from '../sources/imsaRecordings';
 import { FEED_SERIES, finishedRaces, nextRace, officialResults, racePoints } from '../sources/nascarReplay';
 
 /** How far back a driver who missed races is looked for. */
@@ -27,7 +26,7 @@ async function seriesData(seriesId: CalendarSeries, now: Date): Promise<NascarSe
     .flatMap((r) => (r.results ? [{ race: r.race, results: r.results }] : []));
   let points: NascarSeriesData['points'];
   // Exhibitions pay no points, so theirs isn't a standing.
-  for (const race of races.filter((r) => (r.race_type_id ?? 1) === 1)) {
+  for (const race of races.filter(isPointsRace)) {
     const livePoints = await racePoints(feed, race);
     if (livePoints) {
       points = { race, livePoints };
@@ -58,27 +57,23 @@ function nascarData() {
   nascar = { at: now, data };
   return data;
 }
-
-const entries: Record<string, ImsaEntry[]> = rosters;
 const archive: ImsaDriverData['races'][number] = {
   eventId: archiveId, name: weekend.name, date: '2026-01-25', official: true,
   entries: weekend.entries, results: timing.results,
 };
 
 async function imsaData(now: number): Promise<ImsaDriverData> {
-  const recorded = (await recordedRaces())
-    // Only a recording that saw the finish says how anyone finished.
-    .filter((race) => imsaFlag(race.board.flag) === 'checkered')
+  const recorded = (await finishedRecordings())
     .map((race) => ({
       eventId: race.id,
       name: race.name,
       date: trackDate(race.updatedAt, calendar.find((e) => e.id === race.id)?.zone ?? 'America/New_York'),
       official: false,
-      entries: entries[race.id] ?? [],
+      entries: officialEntries[race.id] ?? [],
       results: race.board.cars,
       drivers: new Map(race.board.cars.flatMap((car) => (car.driver ? [[car.number, car.driver] as const] : []))),
     }));
-  return { entries, races: [...recorded, archive], nextEventId: nextImsaRace(now)?.id };
+  return { entries: officialEntries, races: [...recorded, archive], nextEventId: nextImsaRace(now)?.id };
 }
 
 async function cards(): Promise<{ cards: Map<string, DriverCard>; unavailable: CalendarSeries[] }> {

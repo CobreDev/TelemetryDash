@@ -2,6 +2,7 @@
 // has been running and its pace. The weights were set on the 2026 races and tested on others
 // with scripts/check-projection.mts; DESIGN.md has the errors. It's only offered where those
 // were small enough to be worth reading.
+import { isPointsRace } from './feed';
 import type { FeedLapTimes, FeedPitStop, FeedRace } from './feed';
 import type { OverviewEntry } from './overview';
 import { computePace } from './pace';
@@ -55,7 +56,7 @@ export function projectFinish(order: OverviewEntry[], lapTimes: FeedLapTimes, pi
 /** Whether this race can be projected now. */
 export function noProjection(race: Pick<FeedRace, 'race_type_id' | 'restrictor_plate'>, atLap: number, totalLaps: number): NoProjection {
   if (atLap >= totalLaps) return 'finished';
-  if ((race.race_type_id ?? 1) !== 1) return 'exhibition';
+  if (!isPointsRace(race)) return 'exhibition';
   if (race.restrictor_plate) return 'restrictor-plate';
   return atLap < totalLaps * PROJECT_FROM ? 'too-early' : null;
 }

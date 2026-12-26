@@ -4,7 +4,7 @@ import { calendar, trackDate, type ImsaEvent } from '../data/imsa/calendar';
 import { imsaFlag } from '../data/imsa/live';
 import type { ImsaEntry, ImsaLive, ImsaResult } from '../data/imsa/types';
 import { imsaWatch, NOT_ANNOUNCED } from '../data/imsa/watch';
-import { easternToEpoch, type FeedRace, type FeedRaceResult, type FeedWeekendRace } from '../data/nascar/feed';
+import { type FeedRace, type FeedRaceResult, type FeedWeekendRace, stageLengths, publishedStart } from '../data/nascar/feed';
 import { parseDriverName } from '../data/nascar/names';
 import type { OverviewEntry } from '../data/nascar/overview';
 import type { FeedLivePoints } from '../data/nascar/points';
@@ -88,8 +88,8 @@ export function nascarPreview({ seriesId, race, now, location, winners, standing
   standings?: { race: FeedWeekendRace; livePoints?: FeedLivePoints[] };
 }): RacePreview {
   const schedule = buildScheduleView(seriesId, race, now);
-  const startsAt = race.race_date.endsWith('T00:00:00') ? null : easternToEpoch(race.race_date);
-  const stages = [race.stage_1_laps, race.stage_2_laps, race.stage_3_laps, race.stage_4_laps].filter((n): n is number => !!n && n > 0);
+  const startsAt = publishedStart(race);
+  const stages = stageLengths(race);
   return {
     seriesId,
     name: race.race_name.trim(),

@@ -1,6 +1,6 @@
 // The flag periods of one IMSA session, as far as this server saw them. IMSA's feed only has
 // the flag now, so the history is built from each look at it, live or replayed from recordings.
-import { imsaFlag, toLive, type FeedResults, type FeedSession, type ImsaFlag } from '../../src/data/imsa/live';
+import { flagAndClock, imsaFlag, type FeedResults, type FeedSession, type ImsaFlag } from '../../src/data/imsa/live';
 
 export interface FlagPeriod {
   flag: ImsaFlag;
@@ -21,7 +21,7 @@ export function flagTracker() {
   return {
     /** `at` is when the flag file changed; `heard` when the feed last answered for it. */
     observe(results: FeedResults, session: FeedSession | null, at: number, heard = at) {
-      const flag = imsaFlag(toLive(results, session, at).flag);
+      const flag = imsaFlag(flagAndClock(results, session).flag);
       if (!flag || heard < heardAt) return;
       const before = heardAt;
       const gap = heard - before > FLAG_GAP;

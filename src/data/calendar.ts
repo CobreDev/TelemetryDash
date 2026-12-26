@@ -2,7 +2,7 @@
 // left out (an all-day entry marked TBA), never guessed; so is a finish time.
 import { calendar as imsaCalendar, trackDate } from './imsa/calendar';
 import { imsaWatch, NOT_ANNOUNCED } from './imsa/watch';
-import { easternToEpoch, type FeedRace } from './nascar/feed';
+import { type FeedRace, publishedStart } from './nascar/feed';
 import { tvNetwork } from './nascar/networks';
 import { etDateKey } from './nascar/weekend';
 
@@ -37,7 +37,7 @@ export interface CalendarView {
 export function nascarEvents(seriesId: CalendarSeries, races: FeedRace[], now: number): CalendarEvent[] {
   return races.map((race) => {
     const date = race.race_date.slice(0, 10);
-    const startsAt = race.race_date.endsWith('T00:00:00') ? null : easternToEpoch(race.race_date);
+    const startsAt = publishedStart(race);
     return {
       id: `${seriesId}-${race.race_id}`,
       seriesId,

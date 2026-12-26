@@ -2,7 +2,7 @@
 // IMSA's as last published.
 import type { Hono } from 'hono';
 import { nascarStandings } from '../../src/cards/standings.model';
-import { easternToEpoch } from '../../src/data/nascar/feed';
+import { easternToEpoch, isPointsRace } from '../../src/data/nascar/feed';
 import { raceIsOver, raceLength, runningOrder, seriesOf } from '../bundle';
 import { imsaStandings } from '../sources/imsaStandings';
 import { liveBundle, livePointsState, seenFinish } from '../sources/nascarLive';
@@ -29,7 +29,7 @@ export function standingsRoutes(api: Hono) {
       const b = await liveBundle(s.profile.id);
       /** Why the last race's standings show while a newer race is on or just over. */
       let missing: string | undefined;
-      if (b?.isRace && (b.race.race_type_id ?? 1) === 1 && b.atLap > 0) {
+      if (b?.isRace && isPointsRace(b.race) && b.atLap > 0) {
         if (b.over || b.atLap >= raceLength(b)) {
           // The finish has been seen, so don't wait the 5 hours the schedule's lookup does.
           const published = await racePoints(s.feedSeries, b.race);
@@ -45,12 +45,12 @@ export function standingsRoutes(api: Hono) {
       // A finish seen earlier, even if another series has had the feed since.
       const seen = seenFinish(s.feedSeries);
       const race = seen && (await raceById(s.feedSeries, seen.raceId));
-      if (race && (race.race_type_id ?? 1) === 1 && Date.now() < easternToEpoch(race.race_date) + SCHEDULE_WAITS_MS) {
+      if (race && isPointsRace(race) && Date.now() < easternToEpoch(race.race_date) + SCHEDULE_WAITS_MS) {
         const points = (await racePoints(s.feedSeries, race)) ?? seen!.points;
         return c.json(nascarStandings({ profile: s.profile, race, points }));
       }
       for (const race of await finishedRaces(s.feedSeries, RACES_BACK, new Date(), raceIsOver)) {
-        if ((race.race_type_id ?? 1) !== 1) continue;
+        if (!isPointsRace(race)) continue;
         const points = await racePoints(s.feedSeries, race);
         if (!points?.length) continue;
         const view = nascarStandings({ profile: s.profile, race, points });

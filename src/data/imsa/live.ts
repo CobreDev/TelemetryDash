@@ -116,10 +116,12 @@ function withBattles(cars: ImsaLiveCar[]): ImsaLiveCar[] {
   });
 }
 
+/** The safety car and test transponders have no class. */
+export const isRacingCar = (car: { N?: string; C?: string }) => !!(car.N && car.C);
+
 export function toLive(results: FeedResults, session: FeedSession | null, updatedAt: number): ImsaLive {
   const cars: ImsaLiveCar[] = (results.B ?? [])
-    // The safety car and test transponders have no class.
-    .filter((car) => car.N && car.C)
+    .filter(isRacingCar)
     .sort((a, b) => (a.A ?? Infinity) - (b.A ?? Infinity))
     .map((car) => {
       const leader = car.PIC === 1;

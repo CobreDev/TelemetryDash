@@ -1,6 +1,7 @@
 // The season calendar (NASCAR's three series and IMSA) and the .ics that adds it to a calendar app.
 import type { Hono } from 'hono';
 import { buildIcs, CALENDAR_SERIES, imsaEvents, nascarEvents, type CalendarEvent, type CalendarSeries, type CalendarView } from '../../src/data/calendar';
+import { scheduleDown } from '../bundle';
 import { FEED_SERIES, seasonRaces } from '../sources/nascarReplay';
 
 /** `?series=cup,weathertech`; all of them without it. Null for a name that isn't one. */
@@ -40,7 +41,7 @@ export function calendarRoutes(api: Hono) {
     const id = c.req.query('event');
     const picked = id ? events.filter((e) => e.id === id) : events;
     // A file silently missing a series would read as that series having no races.
-    if (unavailable.length && !(id && picked.length)) return c.json({ error: "couldn't reach NASCAR for the schedule", code: 'schedule-unavailable' }, 503);
+    if (unavailable.length && !(id && picked.length)) return scheduleDown(c);
     if (!picked.length) return c.json({ error: 'no such event' }, 404);
     return c.body(buildIcs(picked, Date.now()), 200, {
       'Content-Type': 'text/calendar; charset=utf-8',

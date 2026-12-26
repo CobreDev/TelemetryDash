@@ -1,7 +1,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { makeOf, type CarInfo } from '../../src/data/nascar/cars';
-import { easternToEpoch, withRaceLength, type FeedLapNotes, type FeedLapTimes, type FeedPitStop, type FeedRace, type FeedRaceResult, type FeedWeekendRace } from '../../src/data/nascar/feed';
+import { easternToEpoch, lapsIn, withRaceLength, type FeedLapNotes, type FeedLapTimes, type FeedPitStop, type FeedRace, type FeedRaceResult, type FeedWeekendRace } from '../../src/data/nascar/feed';
 import { withChaseMarkers } from '../../src/data/nascar/names';
 import { etDateKey, weekendEndsAt } from '../../src/data/nascar/weekend';
 import type { FeedWeekendRun } from '../../src/cards/qualifying.model';
@@ -65,15 +65,26 @@ export async function cachedJson<T>(path: string, url: string, maxAgeMs = Infini
   }
 }
 
-/** A race from the season schedule (refreshed hourly), by id. */
+/** A series' races in one season's schedule, refreshed hourly. */
+/** One season's schedule for every series. */
+const scheduleFile = (year: number) =>
+  cachedJson<Record<string, FeedRace[]>>(`${year}/race_list_basic.json`, `${BASE}/${year}/race_list_basic.json`, SCHEDULE_TTL_MS);
+
+async function scheduleOf(feedSeries: number, year: number): Promise<FeedRace[]> {
+  return (await scheduleFile(year))[`series_${feedSeries}`] ?? [];
+}
+
+/** A race has had time to finish 5 hours after its start. */
+const startedLongAgo = (race: FeedRace, now: number) => easternToEpoch(race.race_date) + 5 * 3600_000 < now;
+/** Done: actual_laps is pre-filled, so it's no help without the time. */
+const hasRun = (race: FeedRace, now: number) => (race.actual_laps ?? 0) > 0 && startedLongAgo(race, now);
+/** The race's own entry in its weekend feed. */
+const weekendRace = (feed: { weekend_race: FeedWeekendRace[] }, raceId: number) => feed.weekend_race.find((r) => r.race_id === raceId) ?? feed.weekend_race[0];
+
+/** A race from the season schedule, by id. */
 export async function raceById(feedSeries: number, raceId: number, now = new Date()): Promise<FeedRace | undefined> {
   for (const year of [now.getFullYear(), now.getFullYear() - 1]) {
-    const list = await cachedJson<Record<string, FeedRace[]>>(
-      `${year}/race_list_basic.json`,
-      `${BASE}/${year}/race_list_basic.json`,
-      SCHEDULE_TTL_MS,
-    );
-    const race = (list[`series_${feedSeries}`] ?? []).find((r) => r.race_id === raceId);
+    const race = (await scheduleOf(feedSeries, year)).find((r) => r.race_id === raceId);
     if (race) return race;
   }
   return undefined;
@@ -87,12 +98,7 @@ export async function raceById(feedSeries: number, raceId: number, now = new Dat
  */
 export async function nextRace(feedSeries: number, now = new Date(), isOver?: (race: FeedRace) => boolean): Promise<FeedRace | undefined> {
   const inSeason = async (year: number) => {
-    const list = await cachedJson<Record<string, FeedRace[]>>(
-      `${year}/race_list_basic.json`,
-      `${BASE}/${year}/race_list_basic.json`,
-      SCHEDULE_TTL_MS,
-    );
-    return (list[`series_${feedSeries}`] ?? [])
+    return (await scheduleOf(feedSeries, year))
       // actual_laps is filled in ahead of time, so only the start time tells what's upcoming.
       .filter((r) => easternToEpoch(r.race_date) >= now.getTime() - 6 * 3600_000 && !isOver?.(r))
       .sort((a, b) => a.race_date.localeCompare(b.race_date))[0];
@@ -102,11 +108,6 @@ export async function nextRace(feedSeries: number, now = new Date(), isOver?: (r
     if (/^40[34] /.test(e.message)) return undefined;
     throw e;
   });
-}
-
-async function scheduleOf(feedSeries: number, year: number): Promise<FeedRace[]> {
-  const list = await cachedJson<Record<string, FeedRace[]>>(`${year}/race_list_basic.json`, `${BASE}/${year}/race_list_basic.json`, SCHEDULE_TTL_MS);
-  return list[`series_${feedSeries}`] ?? [];
 }
 
 /**
@@ -129,14 +130,8 @@ export async function seasonRaces(feedSeries: number, now = Date.now()): Promise
 async function latestCompletedRace(feedSeries: number, now: Date, isOver: (race: FeedRace) => boolean = () => true): Promise<FeedRace | undefined> {
   // Early in a season the latest finished race is in last year's schedule.
   for (const year of [now.getFullYear(), now.getFullYear() - 1]) {
-    const list = await cachedJson<Record<string, FeedRace[]>>(
-      `${year}/race_list_basic.json`,
-      `${BASE}/${year}/race_list_basic.json`,
-      SCHEDULE_TTL_MS,
-    );
-    const done = (list[`series_${feedSeries}`] ?? [])
-      // A race counts as done 5 hours after its start (actual_laps is pre-filled, so no help).
-      .filter((r) => (r.actual_laps ?? 0) > 0 && easternToEpoch(r.race_date) + 5 * 3600_000 < now.getTime() && isOver(r))
+    const done = (await scheduleOf(feedSeries, year))
+      .filter((r) => hasRun(r, now.getTime()) && isOver(r))
       .sort((a, b) => b.race_date.localeCompare(a.race_date));
     if (done[0]) return done[0];
   }
@@ -163,7 +158,7 @@ export async function lastRaceFiles(seriesId: string, isOver: (race: FeedRace) =
   if (!race) return undefined;
   const optional = <T>(name: string, url?: string) => raceFile<T>(feedSeries, race, name, url).catch(() => undefined);
   const [weekend, lapTimes, pits, livePoints] = await Promise.all([
-    optional<{ weekend_race: FeedWeekendRace[] }>('weekend-feed.json').then((w) => w?.weekend_race.find((r) => r.race_id === race.race_id) ?? w?.weekend_race[0]),
+    optional<{ weekend_race: FeedWeekendRace[] }>('weekend-feed.json').then((w) => w && weekendRace(w, race.race_id)),
     optional<FeedLapTimes>('lap-times.json'),
     optional<FeedPitStop[]>('live-pit-data.json'),
     optional<FeedLivePoints[]>('live_points.json', livePointsUrl(feedSeries, race.race_id)),
@@ -177,10 +172,8 @@ export async function winnersAt(seriesId: string, trackId: number, now = new Dat
   const feedSeries = FEED_SERIES[seriesId]!;
   const winners: { race: FeedRace; winner: FeedRaceResult }[] = [];
   for (let year = now.getFullYear(); year > now.getFullYear() - 4 && winners.length < shown; year--) {
-    const list = await cachedJson<Record<string, FeedRace[]>>(`${year}/race_list_basic.json`, `${BASE}/${year}/race_list_basic.json`, SCHEDULE_TTL_MS)
-      .catch(() => undefined);
-    const held = (list?.[`series_${feedSeries}`] ?? [])
-      .filter((r) => r.track_id === trackId && r.race_type_id === 1 && easternToEpoch(r.race_date) + 5 * 3600_000 < now.getTime())
+    const held = (await scheduleOf(feedSeries, year).catch(() => []))
+      .filter((r) => r.track_id === trackId && r.race_type_id === 1 && startedLongAgo(r, now.getTime()))
       .sort((a, b) => b.race_date.localeCompare(a.race_date));
     for (const race of held.slice(0, shown - winners.length)) {
       const winner = await raceFile<{ weekend_race: FeedWeekendRace[] }>(feedSeries, race, 'weekend-feed.json')
@@ -239,8 +232,6 @@ function raceFile<T>(feedSeries: number, race: FeedRace, name: string, url?: str
 }
 const livePointsUrl = (feedSeries: number, raceId: number) => `https://cf.nascar.com/live/feeds/series_${feedSeries}/${raceId}/live_points.json`;
 
-const lapsIn = (lapTimes: FeedLapTimes) => Math.max(0, ...lapTimes.laps.map((c) => c.Laps.at(-1)?.Lap ?? 0));
-
 /** One race's files (lap times, pits, points, results, notes). */
 export async function loadRaceFiles(feedSeries: number, race: FeedRace): Promise<Omit<RaceBundle, 'atLap'>> {
   const lapTimes = await raceFile<FeedLapTimes>(feedSeries, race, 'lap-times.json');
@@ -269,8 +260,7 @@ export async function finishedRaceBundle(seriesId: string, isFinished: (race: Fe
   const feedSeries = FEED_SERIES[seriesId];
   if (!feedSeries) return undefined;
   const year = new Date(now).getFullYear();
-  const list = await cachedJson<Record<string, FeedRace[]>>(`${year}/race_list_basic.json`, `${BASE}/${year}/race_list_basic.json`, SCHEDULE_TTL_MS);
-  const race = (list[`series_${feedSeries}`] ?? [])
+  const race = (await scheduleOf(feedSeries, year))
     .filter((r) => easternToEpoch(r.race_date) <= now && now < weekendEndsAt(r.race_date))
     .sort((a, b) => b.race_date.localeCompare(a.race_date))[0];
   if (!race || !isFinished(race)) return undefined;
@@ -295,18 +285,13 @@ export async function finishedRaceBundle(seriesId: string, isFinished: (race: Fe
 export async function finishedRaces(feedSeries: number, shown: number, now = new Date(), isOver: (race: FeedRace) => boolean = () => true): Promise<FeedRace[]> {
   const out: FeedRace[] = [];
   for (const year of [now.getFullYear(), now.getFullYear() - 1]) {
-    const list = await cachedJson<Record<string, FeedRace[]>>(
-      `${year}/race_list_basic.json`,
-      `${BASE}/${year}/race_list_basic.json`,
-      SCHEDULE_TTL_MS,
-    ).catch((e: Error) => {
+    const list = await scheduleOf(feedSeries, year).catch((e: Error) => {
       // This year's list is needed; an older one only adds to it.
       if (year === now.getFullYear()) throw e;
-      return {} as Record<string, FeedRace[]>;
+      return [];
     });
-    out.push(...(list[`series_${feedSeries}`] ?? [])
-      // A race counts as done 5 hours after its start (actual_laps is pre-filled, so no help).
-      .filter((r) => (r.actual_laps ?? 0) > 0 && easternToEpoch(r.race_date) + 5 * 3600_000 < now.getTime() && isOver(r))
+    out.push(...list
+      .filter((r) => hasRun(r, now.getTime()) && isOver(r))
       .sort((a, b) => b.race_date.localeCompare(a.race_date)));
     if (out.length >= shown) break;
   }
@@ -316,7 +301,7 @@ export async function finishedRaces(feedSeries: number, shown: number, now = new
 /** A finished race's posted official results; undefined until NASCAR has them. */
 export async function officialResults(feedSeries: number, race: FeedRace): Promise<FeedRaceResult[] | undefined> {
   const feed = await raceFile<{ weekend_race: FeedWeekendRace[] }>(feedSeries, race, 'weekend-feed.json').catch(() => undefined);
-  return postedResults(feed?.weekend_race.find((r) => r.race_id === race.race_id) ?? feed?.weekend_race[0], 0);
+  return postedResults(feed && weekendRace(feed, race.race_id), 0);
 }
 
 /** A finished race's points file; undefined without one. */
@@ -331,7 +316,7 @@ export async function nextStarts(now = Date.now(), isOver: (race: FeedRace) => b
   const year = new Date(now).getFullYear();
   const out: { seriesId: string; startsAt: number }[] = [];
   for (const y of [year, year + 1]) {
-    const list = await cachedJson<Record<string, FeedRace[]>>(`${y}/race_list_basic.json`, `${BASE}/${y}/race_list_basic.json`, SCHEDULE_TTL_MS).catch(() => ({}) as Record<string, FeedRace[]>);
+    const list = await scheduleFile(y).catch(() => ({}) as Record<string, FeedRace[]>);
     for (const [seriesId, feed] of Object.entries(FEED_SERIES)) {
       if (out.some((o) => o.seriesId === seriesId)) continue;
       const starts = (list[`series_${feed}`] ?? [])
@@ -360,7 +345,7 @@ export async function lastRaceResults(
   const race = await latestCompletedRace(feedSeries, now);
   if (!race) throw new Error(`no completed ${seriesId} race found`);
   const weekend = await raceFile<{ weekend_race: FeedWeekendRace[] }>(feedSeries, race, 'weekend-feed.json');
-  const result = weekend.weekend_race.find((r) => r.race_id === race.race_id) ?? weekend.weekend_race[0];
+  const result = weekendRace(weekend, race.race_id);
   if (!result?.results?.length) throw new Error('no results published yet');
   const livePoints = await raceFile<FeedLivePoints[]>(feedSeries, race, 'live_points.json', livePointsUrl(feedSeries, race.race_id)).catch(() => undefined);
   return { race: result, livePoints };
@@ -429,15 +414,14 @@ export async function chaseRaces(seriesId: string, now = Date.now()): Promise<Ch
   const feedSeries = FEED_SERIES[seriesId];
   if (!feedSeries) return [];
   const year = new Date(now).getFullYear();
-  const list = await cachedJson<Record<string, FeedRace[]>>(`${year}/race_list_basic.json`, `${BASE}/${year}/race_list_basic.json`, SCHEDULE_TTL_MS);
-  const races = (list[`series_${feedSeries}`] ?? []).filter((r) => r.playoff_round).sort((a, b) => a.race_date.localeCompare(b.race_date));
+  const races = (await scheduleOf(feedSeries, year)).filter((r) => r.playoff_round).sort((a, b) => a.race_date.localeCompare(b.race_date));
   return Promise.all(
     races.map(async (race): Promise<ChaseRaceFiles> => {
       if (easternToEpoch(race.race_date) > now) return { race };
       const [livePoints, weekend] = await Promise.all([
         raceFile<FeedLivePoints[]>(feedSeries, race, 'live_points.json', livePointsUrl(feedSeries, race.race_id)).catch(() => undefined),
         raceFile<{ weekend_race: FeedWeekendRace[] }>(feedSeries, race, 'weekend-feed.json')
-          .then((w) => w.weekend_race.find((x) => x.race_id === race.race_id) ?? w.weekend_race[0])
+          .then((w) => weekendRace(w, race.race_id))
           .catch(() => undefined),
       ]);
       const results = weekend?.results;

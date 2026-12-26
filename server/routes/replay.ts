@@ -3,12 +3,10 @@
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { Context, Hono } from 'hono';
 import { calendar, trackDate } from '../../src/data/imsa/calendar';
-import rosters from '../../src/data/imsa/daytona-2027-entries.json';
-import { imsaFlag } from '../../src/data/imsa/live';
-import type { ImsaEntry } from '../../src/data/imsa/types';
+import { officialEntries } from '../../src/data/imsa/entries';
 import { imsaReplayBuilder, nascarReplay, type Replay, type ReplayListing } from '../../src/data/replay';
 import { noRace, raceIsOver, scheduleDown, seriesOf } from '../bundle';
-import { recordedRaces, recordingUpdates } from '../sources/imsaRecordings';
+import { finishedRecordings, recordingUpdates } from '../sources/imsaRecordings';
 import { finishedRaces, loadRaceFiles } from '../sources/nascarReplay';
 
 /** A full season, and then some. */
@@ -48,11 +46,6 @@ function send(c: Context, gz: Buffer) {
     : c.body(new Uint8Array(gunzipSync(gz)), 200, headers);
 }
 
-const entries: Record<string, ImsaEntry[]> = rosters;
-
-/** Recorded races whose finish was seen, newest first. */
-const finishedRecordings = async () => (await recordedRaces()).filter((race) => imsaFlag(race.board.flag) === 'checkered');
-
 function imsaListing(race: Awaited<ReturnType<typeof finishedRecordings>>[number]): ReplayListing {
   const event = calendar.find((e) => e.id === race.id);
   return { id: race.id, name: race.name, venue: event?.track ?? null, date: trackDate(race.source.from, event?.zone ?? 'America/New_York') };
@@ -68,7 +61,7 @@ export function replayRoutes(api: Hono) {
     return send(c, await cached(`weathertech/${race.id}`, String(race.updatedAt), Infinity, async () => {
       const builder = imsaReplayBuilder();
       await recordingUpdates(race, builder.add);
-      return builder.build({ seriesId: 'weathertech', ...imsaListing(race) }, entries[race.id]);
+      return builder.build({ seriesId: 'weathertech', ...imsaListing(race) }, officialEntries[race.id]);
     }));
   });
 
