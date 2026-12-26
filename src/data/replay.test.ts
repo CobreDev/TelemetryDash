@@ -49,6 +49,24 @@ describe('IMSA replay', () => {
     expect(builder.build({ ...head, seriesId: 'weathertech' }).frames.map((f) => f.rows[0]!.stops)).toEqual([1, 1, 1, 1]);
   });
 
+  it('keeps every lap when the final board comes without lap counts', () => {
+    const builder = imsaReplayBuilder();
+    for (let lap = 1; lap <= 50; lap++) builder.add(update(lap, '10'));
+    const last = update(51, '10', 'Checkered');
+    builder.add({ ...last, results: { ...last.results, B: [{ A: 1, N: '10', C: 'GTP', PIC: 1 }] as typeof last.results.B } });
+    const { frames } = builder.build({ ...head, seriesId: 'weathertech' });
+    expect(frames).toHaveLength(50);
+    expect(frames.at(-1)).toMatchObject({ lap: 50, flag: 'checkered', rows: [{ laps: 50 }] });
+  });
+
+  it('deletes no laps when only the leader’s count is missing', () => {
+    const builder = imsaReplayBuilder();
+    for (let lap = 1; lap <= 50; lap++) builder.add(update(lap, '10'));
+    const last = update(51, '10', 'Checkered');
+    builder.add({ ...last, results: { ...last.results, B: [{ A: 1, N: '10', C: 'GTP' }, { A: 2, N: '31', C: 'GTP', L: 49 }] as unknown as typeof last.results.B } });
+    expect(builder.build({ ...head, seriesId: 'weathertech' }).frames).toHaveLength(50);
+  });
+
   it('keeps each lap as first seen and the last one as last seen, and says what’s missing', () => {
     const builder = imsaReplayBuilder();
     for (const next of [update(2, '10'), update(2, '31'), update(900, '10'), update(4, '10'), update(4, '31', 'Checkered')]) builder.add(next);

@@ -151,6 +151,8 @@ export function imsaReplayBuilder() {
   const index = new Map<string, number>();
   const byLap = new Map<number, ReplayFrame>();
   let last: { lap: number; live: ImsaLive } | undefined;
+  /** Each car's last lap count, for updates that leave it out. */
+  const counted = new Map<string, number>();
   const keep = finishKeeper();
   // For its checked stop counts: the feed's own can be wrong for a while.
   const stints = stintTracker();
@@ -170,7 +172,7 @@ export function imsaReplayBuilder() {
           car,
           pos: c.position,
           ...(c.classPosition !== null && { classPos: c.classPosition }),
-          laps: c.laps ?? 0,
+          laps: counted.get(c.number) ?? 0,
           ...(c.lastLap && { time: c.lastLap }),
           ...(c.classGap && { gap: c.classGap }),
           ...(c.driver && { driver: c.driver }),
@@ -189,7 +191,9 @@ export function imsaReplayBuilder() {
       const classed = (update.results.B ?? []).filter((c) => c.N && c.C);
       if (!classed.length) return;
       const leader = classed.find((c) => c.A === 1);
-      const lap = leader?.L ?? Math.max(...classed.map((c) => c.L ?? 0));
+      // Without the leader's count the race can't be said to be shorter than it was.
+      const lap = leader?.L ?? Math.max(last?.lap ?? 0, ...classed.map((c) => c.L ?? 0));
+      for (const c of classed) if (c.L !== undefined) counted.set(c.N!, c.L);
       const live = keep(toLive(update.results, update.session, update.at));
       last = { lap, live };
       if (!byLap.has(lap) && byLap.size < MAX_LAPS) byLap.set(lap, frame(lap, live));
