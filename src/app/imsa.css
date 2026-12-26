@@ -75,6 +75,9 @@
 .imsa-stripes > span:first-child { height: 3px; }
 .imsa-main { flex: 1; min-width: 0; padding: 0 20px 30px; box-sizing: border-box; }
 .imsa-main a { color: var(--accent); text-underline-offset: 3px; }
+@media (prefers-color-scheme: dark) {
+  .imsa-main a { color: var(--text-primary); text-decoration-color: var(--accent); }
+}
 
 .imsa-event-header { padding: clamp(16px, 3vw, 29px) 0 14px; }
 .imsa-event-header h1, .imsa-car-heading h1 {

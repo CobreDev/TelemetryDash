@@ -18,6 +18,8 @@ const chase: DriverMarker = { feedToken: '(C)', label: '(C)', meaning: 'Drivers 
 const OREILLY_GREEN = '#007A38';
 const CRAFTSMAN_RED = '#B81E24';
 
+const IMSA_RED = '#E51E25';
+
 const ALL_NASCAR_TEMPLATES: TemplateId[] = [...TEMPLATE_IDS];
 
 export const cup: SeriesProfile = {
@@ -70,10 +72,10 @@ export const weathertech: SeriesProfile = {
   body: 'imsa',
   displayName: 'WeatherTech',
   status: 'launch',
-  accent: { light: '#B31820', dark: '#FF787E' },
+  accent: { light: '#B31820', dark: IMSA_RED },
   brand: {
-    stripes: ['#E51E25', '#FFFFFF', '#050708'],
-    dashboard: { barBg: '#050708', barFg: '#FFFFFF', barMuted: '#CBCBCB', highlight: '#FF787E' },
+    stripes: [IMSA_RED, '#FFFFFF', '#050708'],
+    dashboard: { barBg: '#050708', barFg: '#FFFFFF', barMuted: '#CBCBCB', highlight: IMSA_RED },
   },
   competitorUnit: 'car',
   classes: [
