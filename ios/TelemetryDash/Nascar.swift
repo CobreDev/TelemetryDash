@@ -221,9 +221,12 @@ struct NascarTiming: Codable {
     /// When the server last had this.
     var asOf: Date { checked.addingTimeInterval(-feedAge) }
 
+    /// Read back from the phone, or the server's last try failed.
+    var isOld: Bool { cached == true || problem != nil }
+
     /// Flags and laps can stand still for minutes, so only the server's feed checks count.
     func isStale(at now: Date) -> Bool {
-        cached == true || problem != nil || !running || now > staleFrom
+        isOld || !running || now > staleFrom
     }
 
     /// When it turns old with no further word.

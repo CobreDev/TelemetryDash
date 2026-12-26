@@ -276,21 +276,21 @@ extension RaceStore {
         looksRevision += 1
     }
 
-    /// Called as the app is left. Every series with timing is kept, not only the one on screen.
-    func leftTiming(at date: Date = .now) {
+    private func updateEveryLooks(_ change: (inout Looks, Series) -> Void) {
         for series in Series.allCases {
             var next = looks(of: series)
-            next.leaving(look(at: series), at: date)
+            change(&next, series)
             keep(next, of: series)
         }
     }
 
+    /// Called as the app is left. Every series with timing is kept, not only the one on screen.
+    func leftTiming(at date: Date = .now) {
+        updateEveryLooks { $0.leaving(look(at: $1), at: date) }
+    }
+
     func backToTiming(at date: Date = .now) {
-        for series in Series.allCases {
-            var next = looks(of: series)
-            next.returning(at: date)
-            keep(next, of: series)
-        }
+        updateEveryLooks { looks, _ in looks.returning(at: date) }
     }
 
     func enteredBackground(at date: Date = .now) {
@@ -320,8 +320,8 @@ struct CatchUpScreen: View {
                 content(at: context.date)
             }
         }
-        .task(id: "\(then?.at.timeIntervalSince1970 ?? 0) \(now?.session ?? "") \(restarts) \(scenePhase == .active)") {
-            while scenePhase == .active, !Task.isCancelled {
+        .task(id: "\(then?.at.timeIntervalSince1970 ?? 0) \(now?.session ?? "") \(restarts) \(scenePhase != .background)") {
+            while scenePhase != .background, !Task.isCancelled {
                 await loadFlags()
                 try? await Task.sleep(for: .seconds(30))
             }

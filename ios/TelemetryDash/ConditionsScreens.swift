@@ -427,8 +427,8 @@ private struct RadarSection: View {
             .frame(minHeight: 44)
         }
         // Only on screen: the radio keeps a locked phone awake, and this mustn't go on with it.
-        .task(id: "\(attempt) \(scenePhase == .active)") {
-            while scenePhase == .active, !Task.isCancelled {
+        .task(id: "\(attempt) \(scenePhase != .background)") {
+            while scenePhase != .background, !Task.isCancelled {
                 await load()
                 // Sooner while something is missing.
                 try? await Task.sleep(for: .seconds(failed || picture.missing ? 30 : 300))
@@ -531,14 +531,10 @@ private struct RadarMap: UIViewRepresentable {
 nonisolated final class RadarTiles: MKTileOverlay, @unchecked Sendable {
     static let deepest = 7
     /// Tiles held in memory only, so the next picture can be fetched before it replaces this one.
-    nonisolated(unsafe) static let held = RadarTiles.limited(NSString.self)
+    nonisolated(unsafe) static let held: NSCache<NSString, NSData> = limitedCache(RadarTiles.tileBytes)
 
     /// Far more than the tiles on screen, so only old pictures are dropped.
-    static func limited<Key: AnyObject>(_: Key.Type) -> NSCache<Key, NSData> {
-        let cache = NSCache<Key, NSData>()
-        cache.totalCostLimit = 16_000_000
-        return cache
-    }
+    nonisolated static let tileBytes = 16_000_000
     private let base: String
     private let report: @Sendable (RadarTile, Bool) -> Void
 
@@ -611,7 +607,7 @@ actor RadarDownloads {
     static let shared = RadarDownloads()
 
     private let fetch: Fetch
-    private let held = RadarTiles.limited(NSURL.self)
+    private let held: NSCache<NSURL, NSData> = limitedCache(RadarTiles.tileBytes)
     private var running: [URL: Task<Data, any Error>] = [:]
 
     init(fetch: @escaping Fetch = RadarDownloads.download) {

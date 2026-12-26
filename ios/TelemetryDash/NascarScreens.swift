@@ -174,7 +174,7 @@ struct LastWinner: View {
         if let timing = store.nascarTiming[store.series] {
             if let last = timing.lastWinner {
                 WinnerPanel(winner: last.driver, race: last.race,
-                            old: timing.problem != nil || timing.cached == true, store: store)
+                            old: timing.isOld, store: store)
             } else {
                 NoteLine("Last winner: Not known")
             }

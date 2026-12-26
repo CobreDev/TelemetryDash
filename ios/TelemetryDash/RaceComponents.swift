@@ -212,17 +212,25 @@ struct StarButton: View {
     }
 }
 
+/// A cache that drops its oldest past `bytes`.
+nonisolated func limitedCache<Key: AnyObject, Value: AnyObject>(_ bytes: Int) -> NSCache<Key, Value> {
+    let cache = NSCache<Key, Value>()
+    cache.totalCostLimit = bytes
+    return cache
+}
+
+private extension UIImage {
+    /// What it takes up once decoded.
+    var byteCost: Int { Int(size.width * scale * size.height * scale) * 4 }
+}
+
 /// The guide art scaled down for the grid, cached so scrolling doesn't re-read the files.
 struct LiveryThumbnail: View {
     let car: CarEntry
     let weekend: RaceWeekend
     let archive: RaceWeekend?
     /// Room for a full grid's worth; the oldest go first.
-    static let cache = {
-        let cache = NSCache<NSString, UIImage>()
-        cache.totalCostLimit = 40_000_000
-        return cache
-    }()
+    static let cache: NSCache<NSString, UIImage> = limitedCache(40_000_000)
 
     var body: some View {
         // The guide draws its art on white, about three times as wide as it is tall.
@@ -245,12 +253,11 @@ struct LiveryThumbnail: View {
     private var thumbnail: UIImage? {
         let key = "\(weekend.id)/\(car.number)" as NSString
         if let cached = Self.cache.object(forKey: key) { return cached }
-        guard let full = GuideAssets.image(for: car, weekend: weekend, archive: archive)?.image,
+        guard let full = GuideAssets.image(for: car, weekend: weekend, archive: archive, keep: false)?.image,
               full.size.width > 0 else { return nil }
         let size = CGSize(width: 600, height: 600 * full.size.height / full.size.width)
         guard let small = full.preparingThumbnail(of: size) else { return full }
-        let pixels = small.size.width * small.scale * small.size.height * small.scale
-        Self.cache.setObject(small, forKey: key, cost: Int(pixels) * 4)
+        Self.cache.setObject(small, forKey: key, cost: small.byteCost)
         return small
     }
 }
@@ -262,11 +269,7 @@ enum GuideAssets {
     static var savedFolder: URL?
 
     /// Full car pictures and saved entry lists, so a screen redrawn each second doesn't re-read them.
-    private static let pictures = {
-        let cache = NSCache<NSString, UIImage>()
-        cache.totalCostLimit = 40_000_000
-        return cache
-    }()
+    private static let pictures: NSCache<NSString, UIImage> = limitedCache(40_000_000)
     private static var rosters: [String: [CarEntry]] = [:]
 
     static func clearCache() {
@@ -275,11 +278,10 @@ enum GuideAssets {
         rosters = [:]
     }
 
-    private static func picture(_ url: URL) -> UIImage? {
+    private static func picture(_ url: URL, keep: Bool) -> UIImage? {
         if let held = pictures.object(forKey: url.path as NSString) { return held }
         guard let image = UIImage(contentsOfFile: url.path) else { return nil }
-        let pixels = image.size.width * image.scale * image.size.height * image.scale
-        pictures.setObject(image, forKey: url.path as NSString, cost: Int(pixels) * 4)
+        if keep { pictures.setObject(image, forKey: url.path as NSString, cost: image.byteCost) }
         return image
     }
 
@@ -311,11 +313,12 @@ enum GuideAssets {
                                subdirectory: "GuideAssets")
     }
 
+    /// `keep` is false where the full picture is only read once, to be scaled down.
     static func image(for car: CarEntry, weekend: RaceWeekend,
-                      archive: RaceWeekend?) -> (image: UIImage, guide: String)? {
+                      archive: RaceWeekend?, keep: Bool = true) -> (image: UIImage, guide: String)? {
         for guide in sources(for: car, weekend: weekend, archive: archive) {
             if let url = file("cars/\(car.number).jpg", guide: guide),
-               let image = picture(url) { return (image, guide) }
+               let image = picture(url, keep: keep) { return (image, guide) }
         }
         return nil
     }

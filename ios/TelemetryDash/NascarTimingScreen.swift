@@ -247,7 +247,7 @@ struct DriverStats: View {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let timing = store.nascarTiming[store.series]
                 let stale = timing.map {
-                    $0.problem != nil || $0.cached == true || ($0.status?.final == false && $0.isStale(at: context.date))
+                    $0.isOld || ($0.status?.final == false && $0.isStale(at: context.date))
                 } ?? false
                 VStack(alignment: .leading, spacing: 14) {
                     if stale, let timing { StaleBanner(detail: Stamp.updated(timing.asOf, now: context.date)) }

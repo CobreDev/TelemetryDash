@@ -52,10 +52,7 @@ final class RaceStore {
             guard series != oldValue else { return }
             defaults.set(series.rawValue, forKey: Self.seriesKey)
             if series != .imsa { defaults.set(series.rawValue, forKey: Self.nascarKey) }
-            nascarPath = []
-            nascarTimingPath = []
-            nascarDriversPath = []
-            nascarQuery = ""
+            closeNascarPages()
             reminderProblem = nil
             nascarSaveProblem = [:]
         }
@@ -78,11 +75,15 @@ final class RaceStore {
         series = choice ?? (series == .imsa ? nascarSeries : series)
         guard choice == nil else { return }
         // Asked to follow the server, so nothing left open holds the series.
+        closeNascarPages()
+        Task { await followHome() }
+    }
+
+    private func closeNascarPages() {
         nascarPath = []
         nascarTimingPath = []
         nascarDriversPath = []
         nascarQuery = ""
-        Task { await followHome() }
     }
 
     /// The NASCAR series last shown, for going back to it before the server answers.

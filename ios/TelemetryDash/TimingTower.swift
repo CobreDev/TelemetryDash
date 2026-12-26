@@ -389,7 +389,6 @@ struct TowerRow<Plate: View, Pin: View>: View {
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
-            let narrow = narrow
             HStack(spacing: 8) {
                 positionBlock
                     .frame(width: positionWidth)
@@ -402,7 +401,7 @@ struct TowerRow<Plate: View, Pin: View>: View {
                         names
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             figure
-                            if !caption.isEmpty { captionText.lineLimit(1).minimumScaleFactor(0.7) }
+                            captionLine
                         }
                         .padding(.bottom, 4)
                     }
@@ -411,7 +410,7 @@ struct TowerRow<Plate: View, Pin: View>: View {
                     names.frame(maxWidth: .infinity, alignment: .leading)
                     VStack(alignment: .trailing, spacing: 0) {
                         figure
-                        if !caption.isEmpty { captionText.lineLimit(1).minimumScaleFactor(0.7) }
+                        captionLine
                     }
                     .frame(width: valueWidth, alignment: .trailing)
                 }
@@ -419,6 +418,10 @@ struct TowerRow<Plate: View, Pin: View>: View {
             .frame(minHeight: 50)
             .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    @ViewBuilder private var captionLine: some View {
+        if !caption.isEmpty { captionText.lineLimit(1).minimumScaleFactor(0.7) }
     }
 
     private var figure: some View {

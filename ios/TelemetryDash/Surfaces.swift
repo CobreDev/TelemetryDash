@@ -45,7 +45,7 @@ extension RaceSnapshot {
                               .map { Car(number: $0.carNumber, place: "P\($0.position)", gap: $0.gapToLeader) },
                           asOf: timing.asOf, finished: status.final,
                           finalOf: status.final ? Self.finalLabel(status, order.mode) : nil,
-                          stale: timing.cached == true || timing.problem != nil || !timing.running)
+                          stale: timing.isOld || !timing.running)
             } else if let results = timing.results {
                 self.init(server: server, session: "\(results.raceName)|race",
                           series: series, event: results.raceName, flag: .checkered, flagText: "Final",
@@ -53,7 +53,7 @@ extension RaceSnapshot {
                           cars: results.rows.filter { pins.contains($0.carNumber) }
                               .map { Car(number: $0.carNumber, place: "P\($0.position)", gap: "") },
                           asOf: timing.asOf, finished: true, finalOf: "Race · \(results.date)",
-                          stale: timing.cached == true || timing.problem != nil)
+                          stale: timing.isOld)
             } else {
                 return nil
             }
