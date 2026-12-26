@@ -24,8 +24,7 @@ struct NascarDriversScreen: View {
                         select(Self.mine)
                     }
                     if store.server == nil {
-                        EmptyPanel(title: "No server", symbol: "network.slash",
-                                   message: "Add your server in Settings to see NASCAR.")
+                        EmptyPanel.noServer("to see NASCAR")
                     } else if let problem = store.nascarTiming[store.series]?.problem {
                         EmptyPanel(title: "No drivers", symbol: "person", message: problem)
                     } else {

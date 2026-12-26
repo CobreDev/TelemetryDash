@@ -13,8 +13,7 @@ struct NascarScheduleScreen: View {
                 if let schedule = weekend?.schedule {
                     content(schedule, mode: mode, select: select)
                 } else if store.server == nil {
-                    EmptyPanel(title: "No server", symbol: "network.slash",
-                               message: "Add your server in Settings to see NASCAR.")
+                    EmptyPanel.noServer("to see NASCAR")
                 } else if let problem = weekend?.problem {
                     empty(problem, mode: mode, select: select)
                 } else {

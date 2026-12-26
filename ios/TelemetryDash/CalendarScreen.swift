@@ -41,9 +41,7 @@ struct SeasonCalendar: Codable {
 
         var time: String {
             guard let startsAt else { return "Time TBA" }
-            var style = Date.FormatStyle.dateTime.hour().minute()
-            style.timeZone = NascarSchedule.zone
-            return "\(Date(timeIntervalSince1970: startsAt / 1000).formatted(style)) ET"
+            return NascarSchedule.easternTime(startsAt)
         }
     }
 
@@ -218,8 +216,7 @@ struct CalendarScreen: View {
             if let server = store.server {
                 content(server, store.card("calendar", as: SeasonCalendar.self))
             } else {
-                EmptyPanel(title: "No server", symbol: "network.slash",
-                           message: "Add your server in Settings to see the season.")
+                EmptyPanel.noServer("to see the season")
             }
         }
         .sheet(item: $adding) { event in

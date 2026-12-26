@@ -500,7 +500,6 @@ private struct CarCard: View {
 }
 
 struct TimedStanding {
-    let number: String
     let position: Int
     let gap: String
     let lastLap: String
@@ -553,7 +552,7 @@ struct RaceTiming: View {
         guard let session else { return [] }
         return session.cars.compactMap { live in
             guard let entry = Self.entry(for: live, in: weekend?.entries ?? []) else { return nil }
-            let standing = TimedStanding(number: live.number, position: live.classPosition ?? 0,
+            let standing = TimedStanding(position: live.classPosition ?? 0,
                                           gap: live.classGap ?? "—", lastLap: live.lastLap ?? "—",
                                           driver: live.driver, live: live)
             return (entry, standing)
@@ -787,7 +786,7 @@ private struct TowerCar: Identifiable {
 struct CoverageRow: View {
     let title: String
     var when = ""
-    let watch: String
+    let watch: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -795,7 +794,7 @@ struct CoverageRow: View {
             if !when.isEmpty {
                 Text(when).font(.tower(.footnote, .medium)).monospacedDigit().foregroundStyle(RacePalette.quiet)
             }
-            ChannelTags(watch: watch)
+            if let watch { ChannelTags(watch: watch) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, 17)

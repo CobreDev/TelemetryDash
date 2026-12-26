@@ -42,10 +42,12 @@ struct NascarSchedule: Codable {
         let cancelled: Bool
         /// The network, or "Not listed"; absent from older servers.
         var watch: String?
+        /// False until NASCAR publishes a time; absent from older servers.
+        var timed: Bool?
 
         var date: Date { Date(timeIntervalSince1970: startsAt / 1000) }
         /// Until NASCAR publishes a time, a race is listed at midnight.
-        var hasTime: Bool { time != "12:00 AM ET" }
+        var hasTime: Bool { timed ?? (time != "12:00 AM ET") }
     }
     struct Network: Codable { let name: String }
 

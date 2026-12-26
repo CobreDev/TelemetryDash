@@ -200,8 +200,7 @@ struct MyDriversScreen: View {
         RaceScroll(spacing: 8, margin: 10) {
             PageHeading("My drivers")
             if store.server == nil {
-                EmptyPanel(title: "No server", symbol: "network.slash",
-                           message: "Add your server in Settings to follow drivers.")
+                EmptyPanel.noServer("to follow drivers")
             } else {
                 content
             }

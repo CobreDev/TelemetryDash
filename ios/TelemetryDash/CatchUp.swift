@@ -322,7 +322,8 @@ struct CatchUpScreen: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 5)) { context in
             RaceScroll(spacing: 8, margin: 10) {
-                content(at: context.date)
+                // Each is rebuilt on every read.
+                content(at: context.date, then: then, now: now)
             }
         }
         .task(id: "\(now == nil) \(recapPath)") {
@@ -337,7 +338,7 @@ struct CatchUpScreen: View {
         }
     }
 
-    @ViewBuilder private func content(at date: Date) -> some View {
+    @ViewBuilder private func content(at date: Date, then: Look?, now: Look?) -> some View {
         if let then, let now {
             if old(at: date) { StaleBanner(detail: Stamp.updated(now.at, now: date)) }
             if then.session != now.session {

@@ -53,9 +53,7 @@ enum RaceDayText {
     /// The day, then its start in Eastern time or that there is none yet.
     static func start(_ date: String, _ startsAt: Double?) -> String {
         guard let startsAt else { return "\(day(date)) · Time TBA" }
-        var time = Date.FormatStyle.dateTime.hour().minute()
-        time.timeZone = NascarSchedule.zone
-        return "\(day(date)) · \(Date(timeIntervalSince1970: startsAt / 1000).formatted(time)) ET"
+        return "\(day(date)) · \(NascarSchedule.easternTime(startsAt))"
     }
 }
 
@@ -82,8 +80,7 @@ struct KeptViewScreen<Value: Codable, Content: View>: View {
         RaceScroll(spacing: 8, margin: 10) {
             PageHeading(title)
             if store.server == nil {
-                EmptyPanel(title: "No server", symbol: "network.slash",
-                           message: "Add your server in Settings to see this.")
+                EmptyPanel.noServer("to see this")
             } else {
                 TimelineView(.periodic(from: .now, by: 30)) { context in
                     let card = store.card(path, as: Value.self)
@@ -137,17 +134,7 @@ struct RacePreviewScreen: View {
                     ForEach(Array(preview.sessions.enumerated()), id: \.offset) { _, session in
                         let when = RaceDayText.start(session.date, session.startsAt)
                         let watch = session.watch.flatMap { $0 == "Not listed" ? nil : $0 }
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(session.name).font(.tower(.headline, .bold))
-                            RowDetail(when)
-                            if let watch { ChannelTags(watch: watch) }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.leading, 17)
-                        .padding(.trailing, 12)
-                        .padding(.vertical, 8)
-                        .panel(edge: RacePalette.line)
-                        .accessibilityElement(children: .combine)
+                        CoverageRow(title: session.name, when: when, watch: watch)
                     }
                 }
             }

@@ -301,22 +301,23 @@ struct RaceCardScreen<Value: Codable, Top: View, Content: View>: View {
 
     private var path: String { "series/\(store.series.rawValue)/\(endpoint)" }
     private var timing: NascarTiming? { store.nascarTiming[store.series] }
-    private var running: Bool {
-        store.card(path, as: Value.self).session?.state == "live"
+    private func running(_ card: RaceCard<Value>) -> Bool {
+        card.session?.state == "live"
             || (timing?.status?.final == false && timing?.running == true)
     }
 
     var body: some View {
+        // Looked up once: before the first answer, each lookup reads and decodes the saved copy.
+        let card = store.card(path, as: Value.self)
+        let running = running(card)
         // Rows are drawn again only as the card can turn old; the header, with its times, each second.
-        RedrawnAt(moments: store.card(path, as: Value.self).staleMoments(timing)) {
+        return RedrawnAt(moments: card.staleMoments(timing)) {
             RaceScroll(spacing: 8, margin: 10) {
                 PageHeading(screen.title)
                 top
                 if store.server == nil {
-                    EmptyPanel(title: "No server", symbol: "network.slash",
-                               message: "Add your server in Settings to see NASCAR.")
+                    EmptyPanel.noServer("to see NASCAR")
                 } else {
-                    let card = store.card(path, as: Value.self)
                     let stale = card.isStale(at: .now, timing: timing)
                     if card.value != nil {
                         TimelineView(.periodic(from: .now, by: 1)) { context in

@@ -17,8 +17,7 @@ struct NascarTimingScreen: View {
                 } else if let results = timing?.results {
                     finished(results, mode: mode, select: select)
                 } else if store.server == nil {
-                    EmptyPanel(title: "No server", symbol: "network.slash",
-                               message: "Add your server in Settings to see NASCAR.")
+                    EmptyPanel.noServer("to see NASCAR")
                 } else if let problem = timing?.problem {
                     EmptyPanel(title: "No timing", symbol: "stopwatch", message: problem)
                     dataStrip(mode: mode, select: select)

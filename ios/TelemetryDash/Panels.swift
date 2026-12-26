@@ -117,6 +117,13 @@ extension RaceWeekend {
 extension NascarSchedule {
     static let zone = TimeZone(identifier: "America/New_York")!
 
+    /// "3:00 PM ET" for a time in epoch milliseconds.
+    static func easternTime(_ milliseconds: Double) -> String {
+        var style = Date.FormatStyle.dateTime.hour().minute()
+        style.timeZone = zone
+        return "\(Date(timeIntervalSince1970: milliseconds / 1000).formatted(style)) ET"
+    }
+
     func nextStart(after now: Date = .now) -> NextStart? {
         let ahead = sessions.filter { !$0.cancelled }.sorted { $0.date < $1.date }.map {
             (race: $0.kind == "race",
@@ -197,6 +204,14 @@ struct EmptyPanel: View {
         .padding(.leading, 5)
         .panel(edge: RacePalette.line)
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension EmptyPanel {
+    /// `purpose` finishes "Add your server in Settings".
+    static func noServer(_ purpose: String) -> EmptyPanel {
+        EmptyPanel(title: "No server", symbol: "network.slash",
+                   message: "Add your server in Settings \(purpose).")
     }
 }
 

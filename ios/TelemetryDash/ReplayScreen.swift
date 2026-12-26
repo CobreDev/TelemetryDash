@@ -144,8 +144,7 @@ struct ReplayScreen: View {
                 RaceScroll(spacing: 8, margin: 10) {
                     PageHeading("Race replay")
                     if store.server == nil {
-                        EmptyPanel(title: "No server", symbol: "network.slash",
-                                   message: "Add your server in Settings to see replays.")
+                        EmptyPanel.noServer("to see replays")
                     } else if card.value != nil {
                         EmptyPanel(title: "No replays yet", symbol: "flag.slash",
                                    message: store.series == .imsa

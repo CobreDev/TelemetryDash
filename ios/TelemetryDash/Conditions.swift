@@ -68,8 +68,7 @@ struct WatchGuide: Codable {
         /// Without a time yet, it is still to come until its day is over.
         func isAhead(of now: Date) -> Bool {
             if let startsAt { return startsAt / 1000 > now.timeIntervalSince1970 }
-            let eastern = TimeZone(identifier: "America/New_York") ?? .gmt
-            return date.map { $0 >= now.formatted(Date.ISO8601FormatStyle(timeZone: eastern).year().month().day()) } == true
+            return date.map { $0 >= now.formatted(Date.ISO8601FormatStyle(timeZone: NascarSchedule.zone).year().month().day()) } == true
         }
     }
     struct Broadcast: Codable {
