@@ -43,7 +43,7 @@ struct RaceControlScreen: View {
     let store: RaceStore
 
     var body: some View {
-        RaceCardScreen(store: store, title: "Race control", endpoint: "race-control") {
+        RaceCardScreen(store: store, screen: .raceControl, endpoint: "race-control") {
             EmptyView()
         } content: { (log: RaceControlLog, _) in
             NoteLine(log.cautions)
@@ -92,7 +92,7 @@ struct PenaltiesScreen: View {
     let store: RaceStore
 
     var body: some View {
-        RaceCardScreen(store: store, title: "Penalties", endpoint: "penalties") {
+        RaceCardScreen(store: store, screen: .penalties, endpoint: "penalties") {
             EmptyView()
         } content: { (log: PenaltyLog, stale) in
             if log.rows.isEmpty { NoteLine("No penalties.") }

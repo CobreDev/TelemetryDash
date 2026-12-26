@@ -49,15 +49,19 @@ struct VenueMap: Codable, Equatable, Identifiable {
         return ResumingDownload.Held(tag: tag, file: file)
     }
 
+    /// What the server has; a server from before maps has none.
+    static func listing(get: RaceGet) async throws -> [VenueMap] {
+        let (data, status) = try await get("series/\(Series.imsa.rawValue)/maps")
+        if status == 404 { return [] }
+        guard status == 200 else { throw URLError(.badServerResponse) }
+        return try JSONDecoder().decode([VenueMap].self, from: data)
+    }
+
     /// Downloads the track's newest map and swaps it in whole. A server with none changes nothing.
     static func save(for weekend: RaceWeekend, into root: URL, get: RaceGet, download: RaceDownload,
                      progress: @escaping @MainActor (Double) -> Void = { _ in }) async throws {
         let path = "series/\(Series.imsa.rawValue)/maps"
-        let (listing, status) = try await get(path)
-        // Older servers have no maps at all.
-        if status == 404 { return }
-        guard status == 200 else { throw URLError(.badServerResponse) }
-        guard let map = newest(for: weekend, in: try JSONDecoder().decode([VenueMap].self, from: listing)) else { return }
+        guard let map = newest(for: weekend, in: try await listing(get: get)) else { return }
 
         let files = FileManager.default
         let staging = folder(in: root).appending(path: ".staging-\(map.id)", directoryHint: .isDirectory)

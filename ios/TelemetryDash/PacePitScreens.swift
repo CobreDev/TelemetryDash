@@ -73,7 +73,7 @@ struct PaceScreen: View {
 
     var body: some View {
         if fastest {
-            RaceCardScreen(store: store, title: "Pace", endpoint: "top-speed") {
+            RaceCardScreen(store: store, screen: .pace, endpoint: "top-speed") {
                 picker
             } content: { (card: FastestLaps, stale) in
                 ForEach(card.rows, id: \.who.carNumber) { row in
@@ -88,7 +88,7 @@ struct PaceScreen: View {
                 CardNotes(notes: card.notes)
             }
         } else {
-            RaceCardScreen(store: store, title: "Pace", endpoint: "cards/pace-rankings") {
+            RaceCardScreen(store: store, screen: .pace, endpoint: "cards/pace-rankings") {
                 picker
             } content: { (card: PaceCard, stale) in
                 ForEach(card.rows) { row in
@@ -121,7 +121,7 @@ struct PitStopsScreen: View {
     @State private var averages = false
 
     var body: some View {
-        RaceCardScreen(store: store, title: "Pit stops", endpoint: "pit-road") {
+        RaceCardScreen(store: store, screen: .pitStops, endpoint: "pit-road") {
             Picker("Pit stops", selection: $averages) {
                 Text("Latest").tag(false)
                 Text("Crew averages").tag(true)

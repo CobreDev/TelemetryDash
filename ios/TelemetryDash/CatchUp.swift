@@ -326,7 +326,8 @@ struct CatchUpScreen: View {
             }
         }
         .task(id: "\(now == nil) \(recapPath)") {
-            if now == nil { await store.loadCard(recapPath, as: RaceRecap.self, race: nil) }
+            // NASCAR's last results are usually held already; only the recap gives IMSA's.
+            if now == nil, lastResults == nil { await store.loadCard(recapPath, as: RaceRecap.self, race: nil) }
         }
         .task(id: "\(then?.at.timeIntervalSince1970 ?? 0) \(now?.session ?? "") \(restarts) \(scenePhase != .background)") {
             while scenePhase != .background, !Task.isCancelled {
@@ -393,12 +394,13 @@ struct CatchUpScreen: View {
     }
 
     /// From the recap, or else the last results; nil when neither has been read.
+    private var lastResults: NascarResults? {
+        store.series == .imsa ? nil : store.nascarTiming[store.series]?.results
+    }
+
     private var lastRace: String? {
-        if let recap = store.card(recapPath, as: RaceRecap.self).value {
-            return "\(recap.name), \(RaceDayText.day(recap.date))"
-        }
-        guard store.series != .imsa, let results = store.nascarTiming[store.series]?.results else { return nil }
-        return "\(results.raceName), \(results.date)"
+        if let results = lastResults { return "\(results.raceName), \(results.date)" }
+        return store.card(recapPath, as: RaceRecap.self).value.map { "\($0.name), \(RaceDayText.day($0.date))" }
     }
 
     private var startOver: some View {

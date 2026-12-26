@@ -18,7 +18,7 @@ struct RankingsCard: Codable {
 struct RankingsScreen: View {
     let store: RaceStore
     var body: some View {
-        RaceCardScreen(store: store, title: "Restart rankings", endpoint: "rankings") {
+        RaceCardScreen(store: store, screen: .rankings, endpoint: "rankings") {
             EmptyView()
         } content: { (card: RankingsCard, stale) in
             if !card.restarts.laps.isEmpty {

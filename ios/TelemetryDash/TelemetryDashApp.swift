@@ -427,11 +427,9 @@ final class RaceStore {
 
     private func readServerMaps() async {
         guard let server,
-              let (data, status) = try? await server.fetch("series/\(Series.imsa.rawValue)/maps") else { return }
-        // A server from before maps has none.
-        let found = status == 200 ? (try? JSONDecoder().decode([VenueMap].self, from: data)).map { !$0.isEmpty }
-            : status == 404 ? false : nil
-        if server == self.server, let found { serverHasMap = found }
+              let maps = try? await VenueMap.listing(get: { try await server.fetch($0) }),
+              server == self.server else { return }
+        serverHasMap = !maps.isEmpty
     }
 
     private func read(_ path: String, from server: RaceServer, persistent: Bool = false) async throws -> Data {

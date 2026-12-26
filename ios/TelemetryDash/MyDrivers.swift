@@ -13,13 +13,9 @@ struct DriverSummary: Codable, Identifiable {
 
     /// By name, ignoring accents and stops, or by car number.
     func matches(_ query: String) -> Bool {
-        let fold = { (text: String) in
-            text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
-                .filter { !".'’".contains($0) }
-        }
-        let search = fold(query.trimmingCharacters(in: .whitespacesAndNewlines))
+        let search = FollowedDriver.folded(query.trimmingCharacters(in: .whitespacesAndNewlines))
         let number = search.hasPrefix("#") ? String(search.dropFirst()) : search
-        return !search.isEmpty && (fold(name).contains(search) || series.contains { $0.number == number })
+        return !search.isEmpty && (FollowedDriver.folded(name).contains(search) || series.contains { $0.number == number })
     }
 }
 
@@ -60,11 +56,16 @@ struct FollowedDriver: Codable {
     let id, name: String
     var series: [InSeries]
 
+    /// A name without accents, stops or case.
+    static func folded(_ text: String) -> String {
+        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+            .filter { !".'’".contains($0) }
+    }
+
     /// The server's id for a name, as in src/data/drivers.ts.
     static func id(for name: String) -> String {
-        name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+        folded(name)
             .lowercased()
-            .filter { !".'’".contains($0) }
             .split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }
             .joined(separator: "-")
     }

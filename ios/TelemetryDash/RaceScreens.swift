@@ -96,9 +96,8 @@ enum SeasonYear {
             style.timeZone = weekend.timeZone
             return weekend.starts.formatted(style)
         }
-        let index = weekends.firstIndex { $0.id == weekend.id }
-        let before = index.flatMap { $0 > 0 ? weekends[$0 - 1] : nil }
-        return before.map(year) == year(weekend) ? nil : year(weekend)
+        // In date order, so the first of its year is the one that gets the heading.
+        return weekends.first { year($0) == year(weekend) }?.id == weekend.id ? year(weekend) : nil
     }
 }
 

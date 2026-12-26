@@ -92,7 +92,7 @@ struct HeadToHeadScreen: View {
     }
 
     var body: some View {
-        RaceCardScreen(store: store, title: "Head to head", endpoint: "laps", every: 30) {
+        RaceCardScreen(store: store, screen: .headToHead, endpoint: "laps", every: 30) {
             EmptyView()
         } content: { (card: LapsCard, stale) in
             let slots = slots(card)

@@ -146,10 +146,12 @@ extension RaceStore {
 
     /// False when the server couldn't be read.
     @discardableResult
-    func loadCard<Value: Codable>(_ path: String, as type: Value.Type, race: String?) async -> Bool {
+    func loadCard<Value: Codable>(_ path: String, as type: Value.Type, race: String?,
+                                  from endpoint: String? = nil, query: [URLQueryItem] = []) async -> Bool {
         guard let server else { return false }
+        // `path` names the kept copy; `endpoint` is what to ask, when a query makes them differ.
         let next = await RaceServer.card(path, after: card(path, as: type), race: race) {
-            try await server.fetch($0)
+            try await server.fetch(endpoint ?? $0, query: query)
         }
         // A screen that was left cancels its read; that isn't a lost signal.
         guard server == self.server, !Task.isCancelled else { return false }
@@ -279,7 +281,7 @@ struct WrappingRow: Layout {
 /// view itself. It reads the view while on screen.
 struct RaceCardScreen<Value: Codable, Top: View, Content: View>: View {
     let store: RaceStore
-    let title: String
+    let screen: RaceData
     /// Under `series/{id}/`.
     let endpoint: String
     var every: TimeInterval = 15
@@ -301,7 +303,7 @@ struct RaceCardScreen<Value: Codable, Top: View, Content: View>: View {
         // Rows are drawn again only as the card can turn old; the header, with its times, each second.
         RedrawnAt(moments: store.card(path, as: Value.self).staleMoments(timing)) {
             RaceScroll(spacing: 8, margin: 10) {
-                PageHeading(title)
+                PageHeading(screen.title)
                 top
                 if store.server == nil {
                     EmptyPanel(title: "No server", symbol: "network.slash",

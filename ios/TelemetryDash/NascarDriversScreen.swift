@@ -179,12 +179,13 @@ struct DriverSeason: View {
     }
 
     private func load() async {
-        guard let server = store.server, !id.isEmpty else { return }
-        let next = await RaceServer.card(path, after: store.card(path, as: FollowedAnswer.self), race: nil) { _ in
-            try await server.fetch("drivers/follow", query: [URLQueryItem(name: "ids", value: id)])
-        }
-        guard server == store.server, !Task.isCancelled else { return }
-        store.keepCard(next, path)
+        guard !id.isEmpty else { return }
+        // Season figures change about once a week, so a recent answer is enough.
+        let held = store.card(path, as: FollowedAnswer.self)
+        if held.problem == nil, held.value != nil, let checked = held.checked,
+           Date.now.timeIntervalSince(checked) < 900 { return }
+        await store.loadCard(path, as: FollowedAnswer.self, race: nil, from: "drivers/follow",
+                             query: [URLQueryItem(name: "ids", value: id)])
     }
 }
 

@@ -14,6 +14,8 @@ export interface ChaseRaceInput {
   race: { race_id: number; race_name: string; track_name: string; race_date: string };
   livePoints?: FeedLivePoints[];
   results?: FeedRaceResult[];
+  /** True while the results aren't NASCAR's posted official ones. */
+  provisional?: boolean;
 }
 
 /** The Chase race running now: NASCAR's points file and the standings as they run. */
@@ -202,7 +204,7 @@ export function buildChaseSeasonView(profile: SeriesProfile, races: ChaseRaceInp
     status: left === 0 && !live ? 'complete' : 'running',
     summary: [
       { label: live ? 'Racing' : 'Races run', value: `${run} of ${races.length}`, detail: live ? raceRows[liveIdx]?.short : latest ? shortTrack(latest.race.track_name) : undefined },
-      { label: live ? 'Leader as they run' : left === 0 ? 'Champion' : 'Leader', value: `#${leader.carNumber} ${leader.lastName}`, detail: second ? `by ${Number(leader.points) - Number(second.points)} pts` : undefined },
+      { label: live ? 'Leader as they run' : left === 0 && !races.at(-1)?.provisional ? 'Champion' : 'Leader', value: `#${leader.carNumber} ${leader.lastName}`, detail: second ? `by ${Number(leader.points) - Number(second.points)} pts` : undefined },
       { label: 'To go', value: plural(left, 'race'), detail: left > 0 ? raceRows.filter((r) => r.state === 'next' || r.state === 'upcoming').map((r) => r.short).join(', ') : undefined },
     ],
     drivers,
