@@ -41,6 +41,27 @@ Applications plugin outside race hours. A restart mid-race is safe: the session 
 and missed laps are filled in from NASCAR's official lap times. To roll back, set the Repository to
 `ghcr.io/cobredev/telemetrydash:sha-<commit>`.
 
+### Files to copy in by hand
+
+The spotter guides, car pictures and venue maps aren't ours, so they are in neither git nor the
+image. A new install has none until you copy them from the computer that has them. With SSH turned
+on in Unraid (replace `tower` with your server's name), from this repository:
+
+```bash
+ssh root@tower mkdir -p /mnt/user/appdata/telemetrydash/imsa
+scp -r data/imsa/guides data/imsa/maps root@tower:/mnt/user/appdata/telemetrydash/imsa/
+scp data/alerts.json root@tower:/mnt/user/appdata/telemetrydash/
+ssh root@tower chown -R 99:100 /mnt/user/appdata/telemetrydash
+```
+
+`alerts.json` holds the ntfy topic and your alert choices, so the phone's ntfy subscription keeps
+working. Run only one server with a topic, or every alert arrives twice: stop the other one, or turn
+alerts off on it first. Then restart the container, open the iPhone app against this server, check
+that a guide and a venue map load, and tap **Send test alert** in Settings.
+
+`/api/v1/health` answers 503, and Unraid shows the container as unhealthy, when it can't write to
+`/data`. The `chown` line above fixes that.
+
 To build the image yourself instead:
 
 ```bash
@@ -63,6 +84,7 @@ display-ready strings, so every client shows the same numbers.
 
 | Route | Returns |
 | --- | --- |
+| `GET /api/v1/health` | 200, or 503 when the data folder can't be written to |
 | `GET /api/v1/live` | What's live (series, session, lap, flag) and when its data last changed |
 | `GET /api/v1/home` | The series to open to |
 | `GET /api/v1/series/:id/replays` · `/replays/:raceId` | Finished races, and one lap by lap (also `weathertech`) |

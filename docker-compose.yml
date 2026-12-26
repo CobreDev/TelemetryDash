@@ -8,6 +8,8 @@ services:
     environment:
       ATTRIBUTION_HANDLE: "@yourhandle"
       TZ: America/New_York
+    # The container must be able to write to ./data: make the folder before the first start
+    # (mkdir -p data), and on Linux give it to user 1000.
     volumes:
       - ./data:/data
     restart: unless-stopped

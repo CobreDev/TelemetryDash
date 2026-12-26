@@ -751,6 +751,8 @@ pinned cars pit stops and class lead changes. The choice is kept in `DATA_DIR/al
   alerts are turned off. Changes are saved one at a time; one that can't be saved doesn't apply.
 - **A red that didn't get through** is tried again each minute while it stands. It is kept through
   another flag lasting 90 seconds or less, with nothing sent meanwhile, and dropped after that.
+- **Limits:** one test alert per 10 seconds and 20 a day (they use ntfy's free daily messages),
+  and settings requests of 16 KB at most.
 - **A send that timed out may have arrived,** so one red is sent at most 3 times that way. Refused
   and failed requests keep retrying.
 - **Restarts:** `DATA_DIR/alerts-sent.json` keeps the day's car alert count (150 at most) and the
@@ -779,6 +781,8 @@ pinned cars pit stops and class lead changes. The choice is kept in `DATA_DIR/al
 - **NASCAR unreachable:** cached files fall back to the last copy on disk, and a failed fetch is
   remembered for 2 minutes rather than retried every request. Requests give up after 15 seconds,
   and a car number with no badge is asked for again after a day.
+- **Saved copies are replaced whole:** a download that is cut off keeps the old copy.
+- **Data folder:** if it can't be written to, `/api/v1/health` answers 503 and the log says why.
 - **Finished races** stay on screen (Final) until Monday 00:00 ET, built from the official files,
   then the series shows Upcoming.
 - **Opening series** (once per load, US Eastern days): the live race's; Friday–Sunday the next

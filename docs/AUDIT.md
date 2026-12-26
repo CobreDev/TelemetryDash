@@ -2,8 +2,8 @@
 
 Three independent passes: server and web code (Opus), iPhone and widget code (Opus, read only),
 and the iPhone screens in the Simulator (Sonnet, folded panel). `npm test` 357 of 357, type check
-clean. Stage 1 items N1, S5, S4, S14, S15, S17 and P7 are since fixed (N2 and S19 remain); nothing
-else here is. S and P numbers are from `BUG-HUNT.md`; line numbers are there
+clean. Stage 1 items N1, S5, S4, S14, S15, S17 and P7 and Stage 2 items S16, S18 and S19 are since fixed
+(N2's copy steps are written, not yet followed on Unraid); nothing else here is. S and P numbers are from `BUG-HUNT.md`; line numbers are there
 or searchable by name.
 
 ## Batch 1: could mislead or miss something at the Rolex
