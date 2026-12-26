@@ -309,6 +309,7 @@ struct CatchUpScreen: View {
     @State private var flagProblem: String?
     /// Times started over, so flags are read again even from the same data.
     @State private var restarts = 0
+    @Environment(\.scenePhase) private var scenePhase
 
     private var then: Look? { store.looks.seen }
     private var now: Look? { store.currentLook }
@@ -319,8 +320,8 @@ struct CatchUpScreen: View {
                 content(at: context.date)
             }
         }
-        .task(id: "\(then?.at.timeIntervalSince1970 ?? 0) \(now?.session ?? "") \(restarts)") {
-            while !Task.isCancelled {
+        .task(id: "\(then?.at.timeIntervalSince1970 ?? 0) \(now?.session ?? "") \(restarts) \(scenePhase == .active)") {
+            while scenePhase == .active, !Task.isCancelled {
                 await loadFlags()
                 try? await Task.sleep(for: .seconds(30))
             }

@@ -217,7 +217,12 @@ struct LiveryThumbnail: View {
     let car: CarEntry
     let weekend: RaceWeekend
     let archive: RaceWeekend?
-    static let cache = NSCache<NSString, UIImage>()
+    /// Room for a full grid's worth; the oldest go first.
+    static let cache = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.totalCostLimit = 40_000_000
+        return cache
+    }()
 
     var body: some View {
         // The guide draws its art on white, about three times as wide as it is tall.
@@ -244,7 +249,8 @@ struct LiveryThumbnail: View {
               full.size.width > 0 else { return nil }
         let size = CGSize(width: 600, height: 600 * full.size.height / full.size.width)
         guard let small = full.preparingThumbnail(of: size) else { return full }
-        Self.cache.setObject(small, forKey: key)
+        let pixels = small.size.width * small.scale * small.size.height * small.scale
+        Self.cache.setObject(small, forKey: key, cost: Int(pixels) * 4)
         return small
     }
 }

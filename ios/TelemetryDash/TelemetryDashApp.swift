@@ -97,6 +97,8 @@ final class RaceStore {
     @ObservationIgnored var showsPanes = false
     /// The closest fights, as last read.
     var battles: BattlesFeed?
+    /// Asks for the battles that have failed in a row.
+    @ObservationIgnored var battleMisses = 0
     /// Followed driver ids, in the order followed. One list for both sports.
     var followed: [String] {
         didSet { defaults.set(followed, forKey: Self.followedKey) }
@@ -190,6 +192,9 @@ final class RaceStore {
         didSet { defaults.set(alertTopicChanged, forKey: Self.alertTopicChangedKey) }
     }
     @ObservationIgnored private var alertSync: Task<Void, Never>?
+    /// When each old server was last tried.
+    @ObservationIgnored private var retiredTried: [String: Date] = [:]
+    private static let retiredWait: TimeInterval = 5 * 60
     /// When the server last answered a live timing poll.
     private(set) var liveChecked: Date?
     /// The trackside screen that is open.
@@ -622,6 +627,14 @@ final class RaceStore {
     /// A change the server hasn't taken yet, kept so it can be sent after a lost signal.
     var alertsUnsent: Bool { defaults.bool(forKey: Self.alertsUnsentKey) }
     var alertsPending: Bool { alertsUnsent || !alertsRetired.isEmpty }
+    /// Whether there is something to send now.
+    var alertsDue: Bool { alertsUnsent || alertsRetired.contains(where: retiredDue) }
+    /// Back in the app, every old address is worth a try.
+    func retryRetiredAlerts() { retiredTried = [:] }
+
+    private func retiredDue(_ address: String) -> Bool {
+        retiredTried[address].map { clock().timeIntervalSince($0) >= Self.retiredWait } ?? true
+    }
 
     /// Addresses of servers left behind that haven't yet been told to stop alerting.
     private var alertsRetired: [String] {
@@ -635,7 +648,10 @@ final class RaceStore {
         let address = next?.base.absoluteString
         // One come back to is sent the current choices instead.
         let back = retired.contains { $0 == address }
-        if let server, alertsOn || alertsUnsent { retired.append(server.base.absoluteString) }
+        if let server, alertsOn || alertsUnsent {
+            retired.append(server.base.absoluteString)
+            retiredTried[server.base.absoluteString] = nil
+        }
         retired.removeAll { $0 == address }
         alertsRetired = Set(retired).sorted()
         defaults.set(alertsOn || back || (server == nil && alertsUnsent), forKey: Self.alertsUnsentKey)
@@ -693,7 +709,9 @@ final class RaceStore {
     private func retireAlerts() async -> Bool {
         var tried = false
         for address in alertsRetired {
-            guard address != server?.base.absoluteString, let old = RaceServer(address) else { continue }
+            guard address != server?.base.absoluteString, retiredDue(address), let old = RaceServer(address)
+            else { continue }
+            retiredTried[address] = clock()
             var off = alertChoices
             off.enabled = false
             let unsent = alertsUnsent
@@ -1041,8 +1059,9 @@ struct RaceDashboard: View {
         .onChange(of: store.activityOn) { surfaces.update(store) }
         // An alert change lost to a weak signal is sent again while the app is open.
         .task(id: scenePhase == .active) {
+            if scenePhase == .active { store.retryRetiredAlerts() }
             while scenePhase == .active, !Task.isCancelled {
-                if store.alertsPending { await store.syncAlerts() }
+                if store.alertsDue { await store.syncAlerts() }
                 try? await Task.sleep(for: .seconds(20))
             }
         }
@@ -1079,8 +1098,8 @@ struct RaceDashboard: View {
         // Only Timing shows the battles.
         .task(id: "\(scenePhase == .active) \(store.tab == .timing) \(store.sport) \(store.server?.base.absoluteString ?? "")") {
             while scenePhase == .active, store.tab == .timing, store.server != nil, !Task.isCancelled {
-                let soon = await store.loadBattles()
-                try? await Task.sleep(for: .seconds(soon ? 10 : 60))
+                let wait = await store.loadBattles()
+                try? await Task.sleep(for: .seconds(wait))
             }
         }
         // Live timing is only fetched while the app is on screen.

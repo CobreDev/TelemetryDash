@@ -85,6 +85,8 @@ struct WeakSignalTests {
         await store.syncAlerts()
         #expect(sent.isEmpty)
         down = []
+        // The old address is tried again five minutes on.
+        store.clock = { .now.addingTimeInterval(300) }
         await store.syncAlerts()
         #expect(sent == ["first false"])
         #expect(!store.alertsPending)
