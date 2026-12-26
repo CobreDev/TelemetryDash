@@ -105,7 +105,9 @@ export async function imsaStandings(now = Date.now()): Promise<StandingsView> {
   // A damaged copy is read as none, and replaced.
   kept ??= await readFile(file(), 'utf8').then((text) => {
     const saved = JSON.parse(text) as Partial<Kept> | null;
-    return typeof saved?.lookedAt === 'number' && Array.isArray(saved.view?.groups) ? (saved as Kept) : null;
+    const whole = Array.isArray(saved?.view?.groups)
+      && saved.view.groups.every((group) => Array.isArray(group?.rows) && group.rows.every((row) => row && typeof row === 'object'));
+    return whole && typeof saved.lookedAt === 'number' ? (saved as Kept) : null;
   }).catch(() => null);
   if (now - (kept?.lookedAt ?? 0) >= LOOK_EVERY && now - failedAt >= RETRY_AFTER) {
     looking ??= look(now)

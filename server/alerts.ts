@@ -178,6 +178,7 @@ function onTrack(): AlertState[] {
       isRace: nascar.isRace,
       asOf: nascar.asOf,
       changedAt: nascar.changedAt,
+      confirmed: nascar.confirmed,
       flag: flag === 'white' ? 'green' : flag === 'green' || flag === 'yellow' || flag === 'red' || flag === 'checkered' ? flag : null,
       cars: nascar.cars,
     });

@@ -44,7 +44,8 @@ let pointsAt = 0;
 /** When the running session was first seen at full distance. */
 let finishAt = 0;
 /** Each series' last race seen to finish, with NASCAR's points as read after it. */
-let finals: Partial<Record<number, { raceId: number; points: FeedLivePoints[] }>> = {};
+/** `at` is the finished session's last change. */
+let finals: Partial<Record<number, { raceId: number; at: number; points: FeedLivePoints[] }>> = {};
 /** A write of `finals` that hasn't succeeded yet. */
 let finalsUnsaved = false;
 let backfillAt = 0;
@@ -92,7 +93,7 @@ async function clearIfFinished() {
 }
 
 /** Keeps a finished race's points once they've been read since the finish. */
-async function keepFinal() {
+function noteFinal() {
   if (!state || !isFinished(state)) {
     finishAt = 0;
     return;
@@ -101,11 +102,16 @@ async function keepFinal() {
   // for: those read since its last change are the ones from after the finish.
   finishAt ||= state.lap >= state.lapsInRace ? Date.now() : state.updatedAt;
   if (!points?.length || pointsAt < finishAt) return;
-  const kept = { raceId: state.raceId, points };
+  const kept = { raceId: state.raceId, at: state.updatedAt, points };
   if (JSON.stringify(finals[state.seriesId]) !== JSON.stringify(kept)) {
     finals[state.seriesId] = kept;
     finalsUnsaved = true;
   }
+}
+
+/** A write that failed is tried again, whatever the feed is showing by then. */
+async function keepFinal() {
+  noteFinal();
   if (!finalsUnsaved) return;
   await writeJson(finalsFile(), finals);
   finalsUnsaved = false;
@@ -115,7 +121,7 @@ async function load() {
   // A missing or damaged file mustn't stop the collector.
   finals = await readFile(finalsFile(), 'utf8')
     .then((text) => Object.fromEntries(Object.entries(JSON.parse(text) as typeof finals)
-      .filter(([, kept]) => typeof kept?.raceId === 'number' && Array.isArray(kept.points))) as typeof finals)
+      .filter(([, kept]) => typeof kept?.raceId === 'number' && Array.isArray(kept.points) && kept.points.every((p) => p && typeof p === 'object'))) as typeof finals)
     .catch(() => ({}));
   try {
     const saved = JSON.parse(await readFile(stateFile(), 'utf8'));

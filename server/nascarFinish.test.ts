@@ -104,6 +104,23 @@ describe('a finished race while the schedule can’t be read', () => {
   });
 });
 
+describe('a red flag saved before a restart', () => {
+  it('is not sent while the feed can’t be read', async () => {
+    const data = join(dir, 'old-red');
+    await mkdir(join(data, 'live'), { recursive: true });
+    const state = { key: `1-${RACE}-1`, seriesId: 1, raceId: RACE, runId: 1, runName: 'Race', runType: 3, lapsInRace: 10, trackName: 'Test', lap: 6, flag: 3, flags: {}, cars: {}, updatedAt: start };
+    await writeFile(join(data, 'live', 'current.json'), JSON.stringify({ state, pits: [] }));
+    await writeFile(join(data, 'alerts-sent.json'), JSON.stringify({ cars: [], reds: { cup: { session: state.key, seenAt: start, done: false } } }));
+    const { asked } = await freshServer(data, () => new Response('', { status: 503 }));
+    const alerts = await import('./alerts');
+    await alerts.saveAlertSettings({ enabled: true });
+    const sent: string[] = [];
+    await alerts.alertWatcher(undefined, (async (url: string) => (sent.push(url), new Response('{}'))) as unknown as typeof fetch)(start + 60_000);
+    expect(asked.length).toBeGreaterThan(0);
+    expect(sent).toEqual([]);
+  });
+});
+
 describe('a shortened race whose saved session is gone', () => {
   it('is not recorded again as running', async () => {
     const snap = { series_id: 1, race_id: RACE, run_id: 1, run_name: 'Race', run_type: 3, lap_number: 6, laps_in_race: 10, flag_state: 9, track_name: 'Test', vehicles: [] };
@@ -134,6 +151,6 @@ describe("a shortened race's points", () => {
       await vi.advanceTimersByTimeAsync(30_000);
     }
     expect(asked.some((url) => url.endsWith('live_points.json'))).toBe(true);
-    expect(live.seenFinish(1)).toEqual({ raceId: RACE, points });
+    expect(live.seenFinish(1)).toEqual({ raceId: RACE, at: start, points });
   });
 });

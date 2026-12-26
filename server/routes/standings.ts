@@ -2,7 +2,7 @@
 // IMSA's as last published.
 import type { Hono } from 'hono';
 import { nascarStandings } from '../../src/cards/standings.model';
-import { easternToEpoch, isPointsRace } from '../../src/data/nascar/feed';
+import { isPointsRace } from '../../src/data/nascar/feed';
 import { raceIsOver, raceLength, runningOrder, seriesOf } from '../bundle';
 import { imsaStandings } from '../sources/imsaStandings';
 import { liveBundle, livePointsState, seenFinish } from '../sources/nascarLive';
@@ -10,8 +10,8 @@ import { finishedRaces, raceById, racePoints } from '../sources/nascarReplay';
 
 /** Exhibitions pay no points and a race's file can be missing, so a few races back is far enough. */
 const RACES_BACK = 6;
-/** The schedule's lookup counts a race as finished this long after its start. */
-const SCHEDULE_WAITS_MS = 5 * 3600_000;
+/** How long a seen finish leads: a race can end any time after its start, so it's timed from the end. */
+const SEEN_LEADS_MS = 24 * 3600_000;
 
 export function standingsRoutes(api: Hono) {
   api.get('/series/weathertech/standings', async (c) => {
@@ -44,7 +44,7 @@ export function standingsRoutes(api: Hono) {
       // A finish seen earlier, even if another series has had the feed since.
       const seen = seenFinish(s.feedSeries);
       const race = seen && (await raceById(s.feedSeries, seen.raceId));
-      if (race && isPointsRace(race) && Date.now() < easternToEpoch(race.race_date) + SCHEDULE_WAITS_MS) {
+      if (race && isPointsRace(race) && Date.now() < seen!.at + SEEN_LEADS_MS) {
         const points = seen!.points;
         return c.json(nascarStandings({ profile: s.profile, race, points }));
       }

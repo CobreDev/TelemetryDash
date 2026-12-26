@@ -60,12 +60,12 @@ describe('NASCAR standings', () => {
     expect(waiting.notes[0]).toMatch(/aren’t in yet/);
     // A cached file may be from mid-race; what the collector read after the finish isn't.
     now.posted = [driver(1, 91, 11)];
-    now.seen = { raceId: 3, points: [driver(1, 99, 9)] };
+    now.seen = { raceId: 3, at: Date.now(), points: [driver(1, 99, 9)] };
     expect(await get()).toMatchObject({ groups: [{ after: 'Seen to finish', rows: [{ points: '99' }] }] });
   });
 
   it('remembers a finish after another series takes the feed', async () => {
-    Object.assign(now, { bundle: null, seen: { raceId: 3, points: [driver(1, 99, 9)] } });
+    Object.assign(now, { bundle: null, seen: { raceId: 3, at: Date.now(), points: [driver(1, 99, 9)] } });
     expect(await get()).toMatchObject({ mode: 'after-race', groups: [{ after: 'Seen to finish', rows: [{ points: '99' }] }] });
   });
 
