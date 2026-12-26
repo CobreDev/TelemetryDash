@@ -2,7 +2,7 @@ import SwiftUI
 
 // What helps at the track.
 
-/// The screens in the trackside menu.
+/// The screens with their own toolbar button.
 enum Trackside: String, Identifiable, CaseIterable {
     case catchUp, map
 

@@ -518,7 +518,7 @@ time or laps left, up to three pinned cars, and the clock time of the data.
 
 ## Trackside (iPhone)
 
-The binoculars menu. NASCAR has Catch me up only.
+Each has its own toolbar button. NASCAR has Catch me up only.
 
 ### Catch me up
 

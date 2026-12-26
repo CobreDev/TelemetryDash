@@ -167,18 +167,17 @@ struct RaceBrowser<Item: Hashable, Primary: View, Detail: View>: View {
                     }
                     .accessibilityLabel("Sport, \(chosen)")
                 }
-                ToolbarItem(placement: .primaryAction) {
-                    Menu("Trackside", systemImage: "binoculars") {
-                        ForEach(Trackside.offered(for: store.sport)) { screen in
-                            Button(screen.title, systemImage: screen.symbol) { store.trackside = screen }
-                        }
+                // Each opens its screen at once: an icon that sometimes opens a menu can't be told apart.
+                ToolbarItemGroup(placement: .primaryAction) {
+                    ForEach(Trackside.offered(for: store.sport)) { screen in
+                        Button(screen.title, systemImage: screen.symbol) { store.trackside = screen }
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button("Overnight mode", systemImage: "moon") { store.showsOvernight = true }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Settings", systemImage: "slider.horizontal.3", action: openSettings)
+                    Button("Settings", systemImage: "gearshape", action: openSettings)
                 }
             }
     }
