@@ -286,6 +286,8 @@
 .imsa-attribution { padding-top: 10px; margin-bottom: 10px; font-size: 13px; }
 
 .imsa-car-sources { margin: 0 0 10px; font-size: 13px; }
+.imsa-entry-group + .imsa-entry-group { margin-top: 22px; }
+.imsa-entry-group h2 { margin: 0 0 10px; }
 .imsa-entries {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));

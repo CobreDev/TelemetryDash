@@ -151,6 +151,7 @@ export interface ImsaGuide {
   /** Changes with any of the guide's files; older servers don't send it. */
   revision?: string;
   eventId?: string;
+  raceDate?: string;
   entries?: ImsaEntry[];
   sourceUrl?: string;
 }

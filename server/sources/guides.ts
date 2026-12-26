@@ -44,7 +44,7 @@ async function mark(path: string): Promise<string | undefined> {
 /** Throws rather than listing part of a guide: a phone would swap that in over its good copy. */
 async function readGuide(id: string): Promise<ImsaGuide | null> {
   const dir = join(root(), id);
-  const meta: { label?: unknown; eventId?: unknown; entries?: unknown; sourceUrl?: unknown } = await readFile(join(dir, 'guide.json'), 'utf8')
+  const meta: { label?: unknown; eventId?: unknown; raceDate?: unknown; entries?: unknown; sourceUrl?: unknown } = await readFile(join(dir, 'guide.json'), 'utf8')
     .then((s) => JSON.parse(s) ?? {}, (err) => { if (missing(err)) return {}; throw err; });
   const files = await readdir(join(dir, 'cars')).catch((err) => { if (missing(err)) return []; throw err; });
   const cars = files.filter((f) => f.endsWith('.jpg')).map((f) => f.slice(0, -4)).filter((n) => CAR.test(n)).sort();
@@ -60,6 +60,7 @@ async function readGuide(id: string): Promise<ImsaGuide | null> {
     // Changes with any file, so a half-finished download of an earlier edition starts over.
     revision: createHash('sha1').update(names.map((name, i) => `${name}:${marks[i]}`).join('\n')).digest('hex').slice(0, 16),
     eventId: typeof meta.eventId === 'string' && GUIDE_ID.test(meta.eventId) ? meta.eventId : undefined,
+    raceDate: typeof meta.raceDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(meta.raceDate) ? meta.raceDate : undefined,
     entries: Array.isArray(meta.entries) ? meta.entries.filter(isEntry) : undefined,
     sourceUrl: typeof meta.sourceUrl === 'string' && /^https:\/\//.test(meta.sourceUrl) ? meta.sourceUrl : undefined,
   };

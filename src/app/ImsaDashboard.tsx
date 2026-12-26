@@ -10,7 +10,7 @@ import { themeVars } from '../tokens/tokens';
 import { api, calendarFile } from './api';
 import { BattlesCard } from './BattlesCard';
 import { useImsaCatchUp } from './CatchUp';
-import { CarPicture, guideFor, guideLink, pictureGuide, useImsaGuides } from './ImsaGuides';
+import { CarPicture, guideFor, guideLink, latestRaceGuideId, pictureGuide, useImsaGuides } from './ImsaGuides';
 import { CarStatus, ClassBattle, Stints, trackClock, type HistorySession } from './ImsaStints';
 import { CarNumber, ClassFilters, classStyle, ImsaLiveBoard, ImsaTimingStatus, sectorText, useImsaLive } from './ImsaLive';
 import { driverColor, reportTimeline, Timeline } from './ImsaTimeline';
@@ -92,7 +92,7 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
   const isPast = (event: ImsaEvent) => event.ends < trackDate(live.now, event.zone);
   const upcoming = calendar.filter((event) => !isPast(event));
   const nextEvent = upcoming[0];
-  const carContextId = carEventId ?? (live.data ? liveEvent?.id : nextEvent?.id) ?? '';
+  const carContextId = carEventId ?? (live.data ? liveEvent?.id : latestRaceGuideId(guides, live.now) ?? nextEvent?.id) ?? '';
   const carEvent = calendar.find((event) => event.id === carContextId);
   const installed = guideFor(guides, carContextId);
   const withArchiveEntries = guides.map((guide) => guide.id === archiveId && weekend ? { ...guide, entries: weekend.entries } : guide);
@@ -364,14 +364,21 @@ function CarsView({ contextId, setContextId, event, installed, guides, weekend, 
   const supportsClasses = entries.size > 0 || liveEntries.size > 0;
   const search = fold(query.trim());
   const numberOnly = search.startsWith('#');
-  const matches = numbers.filter((number) => {
+  const groups = new Map<string, string[]>(weathertech.classes.map(({ id }) => [id, []]));
+  for (const number of numbers) {
     const entry = entries.get(number);
     const row = liveEntries.get(number);
-    return (!supportsClasses || !classFilter || (entry?.classId ?? row?.classId) === classFilter)
-      && (numberOnly ? number === search.slice(1).trim()
-        : [number, entry?.team, entry?.vehicle, ...entry?.drivers ?? [], row?.driver, row?.team, row?.vehicle]
-          .some((field) => field && fold(field).includes(search)));
-  });
+    const classId = entry?.classId || row?.classId || '';
+    if (supportsClasses && classFilter && classId !== classFilter) continue;
+    const matches = numberOnly ? number === search.slice(1).trim()
+      : [number, entry?.team, entry?.vehicle, ...entry?.drivers ?? [], row?.driver, row?.team, row?.vehicle]
+        .some((field) => field && fold(field).includes(search));
+    if (!matches) continue;
+    const group = groups.get(classId);
+    if (group) group.push(number);
+    else groups.set(classId, [number]);
+  }
+  const sections = [...groups].filter(([, cars]) => cars.length);
   const link = guideLink(guide) ?? (archive ? weekend?.guideUrl : undefined);
   const customGuides = guides.filter((item) => item.id !== archiveId && !calendar.some((e) => e.id === (item.eventId ?? item.id)));
 
@@ -380,7 +387,7 @@ function CarsView({ contextId, setContextId, event, installed, guides, weekend, 
     <div className="imsa-filters">
       <label>Event or guide
         <select value={contextId} onChange={(e) => { setContextId(e.target.value || undefined); setClassFilter(''); setQuery(''); }}>
-          <option value="">{hasLiveSession ? 'Current timing session' : 'Choose an event'}</option>
+          <option value="">{hasLiveSession ? 'Current timing session' : 'Default event'}</option>
           {calendar.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           <option value={archiveId}>2026 Rolex 24 at Daytona</option>
           {customGuides.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
@@ -398,25 +405,27 @@ function CarsView({ contextId, setContextId, event, installed, guides, weekend, 
       {event?.entryUrl && <EntryListLink event={event} />}
       {event && !link && <ExternalLink href={event.url}>IMSA event page</ExternalLink>}
     </div>
-    {matches.length ? <ul className="imsa-entries">
-      {matches.map((number) => {
-        const entry = entries.get(number);
-        const row = liveEntries.get(number);
-        const classId = entry?.classId ?? row?.classId;
-        return <li key={number}>
-          <button type="button" style={classId ? classStyle(classId) : undefined}
-            onClick={() => onOpen({ number, eventId: contextId || undefined, guide })}>
-            {guide?.cars.includes(number) ? <CarPicture guide={guide} number={number} />
-              : <span className="imsa-card-blank" aria-hidden="true">{number}</span>}
-            <span className="imsa-car-card-label">
-              <CarNumber number={number} classId={classId} />
-              <span><strong>{entry?.team || row?.team || row?.driver || `Car ${number}`}</strong>
-                <small className="secondary">{[classId && classNameOf(classId), entry?.vehicle ?? row?.vehicle].filter(Boolean).join(' · ')}</small></span>
-            </span>
-          </button>
-        </li>;
-      })}
-    </ul> : <p className="imsa-empty" role="status">{numbers.length ? 'No cars match your search.' : 'An entry list or spotter guide is not available for this event yet.'}</p>}
+    {sections.length ? sections.map(([classId, cars]) => <section className="imsa-entry-group" key={classId}>
+      {supportsClasses && !classFilter && <h2>{classId ? classNameOf(classId) : 'Class unavailable'}</h2>}
+      <ul className="imsa-entries">
+        {cars.map((number) => {
+          const entry = entries.get(number);
+          const row = liveEntries.get(number);
+          return <li key={number}>
+            <button type="button" style={classStyle(classId)}
+              onClick={() => onOpen({ number, eventId: contextId || undefined, guide })}>
+              {guide?.cars.includes(number) ? <CarPicture guide={guide} number={number} />
+                : <span className="imsa-card-blank" aria-hidden="true">{number}</span>}
+              <span className="imsa-car-card-label">
+                <CarNumber number={number} classId={classId} />
+                <span><strong>{entry?.team || row?.team || row?.driver || `Car ${number}`}</strong>
+                  <small className="secondary">{[classId && classNameOf(classId), entry?.vehicle ?? row?.vehicle].filter(Boolean).join(' · ')}</small></span>
+              </span>
+            </button>
+          </li>;
+        })}
+      </ul>
+    </section>) : <p className="imsa-empty" role="status">{numbers.length ? 'No cars match your search.' : 'An entry list or spotter guide is not available for this event yet.'}</p>}
   </>;
 }
 

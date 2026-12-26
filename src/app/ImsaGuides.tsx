@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { normalizeImsaText } from '../data/imsa/calendar';
+import { archiveId, calendar, normalizeImsaText, trackDate } from '../data/imsa/calendar';
 import type { ImsaEntry, ImsaGuide } from '../data/imsa/types';
 import { api } from './api';
 
@@ -20,6 +20,27 @@ export function guideFor(guides: ImsaGuide[], id?: string) {
   return id ? guides.find((guide) => (guide.eventId ?? guide.id) === id) : undefined;
 }
 
+function guideEvent(guide: ImsaGuide) {
+  return calendar.find(({ id }) => id === (guide.eventId ?? guide.id));
+}
+
+function raceDate(guide: ImsaGuide) {
+  if (guide.raceDate) return guide.raceDate;
+  if ((guide.eventId ?? guide.id) === archiveId) return '2026-01-25';
+  const event = guideEvent(guide);
+  if (event?.sessions && !event.sessions.some(({ race }) => race)) return undefined;
+  return event?.ends;
+}
+
+export function latestRaceGuideId(guides: ImsaGuide[], now: number) {
+  return guides.flatMap((guide) => {
+    const date = raceDate(guide);
+    if (!date || !guide.cars.length) return [];
+    const event = guideEvent(guide);
+    return date < trackDate(now, event?.zone ?? 'America/New_York') ? [{ id: event?.id ?? guide.id, date }] : [];
+  }).sort((a, b) => b.date.localeCompare(a.date))[0]?.id;
+}
+
 export function pictureGuide(
   guides: ImsaGuide[], current: ImsaGuide | undefined, number: string, entry?: Pick<ImsaEntry, 'team' | 'vehicle'>,
 ) {
@@ -30,8 +51,10 @@ export function pictureGuide(
   return guides.filter((guide) => guide !== current && guide.cars.includes(number) && guide.entries?.some((car) =>
     car.number === number && normalizeImsaText(car.team) === normalizeImsaText(team)
     && normalizeImsaText(car.vehicle) === normalizeImsaText(vehicle),
-  )).sort((a, b) => (b.id.match(/\d{4}$/)?.[0] ?? '').localeCompare(a.id.match(/\d{4}$/)?.[0] ?? ''))[0];
+  )).sort((a, b) => pictureDate(b).localeCompare(pictureDate(a)))[0];
 }
+
+const pictureDate = (guide: ImsaGuide) => raceDate(guide) ?? guide.id.match(/\d{4}$/)?.[0] ?? '';
 
 export function CarPicture({ guide, number, caption }: { guide?: ImsaGuide; number: string; caption?: boolean }) {
   if (!guide?.cars.includes(number)) return null;
