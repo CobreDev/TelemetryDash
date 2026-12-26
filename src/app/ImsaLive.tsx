@@ -104,8 +104,8 @@ export function ImsaTimingStatus({ data, age, state, title, track }: Pick<Return
   </header>;
 }
 
-export function ImsaLiveBoard({ data, classFilter, onOpen, recorded = false }: {
-  data: ImsaLive; classFilter: string; onOpen: (number: string) => void; recorded?: boolean;
+export function ImsaLiveBoard({ data, classFilter, onOpen }: {
+  data: ImsaLive; classFilter: string; onOpen: (number: string) => void;
 }) {
   const [favorites, toggle] = usePins(IMSA_PINS);
 
@@ -121,7 +121,7 @@ export function ImsaLiveBoard({ data, classFilter, onOpen, recorded = false }: {
   const moved = usePositionChanges(data.cars.map((car) => [car.number, overall ? car.position : car.classPosition] as const),
     `${data.event}|${data.session}|${overall}`);
   if (overall) cars.sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity));
-  const pinned = recorded ? [] : cars.filter((car) => favorites.includes(car.number));
+  const pinned = cars.filter((car) => favorites.includes(car.number));
   const others = cars.filter((car) => !pinned.includes(car));
   const showSectors = data.cars.some((car) => car.sectors);
   // Races have neighbours in class; other sessions keep the feed's interval.
@@ -139,7 +139,7 @@ export function ImsaLiveBoard({ data, classFilter, onOpen, recorded = false }: {
 
   const renderRow = (car: ImsaLiveCar, starred: boolean, sectioned: boolean) =>
     <Row key={car.number} car={car} moved={moved.has(car.number)} starred={starred} sectioned={sectioned} overall={overall} showSectors={showSectors} showBattle={showBattle} showPit={showPit}
-      onToggle={recorded ? undefined : toggle} onOpen={onOpen} />;
+      onToggle={toggle} onOpen={onOpen} />;
 
   const classHeader = (id: string) => {
     const inClass = cars.filter((car) => car.classId === id);
@@ -157,10 +157,10 @@ export function ImsaLiveBoard({ data, classFilter, onOpen, recorded = false }: {
       <button type="button" aria-pressed={!overall} onClick={() => chooseOrder('class')}>Class order</button>
       <button type="button" aria-pressed={overall} onClick={() => chooseOrder('overall')}>Overall order</button>
     </div>}
-    <div className="imsa-scroll" tabIndex={0} role="region" aria-label={recorded ? 'Recorded timing' : 'Live timing'}>
+    <div className="imsa-scroll" tabIndex={0} role="region" aria-label="Live timing">
     <table className="imsa-timing imsa-live-table">
       <thead><tr>
-        {!recorded && <th scope="col" className="imsa-col-favorite"><span className="visually-hidden">Pin</span></th>}
+        <th scope="col" className="imsa-col-favorite"><span className="visually-hidden">Pin</span></th>
         <th scope="col" className="imsa-col-pos"><span className="imsa-wide">{overall ? 'Overall' : 'Class pos.'}</span><span className="imsa-narrow">Pos</span></th><th scope="col">Car</th>
         <th scope="col" className="imsa-col-gap"><span className={overall ? undefined : 'imsa-wide'}>Class </span>{overall ? 'gap' : 'Gap'}<span className="imsa-narrow"> · Last</span></th>
         <th scope="col" className="imsa-wide">{overall ? (showBattle ? 'Class ahead' : 'Class interval') : showBattle ? 'Ahead' : 'Interval'}</th>

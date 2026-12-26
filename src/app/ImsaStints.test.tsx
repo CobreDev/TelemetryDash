@@ -34,7 +34,6 @@ describe('IMSA car detail', () => {
     const old = renderToStaticMarkup(<CarStatus state="stale" when="3m ago" />);
     expect(old).toContain('Out of date');
     expect(old).toContain('Updated 3m ago');
-    expect(renderToStaticMarkup(<CarStatus state="recorded" when="Jan 31, 1:40 PM ET" />)).not.toContain('Updated');
   });
 
   it('does not count driver changes it cannot know', () => {

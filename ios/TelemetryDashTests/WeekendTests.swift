@@ -119,13 +119,10 @@ struct WeekendTests {
         #expect(RaceStore(defaults: defaults).favorites.isEmpty)
     }
 
-    @Test func listsAreOrderedAndDemoTimingMatchesTheRoster() throws {
+    @Test func listsAreOrdered() throws {
         let daytona = try #require(weekends().first)
         #expect(daytona.entries == daytona.entries.sorted(by: CarEntry.listOrder))
         #expect(daytona.entries.first?.classId == .gtp && daytona.entries.last?.classId == .gtd)
-        for standing in SampleStanding.race {
-            #expect(daytona.cars(matching: standing.number).count == 1)
-        }
     }
 
     @Test func unpublishedTimesAreNeverShown() throws {

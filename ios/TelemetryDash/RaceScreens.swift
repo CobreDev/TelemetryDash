@@ -481,27 +481,14 @@ private struct CarCard: View {
     }
 }
 
-struct SampleStanding {
-    /// The race started at 1:40 PM ET; with 09:42:16 left it is just before 4 AM.
-    static let offlineNote = "last update 3:58 AM ET"
-
+struct TimedStanding {
     let number: String
     let position: Int
     let gap: String
     let lastLap: String
     var driver: String?
-    /// The server's live record of this car; nil in the demo.
+    /// The server's live record of this car.
     var live: LiveFeed.Car?
-
-    static let race = [
-        Self(number: "31", position: 1, gap: "Leader", lastLap: "1:36.019"),
-        Self(number: "7", position: 2, gap: "+1.569", lastLap: "1:35.932"),
-        Self(number: "24", position: 3, gap: "+4.386", lastLap: "1:36.281"),
-        Self(number: "04", position: 1, gap: "Leader", lastLap: "1:39.602"),
-        Self(number: "77", position: 1, gap: "Leader", lastLap: "1:46.849"),
-        Self(number: "4", position: 2, gap: "+8.940", lastLap: "1:47.095"),
-        Self(number: "57", position: 1, gap: "Leader", lastLap: "1:47.135")
-    ]
 }
 
 struct RaceTiming: View {
@@ -514,7 +501,6 @@ struct RaceTiming: View {
 
     /// The weekend whose roster and art go with the standings on screen.
     private var weekend: RaceWeekend? {
-        guard store.server != nil else { return store.archive }
         guard session != nil else { return store.upcoming() ?? store.archive }
         return store.weekends.first { $0.id == store.live?.eventId }
     }
@@ -528,23 +514,18 @@ struct RaceTiming: View {
         } ?? store.archive
     }
 
-    /// Live cars are joined to the matched roster; the demo uses the 2026 one.
-    private var timed: [(car: CarEntry, standing: SampleStanding?)] {
-        if let session {
-            return session.cars.compactMap { live in
-                guard let raceClass = RaceClass(rawValue: live.classId) else { return nil }
-                let entry = weekend?.entries.first { $0.number == live.number }
-                    ?? CarEntry(number: live.number, classId: raceClass, team: live.team ?? "",
-                                vehicle: live.vehicle ?? "", drivers: live.driver.map { [$0] } ?? [])
-                let standing = SampleStanding(number: live.number, position: live.classPosition ?? 0,
-                                              gap: live.classGap ?? "—", lastLap: live.lastLap ?? "—",
-                                              driver: live.driver, live: live)
-                return (entry, standing)
-            }
-        }
-        guard store.server == nil else { return [] }
-        return SampleStanding.race.compactMap { standing in
-            weekend?.entries.first { $0.number == standing.number }.map { ($0, standing) }
+    /// Live cars are joined to the matched roster.
+    private var timed: [(car: CarEntry, standing: TimedStanding?)] {
+        guard let session else { return [] }
+        return session.cars.compactMap { live in
+            guard let raceClass = RaceClass(rawValue: live.classId) else { return nil }
+            let entry = weekend?.entries.first { $0.number == live.number }
+                ?? CarEntry(number: live.number, classId: raceClass, team: live.team ?? "",
+                            vehicle: live.vehicle ?? "", drivers: live.driver.map { [$0] } ?? [])
+            let standing = TimedStanding(number: live.number, position: live.classPosition ?? 0,
+                                          gap: live.classGap ?? "—", lastLap: live.lastLap ?? "—",
+                                          driver: live.driver, live: live)
+            return (entry, standing)
         }
     }
 
@@ -555,7 +536,7 @@ struct RaceTiming: View {
             RaceScroll(spacing: 0, margin: 10, remember: store.scrollMemory("timing")) {
                 let stale = isStale(at: .now)
                 // Between sessions the second pane holds the next weekend, so the radio stays here.
-                let idle = store.server != nil && session == nil
+                let idle = session == nil
                 let ownHeader = mode == .single || store.timingPath.last != nil
                 if ownHeader {
                     TimelineView(.periodic(from: .now, by: 1)) { context in sessionHeader(at: context.date) }
@@ -591,7 +572,7 @@ struct RaceTiming: View {
                 let untimed = (weekend?.cars(matching: "", raceClass: raceClass) ?? []).filter { car in
                     store.favorites.contains(car.number) && !all.contains { $0.car.number == car.number }
                 }
-                let pinned: [(car: CarEntry, standing: SampleStanding?)] =
+                let pinned: [(car: CarEntry, standing: TimedStanding?)] =
                     standings.filter { store.favorites.contains($0.car.number) }
                     + untimed.map { (car: $0, standing: nil) }
                 if !pinned.isEmpty {
@@ -623,12 +604,6 @@ struct RaceTiming: View {
                         }
                     }
                 }
-                if store.server == nil {
-                    Text("Demo timing for \(standings.count) of \(weekend?.cars(matching: "", raceClass: store.timingClass).count ?? 0) cars")
-                        .font(.caption)
-                        .foregroundStyle(RacePalette.quiet)
-                        .padding(.top, 10)
-                }
                 if ownHeader || idle {
                     radio.padding(.top, 14)
                 }
@@ -638,8 +613,8 @@ struct RaceTiming: View {
             if let car, let weekend = weekend ?? unmatched {
                 CarDetail(car: car, weekend: weekend, store: store,
                           standing: timed.first { $0.car.number == car.number }?.standing)
-            } else if store.server != nil, session == nil, let next = store.upcoming() {
-                WeekendDetail(weekend: next, store: store, label: "No session running",
+            } else if session == nil, let next = store.upcoming() {
+                WeekendDetail(weekend: next, store: store, label: noSession,
                               offline: store.liveFailed) { store.browse(next) }
             } else {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -653,16 +628,15 @@ struct RaceTiming: View {
     }
 
     /// Overall order goes by overall position; class order keeps the server's.
-    private func ordered(_ cars: [(car: CarEntry, standing: SampleStanding?)],
-                         overall: Bool) -> [(car: CarEntry, standing: SampleStanding?)] {
+    private func ordered(_ cars: [(car: CarEntry, standing: TimedStanding?)],
+                         overall: Bool) -> [(car: CarEntry, standing: TimedStanding?)] {
         guard overall else { return cars }
         return cars.sorted { ($0.standing?.live?.position ?? .max) < ($1.standing?.live?.position ?? .max) }
     }
 
-    /// Whether what the rows show is old: a quiet feed, a failed read, or the demo switched off.
+    /// Whether what the rows show is old: a quiet feed or a failed read.
     private func isStale(at now: Date) -> Bool {
-        if let session { return store.isStale(session, at: now) }
-        return store.server == nil && !store.timingConnected
+        session.map { store.isStale($0, at: now) } ?? false
     }
 
     @ViewBuilder private func sessionHeader(at now: Date) -> some View {
@@ -678,30 +652,17 @@ struct RaceTiming: View {
                         figure: stale ? session.updated.formatted(date: .omitted, time: .shortened) : session.remaining,
                         figureLabel: stale ? "Last update" : "Left",
                         details: [session.session, "Updated \(Stamp.age(session.updated, now: now))"])
-        } else if store.server != nil {
+        } else if let next = store.upcoming(at: now) {
             // The server sends no IMSA results to the app, so there is no last winner to show.
-            if let next = store.upcoming(at: now) {
-                WeekendHeader(weekend: next, label: "No session running", offline: store.liveFailed, next: true)
-            } else {
-                ScoreHeader(label: "No session running", title: "IMSA WeatherTech",
-                            band: store.liveFailed ? "Can't reach your server" : "No upcoming race",
-                            symbol: "calendar", stale: store.liveFailed)
-            }
+            WeekendHeader(weekend: next, label: noSession, offline: store.liveFailed, next: true)
         } else {
-            let connected = store.timingConnected
-            ScoreHeader(label: "Daytona · Race demo", title: "Rolex 24 at Daytona",
-                        flag: .green, band: connected ? "Green" : "Offline", stale: !connected,
-                        figure: connected ? "09:42:16" : "3:58 AM",
-                        figureLabel: connected ? "Remaining" : "Last update, ET",
-                        details: [connected ? "Updated 5s ago" : "Demo \(SampleStanding.offlineNote)"]) {
-                if connected {
-                    ProgressView(value: 0.6)
-                        .tint(.green)
-                        .accessibilityLabel("Simulated race progress")
-                }
-            }
+            ScoreHeader(label: noSession, title: "IMSA WeatherTech",
+                        band: store.liveFailed ? "Can't reach your server" : "No upcoming race",
+                        symbol: "calendar", stale: store.liveFailed)
         }
     }
+
+    private var noSession: String { store.server == nil ? "No server set" : "No session running" }
 
     private var radio: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -736,7 +697,7 @@ struct RaceTiming: View {
         let standing = item.standing
         let name = standing?.driver ?? car.drivers.first ?? car.team
         let pit = standing?.live?.pit
-        let none = store.server == nil ? "No demo timing" : "No timing"
+        let none = "No timing"
         let second = standing == nil ? none : pit?.summary ?? car.team
         let inClass = standing.flatMap { $0.position > 0 ? $0.position : nil }
         let rank = overall ? standing?.live?.position : inClass
@@ -774,7 +735,7 @@ struct RaceTiming: View {
 private struct TowerCar: Identifiable {
     let id: String
     let car: CarEntry
-    let standing: SampleStanding?
+    let standing: TimedStanding?
 }
 
 /// A broadcast or session and the channels carrying it.

@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { ImsaCarReport, ImsaSnapshot, ImsaWeekend } from '../src/data/imsa/types';
+import timing from './data/imsa/daytona-timing.json';
 import { app } from './app';
 
 const get = async <T>(path: string) => (await app.request(`/api/v1/series/weathertech${path}`)).json() as Promise<T>;
+
+const snapshots = timing as Record<string, ImsaSnapshot>;
 
 describe('IMSA Daytona archive', () => {
   it('serves 60 entries with text car numbers and a guide page each', async () => {
@@ -14,11 +17,11 @@ describe('IMSA Daytona archive', () => {
   });
 
   it('serves every listed snapshot, with one leader per class and only known cars', async () => {
-    const { entries, snapshots, sessions } = await get<ImsaWeekend>('/weekend');
+    const { entries, snapshots: listed, sessions } = await get<ImsaWeekend>('/weekend');
     const classOf = new Map(entries.map((e) => [e.number, e.classId]));
-    for (const s of sessions) expect(snapshots.some((x) => x.sessionId === s.id)).toBe(true);
-    for (const { id } of snapshots) {
-      const { results } = await get<ImsaSnapshot>(`/timing/${id}`);
+    for (const s of sessions) expect(listed.some((x) => x.sessionId === s.id)).toBe(true);
+    for (const { id } of listed) {
+      const { results } = snapshots[id]!;
       expect(results.every((r) => classOf.has(r.number))).toBe(true);
       for (const classId of ['GTP', 'LMP2', 'GTDPRO', 'GTD']) {
         const inClass = results.filter((r) => classOf.get(r.number) === classId);
@@ -28,7 +31,7 @@ describe('IMSA Daytona archive', () => {
   });
 
   it('matches the published finish: overall order and class gaps in seconds and laps', async () => {
-    const { results } = await get<ImsaSnapshot>('/timing/race-final');
+    const { results } = snapshots['race-final']!;
     expect(results.slice(0, 3).map((r) => [r.number, r.classGap, r.laps])).toEqual([
       ['7', 'Leader', 705], ['31', '+1.569', 705], ['24', '+21.386', 705],
     ]);
@@ -50,12 +53,12 @@ describe('IMSA Daytona archive', () => {
   });
 
   it('marks the cars that did not finish', async () => {
-    const { results } = await get<ImsaSnapshot>('/timing/race-final');
+    const { results } = snapshots['race-final']!;
     expect(results.filter((r) => r.status === 'Not running')).toHaveLength(11);
   });
 
   it('404s unknown ids and the NASCAR-only views', async () => {
-    for (const path of ['/timing/nope', '/timing/constructor', '/race-report/999', '/overview', '/results', '/cards/pace-rankings', '/chase/season'])
+    for (const path of ['/race-report/999', '/race-report/constructor', '/overview', '/results', '/cards/pace-rankings', '/chase/season'])
       expect((await app.request(`/api/v1/series/weathertech${path}`)).status).toBe(404);
   });
 });

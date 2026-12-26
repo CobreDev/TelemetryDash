@@ -232,7 +232,7 @@ contents line up with the centered page under it.
 | **Strategy** | **Who benefits from this caution** once there's been one (the latest, with earlier ones to pick; see [Cautions](#cautions)), then one stint bar per car in running order, colored by the stop that started it, with stage notches and one red line down the column at the current lap, and the laps in each stint on its bar. Stops and total lane time. |
 | **Fuel** | Est. fuel gauge, laps left, and whether each car reaches the finish or stage end, or is short. |
 | **Compare** | Lap times for up to six drivers (top three by default), last 20, last 50 or all laps, and a summary table. Green-flag laps only; cautions shaded; faster plots lower. |
-| **Rankings** | **Restart rankings** (average positions gained per restart) and **Pit crew rankings** (every car on four-tire box time), for the race on screen. See [Restart and pit crew rankings](#restart-and-pit-crew-rankings). |
+| **Rankings** | **Restart rankings** (average positions gained per restart), for the race on screen. See [Restart rankings](#restart-rankings). |
 | **Standings** | The whole championship table, as it runs during a points race. IMSA has it too, as a view. See [Championship standings](#championship-standings). |
 | **Calendar** | The season's published races for one series or all four, with add-to-calendar. See [Season calendar](#season-calendar). |
 | **Chase** | The whole Chase for the series, from the schedule's playoff races (Cup 10, O'Reilly 9, Trucks 7), live and off-week: summary tiles, full standings (gap to the leader and to the next driver, Chase and season stats; click a row to chart it), points after each race, and each driver's finish in every race (the live race shows the running position). |
@@ -553,11 +553,11 @@ links under **Venue maps** on IMSA's Schedule, each with its year; with none, th
 
 ## IMSA car pages
 
-Live, entry-list, archive and recorded cars share one layout. From 1060 px it is two columns: the
+Live, entry-list and archive cars share one layout. From 1060 px it is two columns: the
 car on the left (with its drivers), the class battle and stints or the race report on the right.
 
 - **One status banner** at the top whenever there's timing: **Live** or **Out of date** or **Final**
-  with "Updated … ago", or **Recorded timing** with its date. Headings below don't repeat it.
+  with "Updated … ago". Headings below don't repeat it.
 - **Hero:** number plate, team, class and car, then the livery large, on the class color (white
   text). Class position, class gap, last lap and pit stops are big figures in a dark strip under it,
   when there's timing.
@@ -686,7 +686,7 @@ Caught out:
   9999.999 instead, meaning no time: from then on laps down are unknown and only the notes' free
   passes and wave-arounds are listed.
 
-## Restart and pit crew rankings
+## Restart rankings
 
 Per race, live or finished (until the weekend ends). No season-long rankings.
 
@@ -701,11 +701,6 @@ Per race, live or finished (until the weekend ends). No season-long rankings.
   times) that completed the lap and didn't pit on either of those laps. A car wrecked before the
   line isn't counted. Restart lane isn't published as data.
 - **Ranked:** with at least half the race's restarts; others are unranked at the bottom.
-- **Crew average:** mean time stopped in the box on four-tire stops, leaving out stops over 1.5×
-  the field median. It includes fuelling, so it isn't a tire-change time. Ranked with two or more
-  stops (one until any car has two). **Best** is the fastest of them.
-- **Crew ±:** net positions on pit road on those stops made under caution. Strategy and pit stall
-  affect it; green-flag stops are left out because the running order is mid-cycle.
 
 ## Season calendar
 

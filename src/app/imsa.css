@@ -180,8 +180,6 @@
 .imsa-timing { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .imsa-timing caption { padding-bottom: 6px; text-align: left; font-weight: 700; }
 .imsa-row.is-moved > * { animation: moved 2s ease-out; }
-.imsa-results { font-family: var(--font-tower); }
-.imsa-results .imsa-pos { font-size: 22px; font-weight: 900; text-align: center; }
 .imsa-timing th, .imsa-timing td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--border); }
 .imsa-timing thead th { color: var(--text-secondary); font-size: 12px; white-space: nowrap; }
 .imsa-timing td { white-space: nowrap; }

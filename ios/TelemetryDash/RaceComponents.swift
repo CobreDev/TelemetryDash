@@ -305,7 +305,7 @@ struct CarDetail: View {
     let car: CarEntry
     let weekend: RaceWeekend
     let store: RaceStore
-    var standing: SampleStanding?
+    var standing: TimedStanding?
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -320,7 +320,7 @@ struct CarDetail: View {
                 // Redrawn each second so old figures are marked along with the header.
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     let stale = store.live?.live.map { store.isStale($0, at: context.date) }
-                        ?? !store.timingConnected
+                        ?? true
                     VStack(alignment: .leading, spacing: 10) {
                         if stale { StaleBanner(detail: timingNote(at: context.date)) }
                         Figures(items: figures(standing), stale: stale)
@@ -374,16 +374,14 @@ struct CarDetail: View {
     }
 
     private func timingNote(at now: Date) -> String {
-        if let session = store.live?.live {
-            if session.isFinished { return "Final · updated \(Stamp.text(session.updated, now: now))" }
-            let stale = store.isStale(session, at: now)
-            return stale ? Stamp.updated(session.updated, now: now)
-                : "Live · updated \(session.updated.formatted(date: .omitted, time: .standard))"
-        }
-        return store.timingConnected ? "Demo timing" : "Demo timing · \(SampleStanding.offlineNote)"
+        guard let session = store.live?.live else { return "" }
+        if session.isFinished { return "Final · updated \(Stamp.text(session.updated, now: now))" }
+        let stale = store.isStale(session, at: now)
+        return stale ? Stamp.updated(session.updated, now: now)
+            : "Live · updated \(session.updated.formatted(date: .omitted, time: .standard))"
     }
 
-    private func figures(_ standing: SampleStanding) -> [(label: String, value: String)] {
+    private func figures(_ standing: TimedStanding) -> [(label: String, value: String)] {
         var figures = [(label: "Class position", value: standing.position > 0 ? "P\(standing.position)" : "—")]
         if let overall = standing.live?.position { figures.append((label: "Overall position", value: "P\(overall)")) }
         figures.append((label: "Class gap", value: standing.gap))

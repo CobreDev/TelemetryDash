@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import {
-  archiveId, archiveResultsUrl, calendar, calendarSource, calendarVerified, matchImsaEvent,
+  archiveId, calendar, calendarSource, calendarVerified, matchImsaEvent,
   radioUrl, resultsUrl, trackDate, type ImsaEvent, type ImsaScheduledSession,
 } from '../data/imsa/calendar';
 import rosters from '../data/imsa/daytona-2027-entries.json';
-import type { ImsaEntry, ImsaGuide, ImsaLive, ImsaLiveCar, ImsaRecordedRace, ImsaResult, ImsaSnapshot, ImsaWeekend } from '../data/imsa/types';
+import type { ImsaEntry, ImsaGuide, ImsaLive, ImsaLiveCar, ImsaWeekend } from '../data/imsa/types';
 import { weathertech } from '../series/profiles';
 import { themeVars } from '../tokens/tokens';
 import { api, calendarFile } from './api';
@@ -39,7 +39,7 @@ type View = typeof views[number];
 type CarSelection = {
   number: string;
   eventId?: string;
-  source: 'live' | 'recorded' | 'entry';
+  source: 'live' | 'entry';
   guide?: ImsaGuide;
   lastTiming?: ImsaLiveCar;
   liveSession?: string;
@@ -85,11 +85,9 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
   const guides = useImsaGuides();
   const catchUpCard = useImsaCatchUp(live.data);
   const [weekend, setWeekend] = useState<ImsaWeekend>();
-  const [archiveFailed, setArchiveFailed] = useState(false);
   const [view, setView] = useState<View>('Timing');
   const [classFilter, setClassFilter] = useState('');
   const [carEventId, setCarEventId] = useState<string>();
-  const [pastId, setPastId] = useState<string>();
   const [car, setCar] = useState<CarSelection>();
   const returnFocus = useRef<HTMLElement | null>(null);
 
@@ -104,21 +102,17 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    api.imsaWeekend().then(
-      (data) => { if (active) setWeekend(data); },
-      () => { if (active) setArchiveFailed(true); },
-    );
+    // Without it the 2026 cars are missing from the Cars view; the rest still works.
+    api.imsaWeekend().then((data) => { if (active) setWeekend(data); }, () => {});
     return () => { active = false; };
   }, []);
 
   function switchView(next: View) {
     setView(next);
     setCar(undefined);
-    setPastId(undefined);
     window.scrollTo(0, 0);
   }
 
-  const recorded = useRecordedBoard(pastId);
   const liveEntries = (liveEvent && officialEntries[liveEvent.id]) ?? guideFor(guides, liveEvent?.id)?.entries;
   const liveBoard = live.data && liveEntries ? {
     ...live.data,
@@ -131,8 +125,8 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
 
   function openCar(selection: CarSelection) {
     returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const fromLive = selection.source !== 'recorded' && liveBoard && selection.eventId === liveEvent?.id;
-    const board = selection.source === 'recorded' ? recorded.data : fromLive ? liveBoard : undefined;
+    const fromLive = liveBoard && selection.eventId === liveEvent?.id;
+    const board = fromLive ? liveBoard : undefined;
     setCar({
       ...selection,
       lastTiming: board?.cars.find(({ number }) => number === selection.number),
@@ -151,10 +145,9 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
     ? liveBoard?.cars.find(({ number }) => number === car.number) : undefined;
   const carTiming = onAir ?? car?.lastTiming;
   const carStale = !onAir || live.failed || live.state !== 'live';
-  // A recorded race is dated; anything else says how long ago its figures changed.
+  // How long ago the car's figures changed.
   const carStatus = !car || !carTiming ? undefined
-    : car.source === 'recorded' && recorded.data ? { state: 'recorded' as const, when: recordedAt.format(recorded.data.updatedAt) }
-      : onAir ? { state: live.failed && live.state === 'live' ? 'stale' as const : live.state, when: ago(live.age) }
+    : onAir ? { state: live.failed && live.state === 'live' ? 'stale' as const : live.state, when: ago(live.age) }
         : car.opened ? { state: 'stale' as const, when: ago(car.opened.age + Math.max(0, live.now - car.opened.at)) }
           : undefined;
   const carSession = car?.liveSession
@@ -222,25 +215,8 @@ export function ImsaDashboard({ bodySwitch }: { bodySwitch: ReactNode }) {
           live={liveBoard && carContextId === (liveEvent?.id ?? '') ? liveBoard : null}
           classFilter={classFilter} setClassFilter={setClassFilter} onOpen={openCar} />}
 
-        {view === 'Schedule' && (pastId ? <>
-          <button type="button" className="imsa-back" onClick={() => setPastId(undefined)}>‹ Schedule</button>
-          {pastId === archiveId ? <>
-            <EventHeader title={weekend?.name ?? '2026 Rolex 24 at Daytona'} subtitle={weekend && `${weekend.venue} · ${weekend.dates}`} />
-            {weekend ? <Archive weekend={weekend} onOpen={(number) => openCar({ number, source: 'entry', eventId: archiveId })} />
-              : <p role="status">{archiveFailed ? 'The Daytona archive could not load.' : 'Loading Daytona archive…'}</p>}
-            <ExternalLink href={archiveResultsUrl}>Official IMSA results</ExternalLink>
-          </> : <>
-            <EventHeader title={recorded.data?.event ?? calendar.find((event) => event.id === pastId)?.name ?? 'Race results'}
-              subtitle={recorded.data && `Recorded timing · ${recordedAt.format(recorded.data.updatedAt)}`} />
-            {recorded.data ? <>
-              <ClassFilters value={classFilter} onChange={setClassFilter} />
-              <ImsaLiveBoard data={recorded.data} classFilter={classFilter} recorded
-                onOpen={(number) => openCar({ number, source: 'recorded', eventId: pastId })} />
-            </> : <p role="status">{recorded.failed ? 'No recorded timing is available.' : 'Loading recorded timing…'}</p>}
-            <ExternalLink href={resultsUrl}>Official IMSA results</ExternalLink>
-          </>}
-        </> : <Schedule now={live.now} upcoming={upcoming} past={calendar.filter(isPast)} onPast={(id) => { setPastId(id); window.scrollTo(0, 0); }}
-          onCars={(id) => { setCarEventId(id); switchView('Cars'); }} />)}
+        {view === 'Schedule' && <Schedule now={live.now} upcoming={upcoming} past={calendar.filter(isPast)}
+          onCars={(id) => { setCarEventId(id); switchView('Cars'); }} />}
       </div>
 
       {car && <CarDetails key={`${car.eventId}:${car.number}`} number={car.number} entry={selectedEntry} timing={carTiming}
@@ -456,30 +432,13 @@ function CarsView({ contextId, setContextId, event, installed, guides, weekend, 
   </>;
 }
 
-function Schedule({ now, upcoming, past, onPast, onCars }: {
+function Schedule({ now, upcoming, past, onCars }: {
   now: number;
   upcoming: ImsaEvent[];
   past: ImsaEvent[];
-  onPast: (id: string) => void;
   onCars: (id: string) => void;
 }) {
-  const [recordings, setRecordings] = useState<ImsaRecordedRace[]>([]);
-  const [recordingsFailed, setRecordingsFailed] = useState(false);
-  useEffect(() => {
-    let active = true;
-    api.imsaRecordings().then(
-      (data) => { if (active) setRecordings(data); },
-      () => { if (active) setRecordingsFailed(true); },
-    );
-    return () => { active = false; };
-  }, []);
-
   const [next] = upcoming;
-  const calendarIds = new Set(calendar.map((event) => event.id));
-  const olderRecordings = recordings.filter(({ id }) => !calendarIds.has(id)).filter(
-    (recording) => !(/daytona|rolex 24/i.test(recording.name) && trackDate(recording.updatedAt, 'America/New_York').startsWith('2026-01')),
-  );
-
   return <>
     {next ? <NextEvent event={next} now={now} /> : <EventHeader title="WeatherTech schedule" />}
     <div className="imsa-split is-off">
@@ -499,25 +458,13 @@ function Schedule({ now, upcoming, past, onPast, onCars }: {
 
         <VenueMaps />
 
-        <section className="imsa-schedule" aria-label="Past events">
+        {past.length > 0 && <section className="imsa-schedule" aria-label="Past events">
           <h2>Past</h2>
-          {recordingsFailed && <p role="status">Recorded timing could not load.</p>}
           {[...past].reverse().map((event) => <div key={event.id} className="imsa-past-row">
             <span><strong>{event.name}</strong><small className="secondary">{weekendDates(event)} · {event.track}</small></span>
-            <div className="imsa-links">
-              {recordings.some(({ id }) => id === event.id) && <button type="button" onClick={() => onPast(event.id)}>Recorded timing</button>}
-              <ExternalLink href={resultsUrl}>IMSA results</ExternalLink>
-            </div>
+            <div className="imsa-links"><ExternalLink href={resultsUrl}>IMSA results</ExternalLink></div>
           </div>)}
-          {olderRecordings.map((race) => <div key={race.id} className="imsa-past-row">
-            <span><strong>{race.name}</strong><small className="secondary">{new Date(race.updatedAt).getUTCFullYear()}</small></span>
-            <button type="button" onClick={() => onPast(race.id)}>Recorded timing</button>
-          </div>)}
-          <div className="imsa-past-row">
-            <span><strong>Rolex 24 at Daytona</strong><small className="secondary">January 2026</small></span>
-            <button type="button" onClick={() => onPast(archiveId)}>View archive</button>
-          </div>
-        </section>
+        </section>}
       </div>
       <div className="imsa-weather"><WeatherCard seriesId="weathertech" /></div>
     </div>
@@ -609,110 +556,6 @@ function SessionTime({ session, zone }: { session: ImsaScheduledSession; zone: s
     <time dateTime={session.startsAt}>{time(start)}</time>
     {end !== undefined && <> – <time dateTime={session.endsAt}>{endDay}{time(end)}</time></>}
   </span>;
-}
-
-function useRecordedBoard(id?: string) {
-  const [response, setResponse] = useState<{ id: string; data?: ImsaLive }>();
-  useEffect(() => {
-    if (!id || id === archiveId) return;
-    let active = true;
-    api.imsaRecording(id).then(
-      (data) => { if (active) setResponse({ id, data }); },
-      () => { if (active) setResponse({ id }); },
-    );
-    return () => { active = false; };
-  }, [id]);
-  const current = response?.id === id ? response : undefined;
-  return { data: current?.data, failed: !!current && !current.data };
-}
-
-function Archive({ weekend, onOpen }: { weekend: ImsaWeekend; onOpen: (number: string) => void }) {
-  const initial = weekend.snapshots[0];
-  const [snapshotId, setSnapshotId] = useState(weekend.snapshots.find(({ id }) => id === 'race-final')?.id ?? initial?.id);
-  const [snapshot, setSnapshot] = useState<ImsaSnapshot>();
-  const [failedSnapshot, setFailedSnapshot] = useState<string>();
-  const [classFilter, setClassFilter] = useState('');
-  const sessionId = weekend.snapshots.find(({ id }) => id === snapshotId)?.sessionId;
-  const entries = new Map(weekend.entries.map((entry) => [entry.number, entry]));
-  const selected = snapshot?.id === snapshotId ? snapshot : undefined;
-  const checkpoints = weekend.snapshots.filter(({ sessionId: id }) => id === sessionId);
-
-  useEffect(() => {
-    if (!snapshotId) return;
-    let active = true;
-    setFailedSnapshot(undefined);
-    api.imsaSnapshot(snapshotId).then(
-      (data) => { if (active) setSnapshot(data); },
-      () => { if (active) setFailedSnapshot(snapshotId); },
-    );
-    return () => { active = false; };
-  }, [snapshotId]);
-
-  return <>
-    <div className="imsa-filters">
-      <label>Session
-        <select value={sessionId} onChange={(e) => setSnapshotId(weekend.snapshots.find((item) => item.sessionId === e.target.value)?.id)}>
-          {weekend.sessions.map((session) => <option key={session.id} value={session.id}
-            disabled={!weekend.snapshots.some((item) => item.sessionId === session.id)}>
-            {session.name} · {localTime(Date.parse(session.startsAt), 'America/New_York')}
-          </option>)}
-        </select>
-      </label>
-      {checkpoints.length > 1 && <label>Checkpoint
-        <select value={snapshotId} onChange={(e) => setSnapshotId(e.target.value)}>
-          {checkpoints.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-        </select>
-      </label>}
-    </div>
-    <ClassFilters value={classFilter} onChange={setClassFilter} />
-    {selected ? <>
-      <TimingTable label={selected.label} entries={entries} onSelect={(entry) => onOpen(entry.number)}
-        results={selected.results.filter((row) => !classFilter || entries.get(row.number)?.classId === classFilter)} />
-      <div className="imsa-links imsa-attribution">
-        {selected.sources.map((source) => <ExternalLink key={source.url} href={source.url}>{source.label}</ExternalLink>)}
-      </div>
-    </> : <p role="status">{failedSnapshot === snapshotId ? 'These results could not load.' : 'Loading results…'}</p>}
-  </>;
-}
-function TimingTable({ label, results, entries, onSelect }: {
-  label: string;
-  results: ImsaResult[];
-  entries: Map<string, ImsaEntry>;
-  onSelect: (entry: ImsaEntry) => void;
-}) {
-  if (!results.length) return <p role="status">No results for this class.</p>;
-  const showPits = results.some((result) => result.pitStops !== undefined);
-  return (
-    <div className="imsa-scroll" tabIndex={0} role="region" aria-label="Timing results">
-      <table className="imsa-timing imsa-results">
-        <caption>{label}</caption>
-        <thead><tr>
-          <th scope="col">Overall</th><th scope="col">Class pos.</th><th scope="col">Entry</th>
-          <th scope="col">Class gap</th><th scope="col">Laps</th><th scope="col">Best lap</th>
-          {showPits && <th scope="col">Pit stops</th>}
-        </tr></thead>
-        <tbody>{results.map((result) => {
-          const entry = entries.get(result.number);
-          return (
-            <tr key={result.number} className={entry && 'imsa-row'} style={entry && classStyle(entry.classId)}>
-              <td className="imsa-pos">{result.position ?? '—'}</td>
-              <td>{result.classPosition ?? '—'}</td>
-              <th scope="row">
-                {entry ? <button type="button" className="imsa-entry-button" onClick={() => onSelect(entry)}>
-                  <CarNumber number={entry.number} classId={entry.classId} />
-                  <span><strong>{entry.team}</strong><br /><span className="secondary">{classNameOf(entry.classId)}</span></span>
-                </button> : <span>#{result.number}</span>}
-              </th>
-              <td>{result.classGap ?? '—'}{result.status && <small className="secondary">{result.status}</small>}</td>
-              <td>{result.laps}</td>
-              <td>{result.bestLap ?? '—'}</td>
-              {showPits && <td>{result.pitStops ?? '—'}</td>}
-            </tr>
-          );
-        })}</tbody>
-      </table>
-    </div>
-  );
 }
 
 function CarDetails({ number, entry, timing, stale, status, session, zone, picture, guideUrl, archive, onClose }: {

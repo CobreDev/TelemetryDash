@@ -78,6 +78,6 @@ display-ready strings, so every client shows the same numbers.
 | `/race-control` · `/penalties` | Race notes and flag changes; penalties read from the notes |
 | `/pit-road` · `/strategy` · `/fuel` · `/laps` · `/top-speed` | The data tabs |
 | `/cautions` | Who each caution helped and caught out, newest first |
-| `/rankings` | Restart rankings and pit crew rankings for the race |
+| `/rankings` | Restart rankings for the race |
 | `/upcoming` · `/schedule` · `/qualifying` · `/results` | The next race, its sessions, qualifying, the last results |
 | `/car-badges/:number.png` | Team number art (a cached copy of NASCAR's) |

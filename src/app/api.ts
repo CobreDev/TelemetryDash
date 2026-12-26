@@ -16,7 +16,7 @@ import type { QualifyingView } from '../cards/qualifying.model';
 import type { RaceControlView } from '../cards/raceControl.model';
 import type { PenaltiesView } from '../cards/penalties.model';
 import type { WeatherView } from '../data/weather';
-import type { ImsaCarHistory, ImsaCarReport, ImsaGuide, ImsaLive, ImsaRecordedRace, ImsaSnapshot, ImsaWeekend, VenueMap } from '../data/imsa/types';
+import type { ImsaCarHistory, ImsaCarReport, ImsaGuide, ImsaLive, ImsaRecordedRace, ImsaWeekend, VenueMap } from '../data/imsa/types';
 import type { ChaseSeasonView } from '../cards/chaseSeason.model';
 import type { FuelView, LapsView, PitRoadView, StrategyView, TopSpeedView } from '../cards/tabs.model';
 import type { SeriesProfile } from '../series/types';
@@ -89,7 +89,6 @@ export const api = {
   imsaFlags: () => get<FlagHistory>('/series/weathertech/flags'),
   imsaGuides: () => get<ImsaGuide[]>('/series/weathertech/guides'),
   imsaWeekend: () => get<ImsaWeekend>('/series/weathertech/weekend'),
-  imsaSnapshot: (id: string) => get<ImsaSnapshot>(`/series/weathertech/timing/${encodeURIComponent(id)}`),
   imsaCarReport: (number: string) => get<ImsaCarReport>(`/series/weathertech/race-report/${encodeURIComponent(number)}`),
   venueMaps: () => get<VenueMap[]>('/series/weathertech/maps'),
   battles: () => get<BattlesView>('/battles'),

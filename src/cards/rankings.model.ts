@@ -1,8 +1,7 @@
-// Restart rankings and pit crew rankings for one race. Both are built from what NASCAR
+// Restart rankings for one race, built from what NASCAR
 // publishes; see DESIGN.md for what each number means.
 import { restarts } from '../data/nascar/restarts';
-import { normalStops, stopsUpTo, type Stop } from '../data/nascar/stops';
-import { type Direction, direction, EN_DASH, pitTime, positionChange } from '../format/format';
+import { type Direction, direction, EN_DASH, positionChange } from '../format/format';
 import { who, type Inputs, type Who } from './tabs.model';
 
 export interface RestartRow extends Who {
@@ -17,26 +16,15 @@ export interface RestartRow extends Who {
   spot: string;
 }
 
-export interface CrewRow extends Who {
-  rank: number | null;
-  average: string;
-  best: string;
-  stops: string;
-  /** Net positions on pit road across those stops made under caution; a dash with none. */
-  gained: string;
-  gainedDir: Direction;
-}
-
 export interface RankingsView {
   restarts: { laps: number[]; minimum: number; rows: RestartRow[]; notes: string[] };
-  crews: { minimum: number; rows: CrewRow[]; notes: string[] };
 }
 
 const mean = (xs: number[]) => xs.reduce((a, x) => a + x, 0) / xs.length;
 
 /** Ranked rows first, best first; equal scores share a rank and order by car number. */
-function rankBy<T extends { carNumber: string; count: number; score: number }>(rows: T[], minimum: number, lowerIsBetter: boolean) {
-  const better = (a: T, b: T) => (lowerIsBetter ? a.score - b.score : b.score - a.score);
+function rankBy<T extends { carNumber: string; count: number; score: number }>(rows: T[], minimum: number) {
+  const better = (a: T, b: T) => b.score - a.score;
   const byNumber = (a: T, b: T) => Number(a.carNumber) - Number(b.carNumber) || a.carNumber.localeCompare(b.carNumber);
   const ranked = rows.filter((r) => r.count >= minimum).sort((a, b) => better(a, b) || byNumber(a, b));
   const rest = rows.filter((r) => r.count < minimum).sort((a, b) => better(a, b) || byNumber(a, b));
@@ -65,7 +53,7 @@ function restartRankings({ profile, lapTimes, pits, atLap }: Inputs): RankingsVi
   return {
     laps,
     minimum,
-    rows: rankBy(cars, minimum, false).map(({ row, rank }) => ({
+    rows: rankBy(cars, minimum).map(({ row, rank }) => ({
       ...who(profile, row.carNumber, row.fullName),
       rank,
       restarts: String(row.count),
@@ -81,37 +69,4 @@ function restartRankings({ profile, lapTimes, pits, atLap }: Inputs): RankingsVi
   };
 }
 
-function crewRankings({ profile, lapTimes, pits, atLap }: Inputs): RankingsView['crews'] {
-  const stops: Stop[] = normalStops(stopsUpTo(lapTimes, pits, atLap), 'four');
-  const cars = [...Map.groupBy(stops, (s) => s.carNumber).values()].map((list) => {
-    const caution = list.filter((s) => !s.underGreen);
-    return {
-      carNumber: list[0]!.carNumber,
-      // The latest stop's driver, in case of a swap.
-      fullName: [...list].sort((a, b) => a.raceTime - b.raceTime).at(-1)!.driverName,
-      count: list.length,
-      score: mean(list.map((s) => s.boxTime!)),
-      best: Math.min(...list.map((s) => s.boxTime!)),
-      gained: caution.length ? caution.reduce((a, s) => a + s.positionsGained, 0) : null,
-    };
-  });
-  const minimum = Math.min(2, Math.max(0, ...cars.map((c) => c.count))) || 1;
-  return {
-    minimum,
-    rows: rankBy(cars, minimum, true).map(({ row, rank }) => ({
-      ...who(profile, row.carNumber, row.fullName),
-      rank,
-      average: pitTime(row.score),
-      best: pitTime(row.best),
-      stops: String(row.count),
-      gained: row.gained === null ? EN_DASH : positionChange(row.gained),
-      gainedDir: direction(row.gained ?? 0),
-    })),
-    notes: [
-      `Average time stopped in the box on four-tire stops, fuel included. Stops over 1.5× the field median are left out. Ranked with ${minimum} or more.`,
-      '± is positions gained or lost on pit road on those stops made under caution; strategy and pit stall affect it too.',
-    ],
-  };
-}
-
-export const buildRankingsView = (inputs: Inputs): RankingsView => ({ restarts: restartRankings(inputs), crews: crewRankings(inputs) });
+export const buildRankingsView = (inputs: Inputs): RankingsView => ({ restarts: restartRankings(inputs) });

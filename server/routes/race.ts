@@ -112,7 +112,7 @@ export function raceRoutes(api: Hono) {
     );
   }
 
-  /** Restart and pit crew rankings for the race. Races only. */
+  /** Restart rankings for the race. Races only. */
   api.get(
     '/series/:id/rankings',
     withBundle((c, profile, b) => {

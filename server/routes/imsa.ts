@@ -3,9 +3,8 @@ import type { Hono } from 'hono';
 import { archiveId, archiveResultsUrl, calendar, calendarVerified, matchImsaEvent } from '../../src/data/imsa/calendar';
 import rosters from '../../src/data/imsa/daytona-2027-entries.json';
 import { imsaWatch, watchSource } from '../../src/data/imsa/watch';
-import type { ImsaCarHistory, ImsaCarReport, ImsaEntry, ImsaSnapshot, ImsaWeekend } from '../../src/data/imsa/types';
+import type { ImsaCarHistory, ImsaCarReport, ImsaEntry, ImsaWeekend } from '../../src/data/imsa/types';
 import reports from '../data/imsa/daytona-reports.json';
-import timing from '../data/imsa/daytona-timing.json';
 import weekend from '../data/imsa/daytona-weekend.json';
 import { alkamel, withAlKamel } from '../sources/alkamel';
 import { sendFile } from '../sendFile';
@@ -13,8 +12,7 @@ import { listGuides, openGuideCar, openGuidePdf } from '../sources/guides';
 import { imsaLive } from '../sources/imsaLive';
 import { recordedRaces } from '../sources/imsaRecordings';
 
-// Maps, so an id like "constructor" is a miss rather than something inherited from Object.
-const snapshots = new Map<string, ImsaSnapshot>(Object.entries(timing));
+// A map, so an id like "constructor" is a miss rather than something inherited from Object.
 const carReports = new Map<string, ImsaCarReport>(Object.entries(reports));
 
 const entries: Record<string, ImsaEntry[]> = rosters;
@@ -85,10 +83,6 @@ export function imsaRoutes(api: Hono) {
     return jpg ? sendFile(c, jpg, 'image/jpeg', { 'Cache-Control': 'private, max-age=3600' }) : c.json({ error: 'no picture' }, 404);
   });
   api.get('/series/weathertech/weekend', (c) => c.json(weekend satisfies ImsaWeekend));
-  api.get('/series/weathertech/timing/:snapshot', (c) => {
-    const snapshot = snapshots.get(c.req.param('snapshot'));
-    return snapshot ? c.json(snapshot) : c.json({ error: 'unknown snapshot' }, 404);
-  });
   api.get('/series/weathertech/race-report/:number', (c) => {
     const report = carReports.get(c.req.param('number'));
     return report ? c.json(report) : c.json({ error: 'unknown car' }, 404);

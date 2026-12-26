@@ -56,13 +56,13 @@ export function trackClock(zone: string) {
 
 /**
  * The one line saying how old a car page's timing is. The headings under it don't repeat it.
- * `when` is the data's age ("3m ago"), or the date of a recording.
+ * `when` is the data's age ("3m ago").
  */
-export function CarStatus({ state, when }: { state: 'live' | 'stale' | 'finished' | 'recorded'; when: string }) {
-  const label = { live: 'Live', stale: 'Out of date', finished: 'Final', recorded: 'Recorded timing' }[state];
+export function CarStatus({ state, when }: { state: 'live' | 'stale' | 'finished'; when: string }) {
+  const label = { live: 'Live', stale: 'Out of date', finished: 'Final' }[state];
   return <div className="flag-band imsa-car-status" data-flag={state === 'stale' ? 'stale' : state === 'finished' ? 'checkered' : 'none'}>
     <strong role="status">{label}</strong>
-    <span>{state === 'recorded' ? when : `Updated ${when}`}</span>
+    <span>Updated {when}</span>
   </div>;
 }
 

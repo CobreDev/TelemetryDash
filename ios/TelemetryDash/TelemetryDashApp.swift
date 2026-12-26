@@ -164,7 +164,6 @@ final class RaceStore {
         didSet { defaults.set(alertTopicChanged, forKey: Self.alertTopicChangedKey) }
     }
     @ObservationIgnored private var alertSync: Task<Void, Never>?
-    var timingConnected = true
     /// When the server last answered a live timing poll.
     private(set) var liveChecked: Date?
     var showsOvernight = false
@@ -1061,14 +1060,6 @@ private struct SettingsScreen: View {
             Text("The activity and the widgets update only while the app is open or IMSA Radio plays. They say when their data is old.")
                 .font(.footnote)
                 .foregroundStyle(RacePalette.quiet)
-            if store.server == nil {
-                PageHeading("Timing demo")
-                Toggle("Simulated connection", isOn: $store.timingConnected)
-                    .padding(.leading, 17)
-                    .padding(.trailing, 12)
-                    .padding(.vertical, 10)
-                    .panel(edge: RacePalette.line)
-            }
             Text("Timing data from public NASCAR feeds; unofficial")
                 .font(.footnote)
                 .foregroundStyle(RacePalette.quiet)

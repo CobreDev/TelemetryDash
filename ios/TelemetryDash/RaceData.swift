@@ -178,7 +178,7 @@ enum RaceData: String, CaseIterable {
         case .strategy: "Strategy"
         case .fuel: "Fuel"
         case .headToHead: "Head to head"
-        case .rankings: "Rankings"
+        case .rankings: "Restart rankings"
         }
     }
 
