@@ -1,11 +1,11 @@
 // Made-up sessions, and a stand-in for ntfy: nothing is sent.
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { alertDetector, LEAD_AGAIN, LEAD_HOLD, LOOK_GAP, type AlertCar, type AlertState } from '../src/data/alerts';
 import { imsaFlag } from '../src/data/imsa/live';
-import { alertSettings, alertWatcher, saveAlertSettings } from './alerts';
+import { alertSettings, alertWatcher, CAR_ALERT_EXPIRES, CAR_ALERTS_A_DAY, RED_RETRY, saveAlertSettings } from './alerts';
 import { app } from './app';
 import { config } from './config';
 
@@ -137,6 +137,127 @@ describe('sending alerts', () => {
     state = race({ flag: 'red' });
     await tick(200_000);
     expect(sent).toMatchObject([{ topic, title: 'IMSA', message: 'Green flag' }]);
+  });
+
+  const pitting = race({ cars: [car('10', 1, true), car('31', 2)] });
+  const pinned = { enabled: true, pins: { weathertech: ['10', '31'] } };
+  /** An ntfy that holds on to one message until it's let go. */
+  const stuckOn = (message: string) => {
+    const sent: string[] = [];
+    let release = () => {};
+    const fetcher = (async (_: string, init: { body: string }) => {
+      const body = JSON.parse(init.body) as { message: string };
+      sent.push(body.message);
+      if (body.message === message) await new Promise<void>((resolve) => { release = resolve; });
+      return new Response('{}');
+    }) as unknown as typeof fetch;
+    return { sent, fetcher, release: () => release() };
+  };
+
+  it('sends a flag past a stuck car alert, and nothing still waiting once turned off', async () => {
+    const { sent, fetcher, release } = stuckOn('#10 is in the pits');
+    let state = race();
+    const tick = alertWatcher(() => [state], fetcher);
+    await saveAlertSettings(pinned);
+    await tick(0);
+    state = pitting;
+    void tick(5_000);
+    await vi.waitFor(() => expect(sent).toEqual(['#10 is in the pits']));
+    state = race({ cars: [car('10', 1, true), car('31', 2, true)] });
+    void tick(10_000);
+    state = { ...state, flag: 'red' };
+    const done = tick(15_000);
+    await vi.waitFor(() => expect(sent).toContain('Red flag'));
+    await saveAlertSettings({ enabled: false });
+    release();
+    await done;
+    expect(sent).toEqual(['#10 is in the pits', 'Red flag']);
+  });
+
+  it('drops a car alert that has waited too long', async () => {
+    const { sent, fetcher, release } = stuckOn('#10 is in the pits');
+    let state = race();
+    const tick = alertWatcher(() => [state], fetcher);
+    await saveAlertSettings(pinned);
+    await tick(0);
+    state = pitting;
+    void tick(5_000);
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    state = race({ cars: [car('10', 1, true), car('31', 2, true)] });
+    void tick(10_000);
+    const done = tick(10_000 + CAR_ALERT_EXPIRES + 1);
+    release();
+    await done;
+    expect(sent).toEqual(['#10 is in the pits']);
+  });
+
+  it('rings a red once across a restart, and again for the next one', async () => {
+    const { sent, fetcher } = ntfy();
+    await saveAlertSettings({ enabled: true });
+    let state = race({ flag: 'red' });
+    await alertWatcher(() => [state], fetcher)(0);
+    const restarted = alertWatcher(() => [state], fetcher);
+    await restarted(60_000);
+    expect(sent.map((a) => a.message)).toEqual(['Red flag']);
+    state = race({ flag: 'green' });
+    await restarted(65_000);
+    state = race({ flag: 'red' });
+    await restarted(300_000);
+    expect(sent.map((a) => a.message)).toEqual(['Red flag', 'Green flag', 'Red flag']);
+    // A red seen long ago says nothing about one now.
+    await alertWatcher(() => [state], fetcher)(3600_000);
+    expect(sent).toHaveLength(4);
+  });
+
+  it('retries a red that never got through, also after a restart, until it has', async () => {
+    let down = true;
+    let tries = 0;
+    const delivered: string[] = [];
+    const fetcher = (async (_: string, init: { body: string }) => {
+      tries++;
+      if (down) return new Response('', { status: 429 });
+      delivered.push(JSON.parse(init.body).message);
+      return new Response('{}');
+    }) as unknown as typeof fetch;
+    await saveAlertSettings({ enabled: true });
+    const state = race({ flag: 'red' });
+    const first = alertWatcher(() => [state], fetcher);
+    await first(0);
+    await first(5_000);
+    expect(tries).toBe(1);
+    await first(5_000 + RED_RETRY);
+    expect(tries).toBe(2);
+    down = false;
+    const restarted = alertWatcher(() => [state], fetcher);
+    await restarted(2 * RED_RETRY);
+    await restarted(4 * RED_RETRY);
+    expect(delivered).toEqual(['Red flag']);
+  });
+
+  it('keeps the day\'s car alert count over a restart', async () => {
+    const { sent, fetcher } = ntfy();
+    await saveAlertSettings(pinned);
+    let state = race();
+    const full = async () => {
+      await writeFile(join(dir, 'alerts-sent.json'), JSON.stringify({ cars: Array.from({ length: CAR_ALERTS_A_DAY }, () => 1_000), reds: {} }));
+    };
+    await full();
+    const tick = alertWatcher(() => [state], fetcher);
+    await tick(2_000);
+    state = pitting;
+    await tick(7_000);
+    expect(sent).toEqual([]);
+  });
+
+  it('keeps both of two settings changes made at once, and nothing from one that failed to save', async () => {
+    await alertSettings();
+    await Promise.all([saveAlertSettings({ enabled: true }), saveAlertSettings({ kinds: ['red'] })]);
+    expect(await alertSettings()).toMatchObject({ enabled: true, kinds: ['red'] });
+
+    // A folder where the new file is written makes the write fail.
+    await mkdir(join(dir, 'alerts.json.tmp'));
+    await expect(saveAlertSettings({ enabled: false })).rejects.toThrow();
+    expect(await alertSettings()).toMatchObject({ enabled: true });
   });
 
   it('starts again from a damaged settings file', async () => {

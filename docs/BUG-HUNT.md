@@ -22,10 +22,10 @@ Severity: **Race** (could mislead or miss something during the race), **Fix**, *
 | S11 | Fix | src/data/replay.ts | A final board with no lap count leaves a one-frame replay | Keep the last good leader lap; never delete frames on an incomplete update | Open |
 | S12 | Fix | src/app/RaceHeader.tsx, useApi.ts | NASCAR header can keep old green under a fresh "Live" | Age each view on its own; follow the session's current flag | Open |
 | S13 | Fix | src/data/nascar/overview.ts | A partial lap file makes the runner-up the winner | Order the finish from all classified results | Open |
-| S14 | Fix | server/alerts.ts | A red alert waits behind old pit alerts; queued ones send after alerts are off | Flags first, car alerts expire, settings rechecked before each send | Open |
-| S15 | Fix | server/alerts.ts, src/data/alerts.ts | A restart repeats a red alert and resets the daily limit | Keep sent identifiers and the day's count on disk; a red never delivered still sends | Open |
+| S14 | Fix | server/alerts.ts | A red alert waits behind old pit alerts; queued ones send after alerts are off | Flags first, car alerts expire, settings rechecked before each send | Fixed: flags have their own line, car alerts expire after 2 minutes, settings checked before each send (alerts.test.ts) |
+| S15 | Fix | server/alerts.ts, src/data/alerts.ts | A restart repeats a red alert and resets the daily limit | Keep sent identifiers and the day's count on disk; a red never delivered still sends | Fixed: the standing red and the day's count are kept on disk; an undelivered red is retried each minute (alerts.test.ts) |
 | S16 | Fix | server/routes/alerts.ts | Anyone on the home network can read the ntfy topic, change settings and send tests | Cap request size and rate-limit test sends. A password is the owner's decision (not added) | Open |
-| S17 | Fix | server/alerts.ts | Two settings changes at once, or a failed write, lose one | One change at a time; publish only after the save works | Open |
+| S17 | Fix | server/alerts.ts | Two settings changes at once, or a failed write, lose one | One change at a time; publish only after the save works | Fixed: one change at a time, applied only once saved (alerts.test.ts) |
 | S18 | Fix | server/sources/nascarReplay.ts | Half a download overwrites the good cached copy | Parse first, then replace atomically | Open |
 | S19 | Fix | server/app.ts, Dockerfile, docker-compose.yml | Unwritable data folder still reports healthy | Check at start; health says degraded | Open |
 | S20 | Fix | server/sources/weather.ts, src/data/weather.ts | Empty forecast data reads as 0°F and "No rain expected" | Validate; keep the last good forecast; say what's unavailable | Open |

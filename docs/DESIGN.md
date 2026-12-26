@@ -717,6 +717,18 @@ session say so instead.
   figures are dated by the feed, not by when the server answered.
 - **Stints and fuel are for races:** in practice and qualifying they say so.
 
+## Phone alerts
+
+The server watches the session and sends through ntfy: red, green after a yellow or red, and for
+pinned cars pit stops and class lead changes. The choice is kept in `DATA_DIR/alerts.json`.
+
+- **Flags don't queue behind car alerts.** A car alert still waiting after 2 minutes is dropped.
+- **Settings are checked again just before each send,** so nothing still waiting goes out after
+  alerts are turned off. Changes are saved one at a time; one that can't be saved doesn't apply.
+- **A red that didn't get through** is tried again each minute while it stands.
+- **Restarts:** `DATA_DIR/alerts-sent.json` keeps the day's car alert count (150 at most) and the
+  red standing, so it doesn't ring twice. A red not seen standing for 10 minutes counts as new.
+
 ## Live data
 
 - **Polling:** NASCAR's CDN refreshes the live feed every 30 s. During a session the server times

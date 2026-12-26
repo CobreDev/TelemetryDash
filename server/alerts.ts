@@ -28,6 +28,11 @@ const RECENT = 20;
 const LOOK_EVERY = 5_000;
 /** ntfy limits free messages each day, so car alerts stop here and leave room for flags. */
 export const CAR_ALERTS_A_DAY = 150;
+export const CAR_ALERT_EXPIRES = 2 * 60_000;
+/** A red not yet delivered is tried again this often, while it stands. */
+export const RED_RETRY = 60_000;
+/** A red last seen standing within this long is the same one, so a restart doesn't ring it again. */
+const SAME_RED = 10 * 60_000;
 
 const file = () => join(config.dataDir, 'alerts.json');
 const fresh = (): AlertSettings => ({ enabled: false, kinds: [...ALERT_KINDS], pins: {}, topic: `telemetrydash-${randomBytes(12).toString('hex')}` });
@@ -49,7 +54,8 @@ export function changed(from: AlertSettings, patch: unknown): AlertSettings {
 }
 
 let held: { path: string; settings: Promise<AlertSettings> } | undefined;
-let writing: Promise<unknown> = Promise.resolve();
+/** Settings changes are made one at a time. */
+let saving: Promise<unknown> = Promise.resolve();
 
 const write = (settings: AlertSettings) => writeJson(file(), settings);
 
@@ -86,12 +92,16 @@ async function read(path: string): Promise<AlertSettings> {
   return settings;
 }
 
-export async function saveAlertSettings(patch: unknown) {
-  const next = changed(await alertSettings(), patch);
-  held = { path: file(), settings: Promise.resolve(next) };
-  writing = writing.then(() => write(next), () => write(next));
-  await writing;
-  return next;
+export function saveAlertSettings(patch: unknown) {
+  const save = saving.then(async () => {
+    const next = changed(await alertSettings(), patch);
+    await write(next);
+    // Only now: a change that couldn't be saved didn't happen.
+    held = { path: file(), settings: Promise.resolve(next) };
+    return next;
+  });
+  saving = save.catch(() => {});
+  return save;
 }
 
 const recent: SentAlert[] = [];
@@ -158,31 +168,98 @@ function onTrack(): AlertState[] {
   return states;
 }
 
+/** A red still standing, and whether its alert has got through (or was never wanted). */
+interface Red { session: string; seenAt: number; done: boolean }
+/** What a restart must not forget: when car alerts went out, and each series' red. */
+interface Sent { cars: number[]; reds: Record<string, Red> }
+
+async function readSent(path: string): Promise<Sent> {
+  const none = { cars: [], reds: {} };
+  try {
+    const saved = JSON.parse(await readFile(path, 'utf8')) as Partial<Sent>;
+    return Array.isArray(saved.cars) && saved.reds ? { cars: saved.cars, reds: saved.reds } : none;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') console.warn(`Sent alerts couldn't be read: ${(e as Error).message}`);
+    return none;
+  }
+}
+
 export function alertWatcher(sessions: () => AlertState[] = onTrack, fetcher: typeof fetch = fetch) {
   const look = alertDetector();
-  let queue: Promise<unknown> = Promise.resolve();
-  /** When each car alert of the past day was sent. */
-  let carAlerts: number[] = [];
-  /** Looks once. Sending carries on behind, in order, so a slow ntfy can't delay the next look. */
+  const path = join(config.dataDir, 'alerts-sent.json');
+  let loading: Promise<Sent> | undefined;
+  let saved: Promise<unknown> = Promise.resolve();
+  // Flags have a line of their own: a red mustn't wait behind a car alert that's stuck.
+  let flags: Promise<unknown> = Promise.resolve();
+  let cars: Promise<unknown> = Promise.resolve();
+  /** When each red may next be tried; Infinity while it's being sent. */
+  const nextTry = new WeakMap<Red, number>();
+  let latest = 0;
+
+  const failed = (e: Error) => console.warn(`Alert failed: ${e.message}`);
+  const save = (sent: Sent) => {
+    saved = saved.then(() => writeJson(path, sent)).catch((e: Error) => console.warn(`Sent alerts couldn't be saved: ${e.message}`));
+  };
+  /** Asked again just before sending: the choice may have changed while it waited. */
+  async function wanted({ seriesId, kind, car }: Alert) {
+    const { enabled, kinds, pins } = await alertSettings();
+    return enabled && kinds.includes(kind) && (!car || !!pins[seriesId]?.includes(car));
+  }
+  const deliver = (alert: Alert) => send(alert, TITLES[alert.seriesId] ?? 'TelemetryDash', fetcher);
+
+  function sendRed(sent: Sent, red: Red, seriesId: string) {
+    const alert: Alert = { seriesId, kind: 'red', text: 'Red flag' };
+    nextTry.set(red, Infinity);
+    flags = flags.then(async () => {
+      red.done = !(await wanted(alert)) || !(await deliver(alert)).error;
+      if (red.done) save(sent);
+    }).catch(failed).finally(() => nextTry.set(red, latest + RED_RETRY));
+  }
+
+  /** Looks once. Sending carries on behind, so a slow ntfy can't delay the next look. */
   return async function tick(now = Date.now()) {
+    latest = now;
     const settings = await alertSettings();
+    const sent = await (loading ??= readSent(path));
     for (const state of sessions()) {
-      // Looked at even while off, so turning alerts on doesn't report old news.
-      for (const alert of look(state, new Set(settings.pins[state.seriesId]), now)) {
-        if (!settings.enabled || !settings.kinds.includes(alert.kind)) continue;
-        if (alert.car) {
-          carAlerts = carAlerts.filter((at) => now - at < 24 * 3600_000);
-          if (carAlerts.length >= CAR_ALERTS_A_DAY) {
-            console.warn(`Alert not sent (${alert.text}): the day's car alerts are used up`);
-            continue;
-          }
-          carAlerts.push(now);
-        }
-        const title = TITLES[alert.seriesId] ?? 'TelemetryDash';
-        queue = queue.then(() => send(alert, title, fetcher)).catch((e: Error) => console.warn(`Alert failed: ${e.message}`));
+      const id = state.seriesId;
+      let red = sent.reds[id];
+      if (red && (red.session !== state.session || (state.flag && state.flag !== 'red') || now - red.seenAt > SAME_RED)) {
+        delete sent.reds[id];
+        red = undefined;
+        save(sent);
+      } else if (red && state.flag === 'red' && now - red.seenAt >= 60_000) {
+        red.seenAt = now;
+        save(sent);
       }
+      // Looked at even while off, so turning alerts on doesn't report old news.
+      for (const alert of look(state, new Set(settings.pins[id]), now)) {
+        if (alert.kind === 'red') {
+          // Sent below, unless it's one from before a restart.
+          if (!red) {
+            red = sent.reds[id] = { session: state.session, seenAt: now, done: false };
+            save(sent);
+          }
+        } else if (alert.car) {
+          cars = cars.then(async () => {
+            if (latest - now > CAR_ALERT_EXPIRES || !(await wanted(alert))) return;
+            sent.cars = sent.cars.filter((at) => latest - at < 24 * 3600_000);
+            if (sent.cars.length >= CAR_ALERTS_A_DAY) {
+              console.warn(`Alert not sent (${alert.text}): the day's car alerts are used up`);
+              return;
+            }
+            sent.cars.push(latest);
+            save(sent);
+            await deliver(alert);
+          }).catch(failed);
+        } else {
+          flags = flags.then(async () => { if (await wanted(alert)) await deliver(alert); }).catch(failed);
+        }
+      }
+      if (red && !red.done && state.flag === 'red' && now >= (nextTry.get(red) ?? -Infinity)) sendRed(sent, red, id);
     }
-    return queue;
+    await Promise.all([flags, cars]);
+    await saved;
   };
 }
 
