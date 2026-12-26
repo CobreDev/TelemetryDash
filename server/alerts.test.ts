@@ -356,8 +356,9 @@ describe('sending alerts', () => {
     await Promise.all([saveAlertSettings({ enabled: true }), saveAlertSettings({ kinds: ['red'] })]);
     expect(await alertSettings()).toMatchObject({ enabled: true, kinds: ['red'] });
 
-    // A folder where the new file is written makes the write fail.
-    await mkdir(join(dir, 'alerts.json.tmp'));
+    // A folder where the file goes makes the write fail.
+    await rm(join(dir, 'alerts.json'));
+    await mkdir(join(dir, 'alerts.json'));
     await expect(saveAlertSettings({ enabled: false })).rejects.toThrow();
     expect(await alertSettings()).toMatchObject({ enabled: true });
   });

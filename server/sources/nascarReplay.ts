@@ -1,5 +1,5 @@
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { readFile, stat } from 'node:fs/promises';
+import { join } from 'node:path';
 import { makeOf, type CarInfo } from '../../src/data/nascar/cars';
 import { easternToEpoch, withRaceLength, type FeedLapNotes, type FeedLapTimes, type FeedPitStop, type FeedRace, type FeedRaceResult, type FeedWeekendRace } from '../../src/data/nascar/feed';
 import { withChaseMarkers } from '../../src/data/nascar/names';
@@ -9,6 +9,7 @@ import type { FeedTrack } from '../../src/data/nascar/tracks';
 import { postedResults } from '../../src/data/nascar/overview';
 import type { FeedLivePoints } from '../../src/data/nascar/points';
 import { config } from '../config';
+import { writeWhole } from '../writeJson';
 
 // NASCAR's public (unofficial) replay files. Completed races never change, so each file is
 // fetched once and kept under DATA_DIR; only the schedule is refreshed, at most hourly.
@@ -26,6 +27,10 @@ const RETRY_AFTER_MS = 2 * 60_000;
 /** A request NASCAR never finishes would otherwise hold up whoever asked. */
 export const timeLimit = () => AbortSignal.timeout(15_000);
 
+/** Saves a copy. A disk that can't take it mustn't lose what was just fetched. */
+const keep = (file: string, data: string | Buffer) =>
+  writeWhole(file, data).catch((e: Error) => console.warn(`Couldn't save ${file}: ${e.message}`));
+
 /**
  * A NASCAR file, cached under DATA_DIR/nascar. A copy is used while it's younger than
  * `maxAgeMs`, or for good once it was saved after `finalAfter` (a race's files, once settled).
@@ -39,12 +44,15 @@ export async function cachedJson<T>(path: string, url: string, maxAgeMs = Infini
     /* not cached yet */
   }
   let text: string;
+  let value: T;
   try {
     const failed = failedAt.get(url);
     if (failed && Date.now() - failed.at < RETRY_AFTER_MS) throw failed.error;
     const res = await fetch(url, { headers: UA, signal: timeLimit() });
     if (!res.ok) throw new Error(`${res.status} ${url}`);
     text = await res.text();
+    // Read before it's saved: a cut-off download mustn't replace a good copy.
+    value = JSON.parse(text) as T;
     failedAt.delete(url);
   } catch (e) {
     // Remember a fresh failure (not one replayed from the map) for RETRY_AFTER_MS.
@@ -55,9 +63,8 @@ export async function cachedJson<T>(path: string, url: string, maxAgeMs = Infini
     if (stale !== undefined) return JSON.parse(stale) as T;
     throw e;
   }
-  await mkdir(dirname(file), { recursive: true });
-  await writeFile(file, text);
-  return JSON.parse(text) as T;
+  await keep(file, text);
+  return value;
 }
 
 /** A race from the season schedule (refreshed hourly), by id. */
@@ -376,8 +383,7 @@ export async function carBadge(seriesId: string, carNumber: string): Promise<Buf
     const res = await fetch(`https://cf.nascar.com/data/images/carbadges/${feedSeries}/${carNumber}.png`, { headers: UA, signal: timeLimit() });
     if (res.ok && res.headers.get('content-type')?.startsWith('image/png')) {
       const buf = Buffer.from(await res.arrayBuffer());
-      await mkdir(dirname(file), { recursive: true });
-      await writeFile(file, buf);
+      await keep(file, buf);
       return buf;
     }
     // NASCAR answers 403 for a file it doesn't have; a server error is worth another try sooner.
