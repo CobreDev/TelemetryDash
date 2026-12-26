@@ -215,7 +215,9 @@ contents line up with the centered page under it.
   [Penalties](#penalties).
 - **Live Chase standings:** Pos, ±, Car, Driver, Pts, Gap, Gain, ordered as they run. ± is the move
   from where they entered the race; hovering shows the entering position and points. Off-week the
-  card is **Chase standings** after the last race, with a Finish column.
+  card is **Chase standings** after the last race, with a Finish column. Once the season has no race
+  left and the finale's official results are posted, it is **{year} final standings** and the leader
+  is the champion.
 - **Projected finish** (above Race control, late in a race only): see
   [Projected finish](#projected-finish).
 - **Between races:** Next race (titled **Weekend schedule** once the first session has started:
@@ -442,7 +444,11 @@ nothing more. `weathertech` too.
 - **Server load:** a replay is built once, one at a time, and the last four are kept gzipped in
   memory (NASCAR's for 10 minutes, as its files can change).
 
-**iPhone:** **Replay** on either sport's Schedule. The slider stays above the scrolling order. The
+A replay opens at lap 1 (lap 0 is one step back). Play steps a lap a second and stops at the end;
+from the end it starts again.
+
+**iPhone:** **Replay** on either sport's Schedule. The slider stays above the scrolling order, and
+play stops when the screen or app is left. The
 last four replays opened per series stay on the phone and play with no signal, with their date.
 
 ## Race preview and recap
@@ -734,6 +740,8 @@ Per race, live or finished (until the weekend ends). No season-long rankings.
 
 ## Radio, screens and battery (iPhone)
 
+- **IMSA Radio while playing** says Live commentary or No session on now, and nothing when the
+  phone hasn't heard from the server lately. It can't tell silence on the stream from commentary.
 - **IMSA Radio** keeps playing when you switch to NASCAR; NASCAR screens, pages and sheets show a
   Stop IMSA Radio button while it plays, and Resume after a pause, a call or pulled headphones.
   Play or return leaves a connection that is under 10 seconds old to finish. Background time is held from the first silent second, and Play or return
@@ -752,7 +760,9 @@ Per race, live or finished (until the weekend ends). No season-long rankings.
 ## Race data (iPhone)
 
 Race control, penalties, pace, pit stops, strategy (cautions and stints), fuel, head to head and
-rankings are a row of buttons under the NASCAR Timing header, not tabs. They show the server's
+rankings are buttons under the NASCAR Timing header, not tabs, wrapping onto more lines. They are
+hidden only when the server has just said it has no session or finished race; each page is titled
+by its button. They show the server's
 views as sent; the one rule worked out on the phone is head to head's clean lap (as the web's
 Compare). Each view keeps its last copy per server with its age; practice, qualifying and no
 session say so instead.

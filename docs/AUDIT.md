@@ -5,7 +5,9 @@ and the iPhone screens in the Simulator (Sonnet, folded panel). `npm test` 357 o
 clean. Stage 1 items N1, S5, S4, S14, S15, S17 and P7 and Stage 2 items S16, S18 and S19 are since fixed
 (N2's copy steps are written, not yet followed on Unraid). Stage 3 items S7 to S11, S20, P2, P4,
 P5, P6, P8, P10 and P12 are fixed too, as are Stage 4's P9 (needs the phone), P13 to P15 and the
-phone items under Batch 2; nothing else here is. S and P numbers are from `BUG-HUNT.md`; line numbers are there
+phone items under Batch 2. Batch 3's screens are fixed (Stage 5; Subscribe in Calendar needs the
+phone). 2027's entry counts did not reproduce: they are IMSA's pre-event list. Nothing else here
+is. S and P numbers are from `BUG-HUNT.md`; line numbers are there
 or searchable by name.
 
 ## Batch 1: could mislead or miss something at the Rolex
