@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { imsaReplayBuilder, nascarReplay } from './replay';
+import { firstLapIndex, imsaReplayBuilder, nascarReplay } from './replay';
 
 const head = { seriesId: 'cup', id: '1', name: 'Race', venue: 'Track', date: '2026-10-11' };
 const laps = (Number: string, list: [number, number][]) => ({ Number, FullName: `Driver ${Number}`, Laps: list.map(([Lap, RunningPos]) => ({ Lap, RunningPos, LapTime: Lap ? 30 : null })) });
@@ -84,5 +84,13 @@ describe('IMSA replay', () => {
     expect(replay.cars[0]).toMatchObject({ number: '10', name: 'Team Ten' });
     expect(replay.notes).toContain('The recording starts at lap 2.');
     expect(replay.notes).toContain('1 lap wasn’t recorded.');
+  });
+});
+
+describe('where a replay opens', () => {
+  it('skips lap 0, and takes the first frame when no lap is past it', () => {
+    expect(firstLapIndex([{ lap: 0 }, { lap: 1 }, { lap: 2 }])).toBe(1);
+    expect(firstLapIndex([{ lap: 4 }])).toBe(0);
+    expect(firstLapIndex([{ lap: 0 }])).toBe(0);
   });
 });

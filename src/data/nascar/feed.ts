@@ -105,6 +105,7 @@ export interface FeedRaceResult {
   starting_position: number;
   car_number: string;
   driver_fullname: string;
+  team_name?: string;
   laps_led: number;
   laps_completed: number;
   /** "Running", "Accident", "Engine", "DVP", ... */

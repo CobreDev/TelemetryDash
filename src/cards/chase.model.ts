@@ -41,6 +41,8 @@ export interface ChaseView {
   rows: ChaseRow[];
   columns: { rank: string; change: string; car: string; name: string; running: string; points: string; gap: string; gain: string };
   notes: string[];
+  /** The season is over: the first row is the champion. */
+  final?: boolean;
 }
 
 /** Fills in `gap` (to the leader) and `gapAhead` on rows already sorted by `points`. */
@@ -93,6 +95,8 @@ export function buildChaseStandingsView(
   results: FeedRaceResult[],
   raceName: string,
   profile: SeriesProfile,
+  /** The season's year once it has no race left. */
+  finishedSeason?: number,
 ): ChaseView {
   const finish = new Map(results.map((r) => [r.driver_id, r.finishing_position]));
   const field = livePoints.filter((d) => d.is_in_chase).map((d) => ({ d, after: d.points, before: d.points - d.points_earned_this_race }));
@@ -105,7 +109,8 @@ export function buildChaseStandingsView(
   const after = rankBy('after');
   const before = rankBy('before');
   return {
-    title: 'Chase standings',
+    title: finishedSeason ? `${finishedSeason} final standings` : 'Chase standings',
+    ...(finishedSeason ? { final: true } : {}),
     mode: 'standings',
     hints: { change: `Move in the ${raceName}`, running: `Finish in the ${raceName}`, points: 'Current points', gap: 'Points behind the leader', gain: `Points earned in the ${raceName}` },
     columns: { rank: 'Pos', change: '±', car: 'Car', name: 'Driver', running: 'Finish', points: 'Pts', gap: 'Gap', gain: 'Gain' },

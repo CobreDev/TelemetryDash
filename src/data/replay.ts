@@ -225,3 +225,8 @@ export function imsaReplayBuilder() {
     },
   };
 }
+
+/** Where a replay opens: its first frame on lap 1 or later. */
+export function firstLapIndex(frames: Pick<ReplayFrame, 'lap'>[]): number {
+  return Math.max(0, frames.findIndex((f) => f.lap >= 1));
+}

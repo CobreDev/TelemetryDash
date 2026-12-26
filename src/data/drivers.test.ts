@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { FeedRace } from './nascar/feed';
 import { buildDriverCards, driverId, type ImsaDriverData, type NascarSeriesData } from './drivers';
 
 const race = (race_id: number, race_name: string, race_date: string) =>
@@ -54,5 +55,17 @@ describe('my drivers', () => {
       races: [{ eventId: 'x', name: 'Recorded', date: '2027-03-20', official: false, entries: [], results: [{ number: '10', classPosition: 3 }], drivers: new Map([['10', 'Jo Driver']]) }],
     });
     expect(cards.get('jo-driver')!.series[0]).toMatchObject({ number: '10', last: { position: 3, official: false }, next: null });
+  });
+});
+
+describe('a NASCAR driver’s team', () => {
+  it('comes from the last official result, and stays empty without one', () => {
+    const rows = [{ ...result('Jo Driver', 1, '5'), team_name: 'Some Racing' }, result('No Team', 2, '6')];
+    const cards = buildDriverCards(
+      [{ seriesId: 'cup', results: [{ race: { race_name: 'Race', race_date: '2026-11-08T15:00:00' } as FeedRace, results: rows }] }],
+      { entries: {}, races: [] },
+    );
+    expect(cards.get('jo-driver')!.series[0]!.team).toBe('Some Racing');
+    expect(cards.get('no-team')!.series[0]!.team).toBeNull();
   });
 });

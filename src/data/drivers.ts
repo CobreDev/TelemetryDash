@@ -110,6 +110,7 @@ export function buildDriverCards(nascar: NascarSeriesData[], imsa: ImsaDriverDat
         const s = seriesOf(r.driver_fullname, seriesId);
         if (!s || s.last || !(r.finishing_position > 0)) continue;
         s.number ??= r.car_number;
+        s.team = r.team_name?.trim() || null;
         s.last = {
           race: race.race_name.trim(), date: race.race_date.slice(0, 10), position: r.finishing_position,
           classId: null, status: r.finishing_status === 'Running' ? null : r.finishing_status, official: true,

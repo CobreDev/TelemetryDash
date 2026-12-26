@@ -202,7 +202,7 @@ export function buildChaseSeasonView(profile: SeriesProfile, races: ChaseRaceInp
     status: left === 0 && !live ? 'complete' : 'running',
     summary: [
       { label: live ? 'Racing' : 'Races run', value: `${run} of ${races.length}`, detail: live ? raceRows[liveIdx]?.short : latest ? shortTrack(latest.race.track_name) : undefined },
-      { label: live ? 'Leader as they run' : 'Leader', value: `#${leader.carNumber} ${leader.lastName}`, detail: second ? `by ${Number(leader.points) - Number(second.points)} pts` : undefined },
+      { label: live ? 'Leader as they run' : left === 0 ? 'Champion' : 'Leader', value: `#${leader.carNumber} ${leader.lastName}`, detail: second ? `by ${Number(leader.points) - Number(second.points)} pts` : undefined },
       { label: 'To go', value: plural(left, 'race'), detail: left > 0 ? raceRows.filter((r) => r.state === 'next' || r.state === 'upcoming').map((r) => r.short).join(', ') : undefined },
     ],
     drivers,

@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
-import type { Replay, ReplayFrame } from '../data/replay';
+import { useCallback, useEffect, useState } from 'react';
+import { firstLapIndex, type Replay, type ReplayFrame } from '../data/replay';
 import { EN_DASH } from '../format/format';
 import { api } from './api';
 import { CarNumber as NascarNumber } from './CarNumber';
@@ -7,6 +7,7 @@ import { CarNumber as ImsaNumber, ClassFilters, classStyle } from './ImsaLive';
 import { useOnce } from './useOnce';
 
 const dayFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
+const PLAY_STEP_MS = 1000;
 const day = (date: string) => dayFmt.format(Date.parse(`${date}T12:00:00Z`));
 const FLAG: Record<ReplayFrame['flag'], string> = { green: 'Green', yellow: 'Yellow', red: 'Red', white: 'White', checkered: 'Checkered', none: '' };
 
@@ -59,10 +60,22 @@ function Board({ replay, frame, classId }: { replay: Replay; frame: ReplayFrame;
 
 /** The slider over one race. Keyed by race, so each starts at its first lap. */
 function Player({ replay }: { replay: Replay }) {
-  const [at, setAt] = useState(0);
+  const [at, setAt] = useState(() => firstLapIndex(replay.frames));
+  const [playing, setPlaying] = useState(false);
   const [classId, setClassId] = useState('');
   const frame = replay.frames[at]!;
   const last = replay.frames.length - 1;
+  useEffect(() => {
+    if (!playing) return;
+    if (at >= last) return setPlaying(false);
+    const next = setTimeout(() => setAt(at + 1), PLAY_STEP_MS);
+    return () => clearTimeout(next);
+  }, [playing, at, last]);
+  // Play from the end starts the race over.
+  const play = () => {
+    if (!playing && at >= last) setAt(firstLapIndex(replay.frames));
+    setPlaying(!playing);
+  };
   return (
     <>
       <div className="replay-scrub">
@@ -73,6 +86,7 @@ function Player({ replay }: { replay: Replay }) {
           {frame.elapsed && <span>{frame.elapsed} elapsed</span>}
         </p>
         <div className="replay-slider">
+          <button type="button" aria-label={playing ? 'Pause replay' : 'Play replay'} onClick={play}>{playing ? '❚❚' : '▶'}</button>
           <button type="button" aria-label="Previous lap" disabled={at === 0} onClick={() => setAt(at - 1)}>‹</button>
           <input type="range" min={0} max={last} value={at} aria-label="Lap" aria-valuetext={`Lap ${frame.lap}`} onChange={(e) => setAt(Number(e.target.value))} />
           <button type="button" aria-label="Next lap" disabled={at === last} onClick={() => setAt(at + 1)}>›</button>

@@ -23,4 +23,10 @@ describe('buildChaseStandingsView', () => {
     ]);
     expect(view.mode).toBe('standings');
   });
+
+  it('names the season once it has no race left', () => {
+    const done = buildChaseStandingsView([driver(1, '11', 'Honeycutt', 2197, 60)], [finished(1, 1)], 'Finale', craftsman, 2026);
+    expect([done.title, done.final]).toEqual(['2026 final standings', true]);
+    expect([view.title, view.final]).toEqual(['Chase standings', undefined]);
+  });
 });

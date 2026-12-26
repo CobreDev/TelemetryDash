@@ -105,7 +105,7 @@ export function MyDriversTab() {
         {!ids.length && !search && <p className="muted">Search for a driver to follow.</p>}
         {!!ids.length && <Followed key={ids.join(',')} ids={ids} onRemove={toggle} />}
         <ul className="dash-notes">
-          <li>NASCAR’s official results and points files; IMSA’s entry lists, the 2026 Rolex 24 results and this server’s recordings. NASCAR publishes no entry list ahead, so its next race is the series’.</li>
+          <li>Following a driver shows them here. Pinning a car on a timing screen keeps it at the top of that race.</li>
         </ul>
       </section>
     </div>

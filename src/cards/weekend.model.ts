@@ -171,7 +171,7 @@ export function buildResultsView(profile: SeriesProfile, race: FeedWeekendRace, 
     venue: race.track_name,
     date: dayFmt.format(easternToEpoch(race.race_date)),
     summary: summary.join(' · '),
-    columns: { pos: 'Pos', car: 'Car', name: 'Driver', start: 'Start', led: 'Led', status: 'Status', points: 'Pts' },
+    columns: { pos: 'Pos', car: 'Car', name: 'Driver', start: 'Start', led: 'Led', status: 'Status', points: 'Race pts' },
     rows,
     notes: markerNotes(shown, profile),
   };

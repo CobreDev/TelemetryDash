@@ -140,6 +140,16 @@ async function latestCompletedRace(feedSeries: number, now: Date, isOver: (race:
   return undefined;
 }
 
+/** The season's year when its schedule has no race after this one, else undefined. */
+export async function finishedSeason(seriesId: string, raceDate: string): Promise<number | undefined> {
+  const feedSeries = FEED_SERIES[seriesId];
+  if (!feedSeries) return undefined;
+  const year = Number(raceDate.slice(0, 4));
+  const list = await cachedJson<Record<string, FeedRace[]>>(`${year}/race_list_basic.json`, `${BASE}/${year}/race_list_basic.json`, SCHEDULE_TTL_MS);
+  const day = raceDate.slice(0, 10);
+  return (list[`series_${feedSeries}`] ?? []).some((r) => r.race_date.slice(0, 10) > day) ? undefined : year;
+}
+
 /**
  * What a recap needs of the series' most recent finished race. `results` are only NASCAR's
  * posted ones; the lap files are optional. Undefined with no finished race.

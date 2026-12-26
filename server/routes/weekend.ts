@@ -9,7 +9,7 @@ import { trackLocation } from '../../src/data/nascar/tracks';
 import { etDateKey, homeSeries } from '../../src/data/nascar/weekend';
 import { getProfile, noRace, raceIsOver, scheduleDown, seriesOf } from '../bundle';
 import { liveBundle, liveStatus } from '../sources/nascarLive';
-import { carBadge, lastRaceResults, nextRace, nextStarts, trackInfo, weekendRuns } from '../sources/nascarReplay';
+import { carBadge, finishedSeason, lastRaceResults, nextRace, nextStarts, trackInfo, weekendRuns } from '../sources/nascarReplay';
 
 type Followed = NonNullable<ReturnType<typeof seriesOf>>;
 /** Null when the schedule couldn't be read; undefined when it has no race. */
@@ -118,7 +118,9 @@ export function weekendRoutes(api: Hono) {
     try {
       const { race, livePoints } = await lastRaceResults(profile.id);
       if (!livePoints?.some((d) => d.is_in_chase)) return c.json({ error: 'no Chase data for this series' }, 404);
-      return c.json(buildChaseStandingsView(livePoints, race.results, race.race_name, profile));
+      // An unreadable schedule leaves the ordinary title rather than naming a champion.
+      const season = await finishedSeason(profile.id, race.race_date).catch(() => undefined);
+      return c.json(buildChaseStandingsView(livePoints, race.results, race.race_name, profile, season));
     } catch (e) {
       return c.json({ error: `standings unavailable: ${(e as Error).message}` }, 503);
     }
